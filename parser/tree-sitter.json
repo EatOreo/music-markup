@@ -1,0 +1,41 @@
+{
+  "$schema": "https://tree-sitter.github.io/tree-sitter/assets/schemas/config.schema.json",
+  "grammars": [
+    {
+      "name": "muke",
+      "camelcase": "Muke",
+      "title": "Muke",
+      "scope": "source.muke",
+      "file-types": [
+        "muke"
+      ],
+      "injection-regex": "^muke$",
+      "class-name": "TreeSitterMuke"
+    }
+  ],
+  "metadata": {
+    "version": "0.1.0",
+    "license": "MIT",
+    "description": "music markup",
+    "authors": [
+      {
+        "name": "Lukas",
+        "url": ""
+      }
+    ],
+    "links": {
+      "repository": "no",
+      "funding": "no"
+    }
+  },
+  "bindings": {
+    "c": false,
+    "go": false,
+    "java": false,
+    "node": false,
+    "python": false,
+    "rust": true,
+    "swift": false,
+    "zig": false
+  }
+}

@@ -1,0 +1,112 @@
+==================
+Seq 1
+==================
+|    |x x |
+---
+(source_file
+  (sequence 
+    (bar 
+      (pause)
+      (pause)
+      (pause)
+      (pause))
+    (bar 
+      (hit)
+      (pause)
+      (hit)
+      (pause))
+  )
+)
+
+==================
+Seq 2
+==================
+|xxxx|
+---
+(source_file
+  (sequence 
+    (bar 
+      (hit)
+      (hit)
+      (hit)
+      (hit))
+  )
+)
+==================
+Seq 3
+==================
+
+  |x   | x  |  x |   x|
+
+---
+(source_file
+  (sequence 
+    (bar 
+      (hit)
+      (pause)
+      (pause)
+      (pause))
+    (bar 
+      (pause)
+      (hit)
+      (pause)
+      (pause))
+    (bar 
+      (pause)
+      (pause)
+      (hit)
+      (pause))
+    (bar 
+      (pause)
+      (pause)
+      (pause)
+      (hit))
+  )
+)
+
+==================
+Seq Error 1
+==================
+|x  |
+---
+(source_file
+  (sequence 
+    (bar 
+      (hit)
+      (pause)
+      (pause)
+      (MISSING hit))
+  )
+)
+
+==================
+Seq Error 2
+==================
+|x  x |
+---
+(source_file
+  (sequence 
+    (bar 
+      (hit)
+      (pause)
+      (pause)
+      (hit))
+      (ERROR (pause))
+  )
+)
+
+==================
+Seq Error 3
+==================
+|xxxx
+---
+(source_file
+  (sequence) 
+  (ERROR 
+    (bar 
+      (hit)
+      (hit)
+      (hit)
+      (hit))
+  )
+)
