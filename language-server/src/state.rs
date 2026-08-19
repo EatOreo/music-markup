@@ -1,0 +1,13 @@
+use std::collections::HashMap;
+use lsp_types::Uri;
+use tree_sitter::{Parser, Tree};
+
+
+pub struct Doc {
+    pub _body: String,
+    pub tree: Tree
+}
+pub struct ServerState {
+    pub docs: HashMap<Uri, Doc>,
+    pub parser: Parser
+}

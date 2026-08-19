@@ -1,0 +1,22 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "compile Rust and TypeScript",
+            "type": "shell",
+            "command": "(cd tree-sitter-muke && tree-sitter generate) && (cd language-server && cargo build) && (cd extension && npm run compile)",
+            "windows": {
+                "command": "(cd tree-sitter-muke && tree-sitter generate) && (cd language-server && cargo build) && (cd ..\\extension && npm run compile)"
+            },
+            "options": {
+                "cwd": "${workspaceFolder}"
+            },
+            "group": "build",
+            "presentation": {
+                "reveal": "always",
+                "panel": "shared"
+            },
+            "problemMatcher": []
+        }
+    ]
+}
