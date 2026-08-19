@@ -14,7 +14,7 @@ use std::{collections::HashMap, error::Error};
 use tree_sitter::Parser;
 
 fn main() -> std::result::Result<(), Box<dyn Error + Sync + Send>> {
-    let (connection, io_thread) = Connection::stdio();
+    let (connection, io_thread) = Connection::listen("localhost:8053")?;
 
     let caps = ServerCapabilities {
         // OBS this is send directly as initialize response and not wrapped in json object as in the example
@@ -27,7 +27,7 @@ fn main() -> std::result::Result<(), Box<dyn Error + Sync + Send>> {
         ..Default::default()
     };
     let init_params = connection.initialize(serde_json::json!(caps))?;
-    log_info(&connection, "lang(uage) server started".to_string())?;
+    log_info(&connection, "muke Language Server started".to_string())?;
     main_loop(connection, init_params)?;
     io_thread.join()?;
     Ok(())

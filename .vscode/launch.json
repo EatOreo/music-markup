@@ -7,7 +7,7 @@
         {
             "args": [
                 "--extensionDevelopmentPath=${workspaceFolder}/extension",
-                "${workspaceFolder}/debug-workspace"
+                "${workspaceFolder}/.mukes"
             ],
             "name": "Launch Extension",
             "preLaunchTask": "compile Rust and TypeScript",

@@ -1,50 +1,59 @@
-import * as path from "path";
+import * as net from 'net';
 import * as vscode from "vscode";
-
-import { ExtensionContext } from "vscode";
 import {
   LanguageClient,
   LanguageClientOptions,
-  ServerOptions,
-  TransportKind,
+  StreamInfo,
 } from "vscode-languageclient/node";
+
+/*
+install:
+  npm install -g @vscode/vsce (first time)
+  vsce package
+  code code --install-extension muke-0.0.1.vsix
+*/
+
+export function activate(context: vscode.ExtensionContext) {
+  const disposable = vscode.commands.registerCommand('muke.connectLSP', () => {
+    connect_lsp();
+  });
+  context.subscriptions.push(disposable);
+}
 
 let client: LanguageClient;
 
-export function activate(context: ExtensionContext) {
-  const isDebug = context.extensionMode === vscode.ExtensionMode.Development;
-  const targetDir = path.resolve(
-    __dirname,
-    `../../language-server/target/${isDebug ? "debug" : "release"}`,
-  );
-
-  const serverExe = path.join(targetDir, "language-server");
-  const serverOptions: ServerOptions = {
-    run: { command: serverExe, transport: TransportKind.stdio },
-    debug: { command: serverExe, transport: TransportKind.stdio },
+function connect_lsp() {
+  let serverOptions = () => {
+    let socket = net.connect({
+      port: 8053
+    });
+    let result: StreamInfo = {
+      writer: socket,
+      reader: socket
+    };
+    return Promise.resolve(result);
   };
 
   const outputChannel = vscode.window.createOutputChannel(
-    "muke language server",
+    "muke Language Server",
   );
   const clientOptions: LanguageClientOptions = {
     documentSelector: [{ scheme: "file", language: "muke" }], // here and in package.json activation event select the language we are providing features for
     progressOnInitialization: true,
     // synchronize: {           use this to monitor changes in other files, like when files depend on the contents of eachother
-    //   configurationSection: "lang",
+    //   configurationSection: "muke",
     //   fileEvents: vscode.workspace.createFileSystemWatcher("**/*.jso"),
     // },
     outputChannel: outputChannel,
   };
   client = new LanguageClient(
     "muke",
-    "muke language server",
+    "muke Language Server",
     serverOptions,
     clientOptions,
   );
 
   client.start();
-  outputChannel.show(true);
 }
 
 export function deactivate(): Thenable<void> | undefined {

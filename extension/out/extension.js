@@ -35,31 +35,45 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.activate = activate;
 exports.deactivate = deactivate;
-const path = __importStar(require("path"));
+const net = __importStar(require("net"));
 const vscode = __importStar(require("vscode"));
 const node_1 = require("vscode-languageclient/node");
-let client;
+/*
+install:
+  npm install -g @vscode/vsce (first time)
+  vsce package
+  code code --install-extension muke-0.0.1.vsix
+*/
 function activate(context) {
-    const isDebug = context.extensionMode === vscode.ExtensionMode.Development;
-    const targetDir = path.resolve(__dirname, `../../language-server/target/${isDebug ? "debug" : "release"}`);
-    const serverExe = path.join(targetDir, "language-server");
-    const serverOptions = {
-        run: { command: serverExe, transport: node_1.TransportKind.stdio },
-        debug: { command: serverExe, transport: node_1.TransportKind.stdio },
+    const disposable = vscode.commands.registerCommand('muke.connectLSP', () => {
+        connect_lsp();
+    });
+    context.subscriptions.push(disposable);
+}
+let client;
+function connect_lsp() {
+    let serverOptions = () => {
+        let socket = net.connect({
+            port: 8053
+        });
+        let result = {
+            writer: socket,
+            reader: socket
+        };
+        return Promise.resolve(result);
     };
-    const outputChannel = vscode.window.createOutputChannel("muke language server");
+    const outputChannel = vscode.window.createOutputChannel("muke Language Server");
     const clientOptions = {
         documentSelector: [{ scheme: "file", language: "muke" }], // here and in package.json activation event select the language we are providing features for
         progressOnInitialization: true,
         // synchronize: {           use this to monitor changes in other files, like when files depend on the contents of eachother
-        //   configurationSection: "lang",
+        //   configurationSection: "muke",
         //   fileEvents: vscode.workspace.createFileSystemWatcher("**/*.jso"),
         // },
         outputChannel: outputChannel,
     };
-    client = new node_1.LanguageClient("muke", "muke language server", serverOptions, clientOptions);
+    client = new node_1.LanguageClient("muke", "muke Language Server", serverOptions, clientOptions);
     client.start();
-    outputChannel.show(true);
 }
 function deactivate() {
     if (!client) {
