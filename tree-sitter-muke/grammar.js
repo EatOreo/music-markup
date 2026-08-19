@@ -1,12 +1,6 @@
-/**
- * @file music markup
- * @author Lukas
- * @license MIT
- */
-
 /// <reference types="tree-sitter-cli/dsl" />
-// @ts-check
 
+// tree-sitter generate && tree-sitter test
 export default grammar({
   name: "muke",
 
