@@ -13,6 +13,7 @@ use std::time::Duration;
 use crossterm::event::{KeyCode, KeyEventKind, KeyModifiers};
 use lsp_server::{Connection, Message};
 use lsp_types::{InitializeParams, ServerCapabilities, TextDocumentSync, Uri};
+use ratatui::widgets::List;
 use ratatui::{
     DefaultTerminal, Frame,
 };
@@ -44,15 +45,19 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
     let state = Arc::new(Mutex::new(ServerState { docs, parser }));
 
     let (tx, rx) = mpsc::channel::<ClientConnection>();
+    let lsp_state = Arc::clone(&state);
     let _lsp_thread_handler = thread::spawn(|| {
         let (connection, io_thread) = Connection::listen("localhost:8053").unwrap();
-        let _err = start_language_server(connection, state, tx);
+        let _err = start_language_server(connection, lsp_state, tx);
         io_thread.join().unwrap();
     });
 
     let mut connected = false;
     loop {
-        terminal.draw(|frame| render(frame, &connected))?;
+        {
+            let state = state.lock().unwrap();
+            terminal.draw(|frame| render(frame, &connected, &state))?;
+        }
         if crossterm::event::poll(Duration::from_millis(100))? && let Some(key) = crossterm::event::read()?.as_key_press_event() {
             match key.code {
                 KeyCode::Char('q') | KeyCode::Esc => {
@@ -77,9 +82,11 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
     // _lsp_thread_handler.join().unwrap();
 }
 
-fn render(frame: &mut Frame, connected: &bool) {
+fn render(frame: &mut Frame, connected: &bool, state: &ServerState) {
     if *connected {
         frame.render_widget("connected to client with LSP", frame.area());
+        let docs: Vec<String> = state.docs.keys().map(|k| k.to_string()).collect();
+        frame.render_widget(List::new(docs), frame.area());
     }
     else {
         frame.render_widget("not connected", frame.area());
@@ -106,7 +113,7 @@ fn start_language_server(
     let _init: InitializeParams = serde_json::from_value(init_params)?;
 
     tx.send(ClientConnection::Connected)?;
-    for msg in &connection.receiver {
+    for msg in &connection.receiver { // TODO: this is crossbeam_channel unbounded stuff!
         let mut state = state.lock().unwrap();
         match msg {
             Message::Notification(note) => handle_notification(&connection, &note, &mut state)?,

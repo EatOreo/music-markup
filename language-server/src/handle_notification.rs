@@ -2,9 +2,7 @@ use crate::{diagnostics::publish_diagnostics, state::{Doc, ServerState}};
 use anyhow::Result;
 use lsp_server::Connection;
 use lsp_types::{
-    DidChangeTextDocumentNotification, DidChangeTextDocumentParams,
-    DidOpenTextDocumentNotification, DidOpenTextDocumentParams, LspNotificationMethod,
-    Notification,
+    DidChangeTextDocumentNotification, DidChangeTextDocumentParams, DidCloseTextDocumentNotification, DidCloseTextDocumentParams, DidOpenTextDocumentNotification, DidOpenTextDocumentParams, LspNotificationMethod, Notification,
 };
 
 pub fn handle_notification(
@@ -25,6 +23,11 @@ pub fn handle_notification(
             let doc = Doc {_body: p.text_document.text, tree};
             publish_diagnostics(&uri, &doc, conn)?;
             state.docs.insert(uri.clone(), doc);
+        }
+        DidCloseTextDocumentNotification::METHOD => {
+            let p: DidCloseTextDocumentParams = serde_json::from_value(note.params.clone())?;
+            let uri = p.text_document.uri;
+            let _ = state.docs.remove(&uri);
         }
         DidChangeTextDocumentNotification::METHOD => {
             let p: DidChangeTextDocumentParams = serde_json::from_value(note.params.clone())?;
