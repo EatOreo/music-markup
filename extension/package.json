@@ -21,12 +21,6 @@
         ]
       }
     ],
-    "commands": [
-      {
-        "command": "muke.connectLSP",
-        "title": "muke: Connect LSP"
-      }
-    ],
     "configuration": {}
   },
   "scripts": {

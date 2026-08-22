@@ -14,24 +14,32 @@ install:
 */
 
 export function activate(context: vscode.ExtensionContext) {
-  const disposable = vscode.commands.registerCommand('muke.connectLSP', () => {
-    connect_lsp();
-  });
-  context.subscriptions.push(disposable);
+  connect_lsp();
 }
 
 let client: LanguageClient;
 
 function connect_lsp() {
   let serverOptions = () => {
-    let socket = net.connect({
-      port: 8053
+    return new Promise<StreamInfo>((resolve, reject) => {
+      const server = net.createServer((socket) => {
+        server.close();
+
+        const result: StreamInfo = {
+          writer: socket,
+          reader: socket
+        };
+        resolve(result);
+      });
+
+      server.on('error', (err) => {
+        reject(err);
+      });
+
+      server.listen(8053, 'localhost', () => {
+        console.log('Waiting for language server to connect on port 8053...');
+      });
     });
-    let result: StreamInfo = {
-      writer: socket,
-      reader: socket
-    };
-    return Promise.resolve(result);
   };
 
   const outputChannel = vscode.window.createOutputChannel(

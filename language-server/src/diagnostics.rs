@@ -1,6 +1,6 @@
 use crate::{
     state::Doc,
-    util::{log_info, point_to_position},
+    util::{point_to_position},
 };
 use anyhow::Result;
 use lsp_server::{Connection, Message};
@@ -24,8 +24,6 @@ pub fn parses<'a>(root: Node<'a>, errors: &mut Vec<(Node<'a>, String)>) -> bool 
 
 pub fn publish_diagnostics(uri: &Uri, doc: &Doc, conn: &Connection) -> Result<()> {
     let root = doc.tree.root_node();
-    let _ = log_info(conn, String::from("\n"));
-    let _ = log_info(conn, root.to_string());
     let mut errors = vec![];
     parses(root, &mut errors);
     let diagnostics = errors.iter().map(|err| Diagnostic {

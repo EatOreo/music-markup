@@ -45,22 +45,27 @@ install:
   code code --install-extension muke-0.0.1.vsix
 */
 function activate(context) {
-    const disposable = vscode.commands.registerCommand('muke.connectLSP', () => {
-        connect_lsp();
-    });
-    context.subscriptions.push(disposable);
+    connect_lsp();
 }
 let client;
 function connect_lsp() {
     let serverOptions = () => {
-        let socket = net.connect({
-            port: 8053
+        return new Promise((resolve, reject) => {
+            const server = net.createServer((socket) => {
+                server.close();
+                const result = {
+                    writer: socket,
+                    reader: socket
+                };
+                resolve(result);
+            });
+            server.on('error', (err) => {
+                reject(err);
+            });
+            server.listen(8053, 'localhost', () => {
+                console.log('Waiting for language server to connect on port 8053...');
+            });
         });
-        let result = {
-            writer: socket,
-            reader: socket
-        };
-        return Promise.resolve(result);
     };
     const outputChannel = vscode.window.createOutputChannel("muke Language Server");
     const clientOptions = {
