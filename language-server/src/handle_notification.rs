@@ -21,7 +21,7 @@ pub fn handle_notification(
                 .parse(p.text_document.text.clone(), None)
                 .unwrap();
             let doc = Doc {_body: p.text_document.text, tree};
-            publish_diagnostics(&uri, &doc, conn)?;
+            publish_diagnostics(&uri, &doc, &conn.sender)?;
             state.docs.insert(uri.clone(), doc);
         }
         DidCloseTextDocumentNotification::METHOD => {
@@ -53,7 +53,7 @@ pub fn handle_notification(
                     },
                 };
 
-                publish_diagnostics(&uri, &doc, conn)?;
+                publish_diagnostics(&uri, &doc, &conn.sender)?;
                 state.docs.insert(uri, doc);
             }
         }

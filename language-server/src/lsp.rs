@@ -1,7 +1,8 @@
-use crate::state::Doc;
+use crate::state::{Doc, SyncState};
 use crate::util::log_info;
 use crate::{handle_notification::handle_notification, state::ServerState};
 use anyhow::Result;
+use crossbeam_channel::Sender;
 use lsp_server::{Connection, Message};
 use lsp_types::{InitializeParams, ServerCapabilities, TextDocumentSync, Uri};
 use std::collections::HashMap;
@@ -9,7 +10,7 @@ use std::sync::{Arc, RwLock};
 use std::thread::{self, JoinHandle};
 use tree_sitter::Parser;
 
-pub fn spawn_language_server() -> Result<(JoinHandle<()>, Arc<RwLock<ServerState>>)> {
+pub fn spawn_language_server() -> Result<(JoinHandle<()>, SyncState, Sender<Message>)> {
     let docs: HashMap<Uri, Doc> = HashMap::default();
     let mut parser = Parser::new();
     parser
@@ -18,6 +19,7 @@ pub fn spawn_language_server() -> Result<(JoinHandle<()>, Arc<RwLock<ServerState
     let state = Arc::new(RwLock::new(ServerState { docs, parser }));
 
     let (lsp_connection, io_thread) = Connection::connect("localhost:8053")?;
+    let sender_clone = Sender::clone(&lsp_connection.sender);
 
     let caps = ServerCapabilities {
         text_document_sync: Some(TextDocumentSync::Kind(
@@ -52,5 +54,5 @@ pub fn spawn_language_server() -> Result<(JoinHandle<()>, Arc<RwLock<ServerState
         }
         io_thread.join().unwrap();
     });
-    Ok((lsp_main_loop_handler, state))
+    Ok((lsp_main_loop_handler, state, sender_clone))
 }

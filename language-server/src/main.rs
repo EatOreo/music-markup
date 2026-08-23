@@ -1,16 +1,20 @@
 mod diagnostics;
 mod handle_notification;
 mod lsp;
+mod sound_engine;
 mod state;
 mod util;
 
 use crate::lsp::spawn_language_server;
+use crate::sound_engine::spawn_sound_engine;
 use crate::state::{Doc, ServerState};
-use crossterm::event::{KeyCode, KeyModifiers};
+use crossterm::event::KeyCode;
 use lsp_types::Uri;
 use ratatui::widgets::Block;
 use ratatui::{DefaultTerminal, Frame};
+use std::sync::Arc;
 use std::time::Duration;
+
 
 fn main() -> color_eyre::Result<()> {
     color_eyre::install()?;
@@ -19,7 +23,8 @@ fn main() -> color_eyre::Result<()> {
 }
 
 fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
-    let (_lsp_thread_handler, state) = spawn_language_server().unwrap();
+    let (_lsp_thread_handler, state, lsp_sender) = spawn_language_server().unwrap();
+    let (_sound_engine_thread_handler, se_sender) = spawn_sound_engine(Arc::clone(&state), lsp_sender);
 
     let _ = terminal.clear();
     loop {
@@ -27,15 +32,22 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
             let state = state.read().unwrap();
             terminal.draw(|frame| render(frame, &state))?;
         }
+
         if crossterm::event::poll(Duration::from_millis(100))?
             && let Some(key) = crossterm::event::read()?.as_key_press_event()
         {
             match key.code {
-                KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-                    std::process::exit(1)
+                KeyCode::Char('q') | KeyCode::Esc => {
+                    se_sender
+                        .send(sound_engine::NotifyEngine::Shutdown)
+                        .unwrap();
+                    let _ = terminal.clear();
+                    std::process::exit(1);
                 }
-                KeyCode::Char('q') | KeyCode::Esc => std::process::exit(1),
-                _ => {}
+                KeyCode::Char(' ') => se_sender
+                    .send(sound_engine::NotifyEngine::StartStop)
+                    .unwrap(),
+                _ => (),
             }
         }
     }
@@ -43,9 +55,7 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
 
 fn render(frame: &mut Frame, state: &ServerState) {
     let t = match state.docs.iter().collect::<Vec<(&Uri, &Doc)>>().get(0) {
-        Some((_, doc)) => {
-            doc.tree.root_node().to_sexp()
-        },
+        Some((_, doc)) => doc.tree.root_node().to_sexp(),
         None => "no mukes".to_owned(),
     };
 

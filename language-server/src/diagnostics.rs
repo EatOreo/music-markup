@@ -3,11 +3,13 @@ use crate::{
     util::{point_to_position},
 };
 use anyhow::Result;
-use lsp_server::{Connection, Message};
+use crossbeam_channel::Sender;
+use lsp_server::{Message};
 use lsp_types::{
     Diagnostic, Notification, PublishDiagnosticsNotification, PublishDiagnosticsParams, Range, Uri,
 };
 use tree_sitter::Node;
+
 
 pub fn parses<'a>(root: Node<'a>, errors: &mut Vec<(Node<'a>, String)>) -> bool {
     if root.is_error() || root.is_missing() {
@@ -22,7 +24,7 @@ pub fn parses<'a>(root: Node<'a>, errors: &mut Vec<(Node<'a>, String)>) -> bool 
     return p;
 }
 
-pub fn publish_diagnostics(uri: &Uri, doc: &Doc, conn: &Connection) -> Result<()> {
+pub fn publish_diagnostics(uri: &Uri, doc: &Doc, sender: &Sender<Message>) -> Result<()> {
     let root = doc.tree.root_node();
     let mut errors = vec![];
     parses(root, &mut errors);
@@ -40,7 +42,7 @@ pub fn publish_diagnostics(uri: &Uri, doc: &Doc, conn: &Connection) -> Result<()
         related_information: None,
         data: None,
     });
-    conn.sender
+    sender
         .send(Message::Notification(lsp_server::Notification::new(
             PublishDiagnosticsNotification::METHOD.into(),
             PublishDiagnosticsParams {
