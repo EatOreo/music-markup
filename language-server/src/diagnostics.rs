@@ -1,15 +1,15 @@
 use crate::{
     state::Doc,
+    type_system::types,
     util::{point_to_position},
 };
 use anyhow::Result;
 use crossbeam_channel::Sender;
-use lsp_server::{Message};
+use lsp_server::Message;
 use lsp_types::{
     Diagnostic, Notification, PublishDiagnosticsNotification, PublishDiagnosticsParams, Range, Uri,
 };
 use tree_sitter::Node;
-
 
 pub fn parses<'a>(root: Node<'a>, errors: &mut Vec<(Node<'a>, String)>) -> bool {
     if root.is_error() || root.is_missing() {
@@ -28,6 +28,7 @@ pub fn publish_diagnostics(uri: &Uri, doc: &Doc, sender: &Sender<Message>) -> Re
     let root = doc.tree.root_node();
     let mut errors = vec![];
     parses(root, &mut errors);
+    let _typ = types(root, &mut errors, &doc._body);
     let diagnostics = errors.iter().map(|err| Diagnostic {
         range: Range::new(
             point_to_position(err.0.start_position()).unwrap(),
@@ -42,14 +43,13 @@ pub fn publish_diagnostics(uri: &Uri, doc: &Doc, sender: &Sender<Message>) -> Re
         related_information: None,
         data: None,
     });
-    sender
-        .send(Message::Notification(lsp_server::Notification::new(
-            PublishDiagnosticsNotification::METHOD.into(),
-            PublishDiagnosticsParams {
-                uri: uri.clone(),
-                version: None,
-                diagnostics: diagnostics.collect(),
-            },
-        )))?;
+    sender.send(Message::Notification(lsp_server::Notification::new(
+        PublishDiagnosticsNotification::METHOD.into(),
+        PublishDiagnosticsParams {
+            uri: uri.clone(),
+            version: None,
+            diagnostics: diagnostics.collect(),
+        },
+    )))?;
     Ok(())
 }

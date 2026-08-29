@@ -52,25 +52,11 @@
       ]
     },
     "bar": {
-      "type": "SEQ",
-      "members": [
-        {
-          "type": "SYMBOL",
-          "name": "_beat"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "_beat"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "_beat"
-        },
-        {
-          "type": "SYMBOL",
-          "name": "_beat"
-        }
-      ]
+      "type": "REPEAT1",
+      "content": {
+        "type": "SYMBOL",
+        "name": "_beat"
+      }
     },
     "_beat": {
       "type": "CHOICE",

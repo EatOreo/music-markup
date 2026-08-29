@@ -2,6 +2,55 @@ use anyhow::{Error, anyhow};
 use std::marker::PhantomData;
 use tree_sitter::Node;
 
+
+pub enum Term<'a> {
+    SourceFile(NodeWrap<'a, Source>),
+    Sequence(NodeWrap<'a, Seq>),
+    Bar(NodeWrap<'a, Bar>),
+    Hit,
+    Pause,
+    Unimplemented(Error),
+}
+
+impl<'a> From<Node<'a>> for Term<'a> {
+    fn from(node: Node<'a>) -> Self {
+        match node.kind() {
+            "source_file" => Term::SourceFile(NodeWrap::<'a, Source>::new(node)),
+            "sequence" => Term::Sequence(NodeWrap::<'a, Seq>::new(node)),
+            "bar" => Term::Bar(NodeWrap::<'a, Bar>::new(node)),
+            "hit" => Term::Hit,
+            "pause" => Term::Pause,
+            unimplemented => Term::Unimplemented(anyhow!("{unimplemented} node is unimplemented!")),
+        }
+    }
+}
+
+pub struct Source;
+impl<'a> NodeWrap<'a, Source> {
+    pub fn exp(&self) -> Option<Node<'a>> {
+        self.node.named_child(0)
+    }
+}
+pub struct Seq;
+impl<'a> NodeWrap<'a, Seq> {
+    pub fn _bar(&self, i: u32) -> Option<Node<'a>> {
+        self.node.named_child(i)
+    }
+    pub fn bars(&self) -> Vec<Node<'a>> {
+        self.node.named_children(&mut self.node.walk()).collect()
+    }
+}
+pub struct Bar;
+impl<'a> NodeWrap<'a, Bar> {
+    pub fn _beat(&self, i: u32) -> Option<Node<'a>> {
+        self.node.named_child(i)
+    }
+    pub fn beats(&self) -> Vec<Node<'a>> {
+        self.node.named_children(&mut self.node.walk()).collect()
+    }
+}
+
+
 pub struct NodeWrap<'a, T> {
     pub node: Node<'a>,
     pub term_type: PhantomData<T>,
@@ -15,49 +64,10 @@ impl<'a, T> NodeWrap<'a, T> {
     }
 }
 
-pub enum Term<'a> {
-    Sequence(NodeWrap<'a, Seq>),
-    Bar(NodeWrap<'a, Bar>),
-    Hit,
-    Pause,
-    Unimplemented(Error),
-}
-
-impl<'a> From<Node<'a>> for Term<'a> {
-    fn from(node: Node<'a>) -> Self {
-        match node.kind() {
-            "sequence" => Term::Sequence(NodeWrap::<'a, Seq>::new(node)),
-            "bar" => Term::Bar(NodeWrap::<'a, Bar>::new(node)),
-            "hit" => Term::Hit,
-            "pause" => Term::Pause,
-            unimplemented => Term::Unimplemented(anyhow!("{unimplemented} node is unimplemented!")),
-        }
-    }
-}
-
-pub struct Seq;
-impl<'a> NodeWrap<'a, Seq> {
-    pub fn bar(&self, i: u32) -> Option<Node<'a>> {
-        self.node.named_child(i)
-    }
-    pub fn bars(&self) -> Vec<Node<'a>> {
-        self.node.named_children(&mut self.node.walk()).collect()
-    }
-}
-pub struct Bar;
-impl<'a> NodeWrap<'a, Bar> {
-    pub fn beat(&self, i: u32) -> Option<Node<'a>> {
-        self.node.named_child(i)
-    }
-    pub fn beats(&self) -> Vec<Node<'a>> {
-        self.node.named_children(&mut self.node.walk()).collect()
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::{
-        assert_eq, matches,
+        matches,
         sync::{Mutex, OnceLock},
     };
 
@@ -78,28 +88,32 @@ mod tests {
         parser().lock().unwrap().parse(doc_body, None).unwrap()
     }
 
+    fn terms<'a>(nodes: Vec<Node<'a>>) -> Vec<Term<'a>> {
+        nodes.iter().map(|b| (*b).into()).collect()
+    }
+
     #[test]
     fn test_sequence() {
-        let doc_body = "|xx x|";
+        let doc_body = "|xx x| xx |";
         let tree = parse_tree(doc_body);
         let node = tree.root_node().named_child(0).unwrap();
         let term: Term = node.into();
 
         match term {
             Term::Sequence(seq) => {
-                let bars = seq.bars();
-                assert_eq!(bars.len(), 1);
-                let bar: Term = bars[0].into();
-                match bar {
-                    Term::Bar(bar) => {
-                        let beats = bar.beats();
-                        assert_eq!(beats.len(), 4);
+                let bars = terms(seq.bars());
+                match &bars[..] {
+                    [Term::Bar(bar1), Term::Bar(bar2)] => {
                         assert!(matches!(
-                            beats.iter().map(|b| (*b).into()).collect::<Vec<Term>>()[..],
+                            terms(bar1.beats())[..],
                             [Term::Hit, Term::Hit, Term::Pause, Term::Hit]
                         ));
+                        assert!(matches!(
+                            terms(bar2.beats())[..],
+                            [Term::Pause, Term::Hit, Term::Hit, Term::Pause]
+                        ));
                     }
-                    _ => assert!(matches!(bar, Term::Bar(_))),
+                    _ => assert!(matches!(bars[..], [Term::Bar(_)])),
                 }
             }
             _ => assert!(matches!(term, Term::Sequence(_))),

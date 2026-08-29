@@ -10,7 +10,7 @@ export default grammar({
     _expression: $ => choice($.sequence),
 
     sequence: $ => seq('|', repeat(seq($.bar, token.immediate('|')))),
-    bar: $ => seq($._beat, $._beat, $._beat, $._beat),
+    bar: $ => repeat1($._beat),
     _beat: $ => choice($.hit, $.pause),
     hit: _ => token.immediate('x'),
     pause: _ => token.immediate(' '),

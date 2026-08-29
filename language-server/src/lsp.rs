@@ -1,3 +1,4 @@
+use crate::handle_request::handle_request;
 use crate::state::{Doc, SyncState};
 use crate::util::log_info;
 use crate::{handle_notification::handle_notification, state::ServerState};
@@ -25,13 +26,13 @@ pub fn spawn_language_server() -> Result<(JoinHandle<()>, SyncState, Sender<Mess
         text_document_sync: Some(TextDocumentSync::Kind(
             lsp_types::TextDocumentSyncKind::Full,
         )),
-        // hover_provider: Some(lsp_types::HoverProvider::Bool(true)),
+        hover_provider: Some(lsp_types::HoverProvider::Bool(true)),
         // inlay_hint_provider: Some(lsp_types::InlayHintProvider::Bool(true)),
         ..Default::default()
     };
     let init_params = lsp_connection.initialize(serde_json::json!(caps))?;
 
-    log_info(&lsp_connection, "muke Language Server initialized".to_string())?;
+    log_info(&lsp_connection.sender, "muke Language Server initialized".to_string())?;
     let _init: InitializeParams = serde_json::from_value(init_params)?;
 
     let lsp_state = Arc::clone(&state);
@@ -46,8 +47,8 @@ pub fn spawn_language_server() -> Result<(JoinHandle<()>, SyncState, Sender<Mess
                     if lsp_connection.handle_shutdown(&req).unwrap() {
                         break;
                     }
-                    // let response = handle_request(&connection, &req, &mut state)?;
-                    // connection.sender.send(response)?
+                    let response = handle_request(&req, &mut state).unwrap();
+                    lsp_connection.sender.send(response).unwrap()
                 }
                 Message::Response(_) => (),
             }

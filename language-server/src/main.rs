@@ -1,10 +1,12 @@
 mod diagnostics;
 mod handle_notification;
+mod handle_request;
 mod lsp;
 mod sound_engine;
 mod state;
 mod util;
-mod language;
+mod language; 
+mod type_system;
 
 use crate::lsp::spawn_language_server;
 use crate::sound_engine::spawn_sound_engine;

@@ -7,14 +7,14 @@
 #endif
 
 #define LANGUAGE_VERSION 15
-#define STATE_COUNT 13
+#define STATE_COUNT 11
 #define LARGE_STATE_COUNT 5
-#define SYMBOL_COUNT 11
+#define SYMBOL_COUNT 12
 #define ALIAS_COUNT 0
 #define TOKEN_COUNT 5
 #define EXTERNAL_TOKEN_COUNT 0
 #define FIELD_COUNT 0
-#define MAX_ALIAS_SEQUENCE_LENGTH 4
+#define MAX_ALIAS_SEQUENCE_LENGTH 2
 #define MAX_RESERVED_WORD_SET_SIZE 0
 #define PRODUCTION_ID_COUNT 1
 #define SUPERTYPE_COUNT 0
@@ -30,6 +30,7 @@ enum ts_symbol_identifiers {
   sym_bar = 8,
   sym__beat = 9,
   aux_sym_sequence_repeat1 = 10,
+  aux_sym_bar_repeat1 = 11,
 };
 
 static const char * const ts_symbol_names[] = {
@@ -44,6 +45,7 @@ static const char * const ts_symbol_names[] = {
   [sym_bar] = "bar",
   [sym__beat] = "_beat",
   [aux_sym_sequence_repeat1] = "sequence_repeat1",
+  [aux_sym_bar_repeat1] = "bar_repeat1",
 };
 
 static const TSSymbol ts_symbol_map[] = {
@@ -58,6 +60,7 @@ static const TSSymbol ts_symbol_map[] = {
   [sym_bar] = sym_bar,
   [sym__beat] = sym__beat,
   [aux_sym_sequence_repeat1] = aux_sym_sequence_repeat1,
+  [aux_sym_bar_repeat1] = aux_sym_bar_repeat1,
 };
 
 static const TSSymbolMetadata ts_symbol_metadata[] = {
@@ -105,6 +108,10 @@ static const TSSymbolMetadata ts_symbol_metadata[] = {
     .visible = false,
     .named = false,
   },
+  [aux_sym_bar_repeat1] = {
+    .visible = false,
+    .named = false,
+  },
 };
 
 static const TSSymbol ts_alias_sequences[PRODUCTION_ID_COUNT][MAX_ALIAS_SEQUENCE_LENGTH] = {
@@ -127,8 +134,6 @@ static const TSStateId ts_primary_state_ids[STATE_COUNT] = {
   [8] = 8,
   [9] = 9,
   [10] = 10,
-  [11] = 11,
-  [12] = 12,
 };
 
 static bool ts_lex(TSLexer *lexer, TSStateId state) {
@@ -183,11 +188,9 @@ static const TSLexerMode ts_lex_modes[STATE_COUNT] = {
   [5] = {.lex_state = 1},
   [6] = {.lex_state = 1},
   [7] = {.lex_state = 1},
-  [8] = {.lex_state = 1},
+  [8] = {.lex_state = 0},
   [9] = {.lex_state = 0},
-  [10] = {.lex_state = 0},
-  [11] = {.lex_state = 1},
-  [12] = {.lex_state = 1},
+  [10] = {.lex_state = 1},
 };
 
 static const uint16_t ts_parse_table[LARGE_STATE_COUNT][SYMBOL_COUNT] = {
@@ -198,32 +201,35 @@ static const uint16_t ts_parse_table[LARGE_STATE_COUNT][SYMBOL_COUNT] = {
     [sym_hit] = ACTIONS(1),
   },
   [STATE(1)] = {
-    [sym_source_file] = STATE(9),
-    [sym__expression] = STATE(10),
-    [sym_sequence] = STATE(10),
+    [sym_source_file] = STATE(8),
+    [sym__expression] = STATE(9),
+    [sym_sequence] = STATE(9),
     [ts_builtin_sym_end] = ACTIONS(3),
     [anon_sym_PIPE] = ACTIONS(5),
   },
   [STATE(2)] = {
-    [sym_bar] = STATE(11),
+    [sym_bar] = STATE(10),
     [sym__beat] = STATE(5),
     [aux_sym_sequence_repeat1] = STATE(3),
+    [aux_sym_bar_repeat1] = STATE(5),
     [ts_builtin_sym_end] = ACTIONS(7),
     [sym_hit] = ACTIONS(9),
     [sym_pause] = ACTIONS(9),
   },
   [STATE(3)] = {
-    [sym_bar] = STATE(11),
+    [sym_bar] = STATE(10),
     [sym__beat] = STATE(5),
     [aux_sym_sequence_repeat1] = STATE(4),
+    [aux_sym_bar_repeat1] = STATE(5),
     [ts_builtin_sym_end] = ACTIONS(11),
     [sym_hit] = ACTIONS(9),
     [sym_pause] = ACTIONS(9),
   },
   [STATE(4)] = {
-    [sym_bar] = STATE(11),
+    [sym_bar] = STATE(10),
     [sym__beat] = STATE(5),
     [aux_sym_sequence_repeat1] = STATE(4),
+    [aux_sym_bar_repeat1] = STATE(5),
     [ts_builtin_sym_end] = ACTIONS(13),
     [sym_hit] = ACTIONS(15),
     [sym_pause] = ACTIONS(15),
@@ -231,52 +237,47 @@ static const uint16_t ts_parse_table[LARGE_STATE_COUNT][SYMBOL_COUNT] = {
 };
 
 static const uint16_t ts_small_parse_table[] = {
-  [0] = 2,
-    STATE(7), 1,
-      sym__beat,
-    ACTIONS(18), 2,
+  [0] = 3,
+    ACTIONS(18), 1,
+      anon_sym_PIPE2,
+    ACTIONS(20), 2,
       sym_hit,
       sym_pause,
-  [8] = 1,
+    STATE(6), 2,
+      sym__beat,
+      aux_sym_bar_repeat1,
+  [12] = 3,
+    ACTIONS(22), 1,
+      anon_sym_PIPE2,
+    ACTIONS(24), 2,
+      sym_hit,
+      sym_pause,
+    STATE(6), 2,
+      sym__beat,
+      aux_sym_bar_repeat1,
+  [24] = 1,
     ACTIONS(13), 3,
       ts_builtin_sym_end,
       sym_hit,
       sym_pause,
-  [14] = 2,
-    STATE(8), 1,
-      sym__beat,
-    ACTIONS(20), 2,
-      sym_hit,
-      sym_pause,
-  [22] = 2,
-    STATE(12), 1,
-      sym__beat,
-    ACTIONS(22), 2,
-      sym_hit,
-      sym_pause,
   [30] = 1,
-    ACTIONS(24), 1,
+    ACTIONS(27), 1,
       ts_builtin_sym_end,
   [34] = 1,
-    ACTIONS(26), 1,
+    ACTIONS(29), 1,
       ts_builtin_sym_end,
   [38] = 1,
-    ACTIONS(28), 1,
-      anon_sym_PIPE2,
-  [42] = 1,
-    ACTIONS(30), 1,
+    ACTIONS(31), 1,
       anon_sym_PIPE2,
 };
 
 static const uint32_t ts_small_parse_table_map[] = {
   [SMALL_STATE(5)] = 0,
-  [SMALL_STATE(6)] = 8,
-  [SMALL_STATE(7)] = 14,
-  [SMALL_STATE(8)] = 22,
-  [SMALL_STATE(9)] = 30,
-  [SMALL_STATE(10)] = 34,
-  [SMALL_STATE(11)] = 38,
-  [SMALL_STATE(12)] = 42,
+  [SMALL_STATE(6)] = 12,
+  [SMALL_STATE(7)] = 24,
+  [SMALL_STATE(8)] = 30,
+  [SMALL_STATE(9)] = 34,
+  [SMALL_STATE(10)] = 38,
 };
 
 static const TSParseActionEntry ts_parse_actions[] = {
@@ -289,13 +290,13 @@ static const TSParseActionEntry ts_parse_actions[] = {
   [11] = {.entry = {.count = 1, .reusable = true}}, REDUCE(sym_sequence, 2, 0, 0),
   [13] = {.entry = {.count = 1, .reusable = true}}, REDUCE(aux_sym_sequence_repeat1, 2, 0, 0),
   [15] = {.entry = {.count = 2, .reusable = true}}, REDUCE(aux_sym_sequence_repeat1, 2, 0, 0), SHIFT_REPEAT(5),
-  [18] = {.entry = {.count = 1, .reusable = true}}, SHIFT(7),
-  [20] = {.entry = {.count = 1, .reusable = true}}, SHIFT(8),
-  [22] = {.entry = {.count = 1, .reusable = true}}, SHIFT(12),
-  [24] = {.entry = {.count = 1, .reusable = true}},  ACCEPT_INPUT(),
-  [26] = {.entry = {.count = 1, .reusable = true}}, REDUCE(sym_source_file, 1, 0, 0),
-  [28] = {.entry = {.count = 1, .reusable = true}}, SHIFT(6),
-  [30] = {.entry = {.count = 1, .reusable = true}}, REDUCE(sym_bar, 4, 0, 0),
+  [18] = {.entry = {.count = 1, .reusable = true}}, REDUCE(sym_bar, 1, 0, 0),
+  [20] = {.entry = {.count = 1, .reusable = true}}, SHIFT(6),
+  [22] = {.entry = {.count = 1, .reusable = true}}, REDUCE(aux_sym_bar_repeat1, 2, 0, 0),
+  [24] = {.entry = {.count = 2, .reusable = true}}, REDUCE(aux_sym_bar_repeat1, 2, 0, 0), SHIFT_REPEAT(6),
+  [27] = {.entry = {.count = 1, .reusable = true}},  ACCEPT_INPUT(),
+  [29] = {.entry = {.count = 1, .reusable = true}}, REDUCE(sym_source_file, 1, 0, 0),
+  [31] = {.entry = {.count = 1, .reusable = true}}, SHIFT(7),
 };
 
 #ifdef __cplusplus
