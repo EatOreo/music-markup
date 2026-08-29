@@ -1,7 +1,9 @@
-use crate::handle_request::handle_request;
-use crate::state::{Doc, SyncState};
-use crate::util::log_info;
-use crate::{handle_notification::handle_notification, state::ServerState};
+pub mod handle_request;
+pub mod diagnostics;
+pub mod handle_notification;
+use crate::shared::state::{Doc, SyncState};
+use crate::shared::util::log_info;
+use crate::{lsp::handle_notification::handle_notification, lsp::handle_request::handle_request, shared::state::ServerState};
 use anyhow::Result;
 use crossbeam_channel::Sender;
 use lsp_server::{Connection, Message};

@@ -1,6 +1,6 @@
 use crate::{
-    state::{Doc, SyncState},
-    util::point_to_position,
+    shared::state::{Doc, SyncState},
+    shared::util::point_to_position,
 };
 use crossbeam_channel::{Receiver, Sender};
 use lsp_server::Message;

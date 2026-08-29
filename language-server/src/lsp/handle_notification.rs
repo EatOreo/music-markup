@@ -1,9 +1,10 @@
-use crate::{diagnostics::publish_diagnostics, state::{Doc, ServerState}};
 use anyhow::Result;
 use lsp_server::Connection;
 use lsp_types::{
     DidChangeTextDocumentNotification, DidChangeTextDocumentParams, DidCloseTextDocumentNotification, DidCloseTextDocumentParams, DidOpenTextDocumentNotification, DidOpenTextDocumentParams, LspNotificationMethod, Notification,
 };
+
+use crate::{lsp::diagnostics::publish_diagnostics, shared::state::{Doc, ServerState}};
 
 pub fn handle_notification(
     conn: &Connection,
