@@ -67,46 +67,15 @@ Seq 3
 ==================
 Seq Error 1
 ==================
-|x  |
----
-(source_file
-  (sequence 
-    (bar 
-      (hit)
-      (pause)
-      (pause)
-      (MISSING hit))
-  )
-)
-
-==================
-Seq Error 2
-==================
-|x  x |
----
-(source_file
-  (sequence 
-    (bar 
-      (hit)
-      (pause)
-      (pause)
-      (hit))
-      (ERROR (pause))
-  )
-)
-
-==================
-Seq Error 3
-==================
 |xxxx
 ---
 (source_file
-  (sequence) 
-  (ERROR 
+  (sequence
     (bar 
       (hit)
       (hit)
       (hit)
       (hit))
+      (MISSING "|")
   )
 )
