@@ -1,7 +1,7 @@
 ==================
 Seq 1
 ==================
-|    |x x |
+|    |k k |
 ---
 (source_file
   (sequence 
@@ -21,7 +21,7 @@ Seq 1
 ==================
 Seq 2
 ==================
-|xxxx|
+|ksks|
 ---
 (source_file
   (sequence 
@@ -36,7 +36,7 @@ Seq 2
 Seq 3
 ==================
 
-  |x   | x  |  x |   x|
+  |k   | k  |  k |   k|
 
 ---
 (source_file
@@ -67,7 +67,7 @@ Seq 3
 ==================
 Seq Error 1
 ==================
-|xxxx
+|kkkk
 ---
 (source_file
   (sequence

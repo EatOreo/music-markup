@@ -32,7 +32,7 @@ pub fn types<'a>(
                     match types(b, errors, doc_body)? {
                         Type::Bar(_sig) if _sig == sig => continue,
                         Type::Bar(_sig) => {
-                            errors.push((b, format!("all bars in this sequence should have time signature {sig}/4, this has {_sig}/4")));
+                            errors.push((b, format!("should have time signature {sig}/4, has {_sig}/4")));
                             return None
                         },
                         _ => {

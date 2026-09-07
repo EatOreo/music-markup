@@ -19,6 +19,11 @@
     }
   },
   {
+    "type": "hit",
+    "named": true,
+    "fields": {}
+  },
+  {
     "type": "sequence",
     "named": true,
     "fields": {},
@@ -50,12 +55,20 @@
     }
   },
   {
-    "type": "hit",
-    "named": true
+    "type": "h",
+    "named": false
+  },
+  {
+    "type": "k",
+    "named": false
   },
   {
     "type": "pause",
     "named": true
+  },
+  {
+    "type": "s",
+    "named": false
   },
   {
     "type": "|",

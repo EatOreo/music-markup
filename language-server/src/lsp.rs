@@ -29,7 +29,6 @@ pub fn spawn_language_server() -> Result<(JoinHandle<()>, SyncState, Sender<Mess
             lsp_types::TextDocumentSyncKind::Full,
         )),
         hover_provider: Some(lsp_types::HoverProvider::Bool(true)),
-        // inlay_hint_provider: Some(lsp_types::InlayHintProvider::Bool(true)),
         ..Default::default()
     };
     let init_params = lsp_connection.initialize(serde_json::json!(caps))?;

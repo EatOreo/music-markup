@@ -95,7 +95,7 @@ mod tests {
 
     #[test]
     fn test_sequence() {
-        let doc_body = "|xx x| xx |";
+        let doc_body = "|ks k| hs |";
         let tree = parse_tree(doc_body);
         let node = tree.root_node().named_child(0).unwrap();
         let term: Term = node.into();

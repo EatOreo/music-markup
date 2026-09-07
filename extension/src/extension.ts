@@ -10,7 +10,7 @@ import {
 install:
   npm install -g @vscode/vsce (first time)
   vsce package
-  code code --install-extension muke-0.0.1.vsix
+  code-insiders code --install-extension muke-0.0.1.vsix
 */
 
 export function activate(context: vscode.ExtensionContext) {
