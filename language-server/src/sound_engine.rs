@@ -13,7 +13,7 @@ use lsp_server::Message;
 use lsp_types::{
     Diagnostic, Notification, PublishDiagnosticsNotification, PublishDiagnosticsParams, Range, Uri,
 };
-use rodio::{Decoder, MixerDeviceSink, Source};
+use rodio::{Decoder, MixerDeviceSink, Source, source::SineWave};
 use std::{
     fs::File,
     panic,
@@ -78,18 +78,18 @@ fn play_loop(
             let hit = { state.read().ok().and_then(|state| read_hits(&state, beat)) };
 
             if let Some((_, _, key)) = hit {
-                let source = match key {
-                    'k' => kick_source.clone(),
-                    's' => snare_source.clone(),
-                    'h' => hihat_source.clone(),
-                    _ => continue
+                let source: Box<dyn Source + Send + 'static> = match key { // Box can be avoided if all cases return file source
+                    'k' => Box::new(kick_source.clone()),
+                    's' => Box::new(snare_source.clone()),
+                    'h' => Box::new(hihat_source.clone()),
+                    _ => Box::new(SineWave::new(440.0)),
                 };
                 // schedule sound
                 player.append(
                     source
-                    .delay(millis_per_beat - (Instant::now() - last))
-                    .take_duration(millis_per_beat),
-                );
+                        .delay(millis_per_beat - (Instant::now() - last))
+                        .take_duration(millis_per_beat),
+                )
             }
 
             thread::sleep(millis_per_beat - (Instant::now() - last));
