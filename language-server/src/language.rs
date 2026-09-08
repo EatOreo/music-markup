@@ -3,7 +3,7 @@ use anyhow::{Error, anyhow};
 use std::marker::PhantomData;
 use tree_sitter::Node;
 
-
+// TODO: Sequence should be the only real term?? bars, beat,... are only inside sequences?
 pub enum Term<'a> {
     SourceFile(NodeWrap<'a, Source>),
     Sequence(NodeWrap<'a, Seq>),

@@ -1,21 +1,20 @@
+pub mod instrument;
 use crate::{
     language::{
         Term,
         type_system::{Type, types},
-    },
-    shared::{
+    }, shared::{
         state::{Doc, ServerState, SyncState},
         util::point_to_position,
-    },
+    }, sound_engine::instrument::{DefaultKit, Instrument},
 };
 use crossbeam_channel::{Receiver, Sender};
 use lsp_server::Message;
 use lsp_types::{
     Diagnostic, Notification, PublishDiagnosticsNotification, PublishDiagnosticsParams, Range, Uri,
 };
-use rodio::{Decoder, MixerDeviceSink, Source, source::SineWave};
+use rodio::{MixerDeviceSink, Source};
 use std::{
-    fs::File,
     panic,
     thread::{self, JoinHandle},
     time::{Duration, Instant},
@@ -62,12 +61,7 @@ fn play_loop(
     lsp_sender: &Sender<Message>,
     r: &Receiver<NotifyEngine>,
 ) -> bool {
-    let kick_file = File::open("../samples/NY_PREKICK.wav").unwrap();
-    let kick_source = Decoder::try_from(kick_file).unwrap().buffered();
-    let snare_file = File::open("../samples/GSHS_SNR.wav").unwrap();
-    let snare_source = Decoder::try_from(snare_file).unwrap().buffered();
-    let hihat_file = File::open("../samples/AGSH_HAT_4.wav").unwrap();
-    let hihat_source = Decoder::try_from(hihat_file).unwrap().buffered();
+    let kit = DefaultKit::new();
     let player = rodio::Player::connect_new(&sink_handle.mixer());
 
     let millis_per_beat = Duration::from_millis(380);
@@ -75,15 +69,10 @@ fn play_loop(
     let mut last = Instant::now();
     loop {
         if Instant::now() > last + wait_threshold {
-            let hit = { state.read().ok().and_then(|state| read_hits(&state, beat)) };
+            let hit = { state.read().ok().and_then(|state| eval_hits(&state, beat)) };
 
             if let Some((_, _, key)) = hit {
-                let source: Box<dyn Source + Send + 'static> = match key { // Box can be avoided if all cases return file source
-                    'k' => Box::new(kick_source.clone()),
-                    's' => Box::new(snare_source.clone()),
-                    'h' => Box::new(hihat_source.clone()),
-                    _ => Box::new(SineWave::new(440.0)),
-                };
+                let source = kit.play_key(&key);
                 // schedule sound
                 player.append(
                     source
@@ -112,7 +101,7 @@ fn play_loop(
     }
 }
 
-fn read_hits(state: &ServerState, beat: &u32) -> Option<(Uri, Range, char)> {
+fn eval_hits(state: &ServerState, beat: &u32) -> Option<(Uri, Range, char)> {
     let docs = state.docs.iter().collect::<Vec<(&Uri, &Doc)>>();
     let (uri, doc) = docs.get(0)?;
     let seq = doc.tree.root_node().named_child(0)?;
@@ -128,7 +117,7 @@ fn read_hits(state: &ServerState, beat: &u32) -> Option<(Uri, Range, char)> {
     let _beat = beat % sig;
     let node = seq.named_child(bar).and_then(|s| s.named_child(_beat))?;
 
-    if node.grammar_name() == "hit" {
+    if let Term::Hit = Term::from(node) {
         let key = doc._body[node.byte_range()].chars().next()?;
         Some((
             (*uri).clone(),
