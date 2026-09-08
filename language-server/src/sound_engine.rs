@@ -101,29 +101,28 @@ fn play_loop(
     }
 }
 
-fn eval_hits(state: &ServerState, beat: &u32) -> Option<(Uri, Range, char)> {
+fn eval_hits(state: &ServerState, g_beat: &u32) -> Option<(Uri, Range, char)> {
     let docs = state.docs.iter().collect::<Vec<(&Uri, &Doc)>>();
     let (uri, doc) = docs.get(0)?;
     let seq = doc.tree.root_node().named_child(0)?;
     let Type::Sequence(sig) = types(seq, &mut vec![], &doc._body)? else {
         return None;
     };
-    let Term::Sequence(seq_wrap) = Term::from(seq) else {
+    let Term::Sequence(seq) = Term::from(seq) else {
         return None;
     };
-    let bars = seq_wrap.bars();
+    let bars = seq.bars();
     let len: u32 = bars.len().try_into().ok()?;
-    let bar = beat % (len * sig) / sig;
-    let _beat = beat % sig;
-    let node = seq.named_child(bar).and_then(|s| s.named_child(_beat))?;
+    let bar = g_beat % (len * sig) / sig;
+    let _beat = g_beat % sig;
+    let beat = seq._bar(bar).and_then(|b| b._beat(_beat))?;
 
-    if let Term::Hit = Term::from(node) {
-        let key = doc._body[node.byte_range()].chars().next()?;
+    if let Some(key) = beat._hit(&doc._body) {
         Some((
             (*uri).clone(),
             Range::new(
-                point_to_position(node.start_position()).unwrap(),
-                point_to_position(node.end_position()).unwrap(),
+                point_to_position(beat.node.start_position()).unwrap(),
+                point_to_position(beat.node.end_position()).unwrap(),
             ),
             key,
         ))

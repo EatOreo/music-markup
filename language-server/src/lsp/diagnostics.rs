@@ -1,8 +1,4 @@
-use crate::{
-    shared::state::Doc,
-    language::type_system::types,
-    shared::util::{point_to_position},
-};
+use crate::{language::type_system::types, shared::state::Doc, shared::util::point_to_position};
 use anyhow::Result;
 use crossbeam_channel::Sender;
 use lsp_server::Message;
@@ -28,7 +24,9 @@ pub fn publish_diagnostics(uri: &Uri, doc: &Doc, sender: &Sender<Message>) -> Re
     let root = doc.tree.root_node();
     let mut errors = vec![];
     parses(root, &mut errors);
-    let _typ = types(root, &mut errors, &doc._body);
+    let _typ = root
+        .named_child(0)
+        .map(|n| types(n, &mut errors, &doc._body));
     let diagnostics = errors.iter().map(|err| Diagnostic {
         range: Range::new(
             point_to_position(err.0.start_position()).unwrap(),

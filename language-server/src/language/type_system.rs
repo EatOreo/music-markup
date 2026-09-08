@@ -1,69 +1,46 @@
-use tree_sitter::Node;
 use crate::language::Term;
-
+use tree_sitter::Node;
 
 pub enum Type {
     Sequence(u32),
-    Bar(u32),
-    Beat,
+    _Broken
 }
 
 impl ToString for Type {
     fn to_string(&self) -> String {
         match self {
             Type::Sequence(sig) => format!("Sequence {sig}/4"),
-            Type::Bar(sig) => format!("Bar {sig}/4"),
-            Type::Beat => String::from("Beat"),
+            Type::_Broken => format!("BROKEN DELETE IN FUTURE"),
         }
     }
 }
 
 pub fn types<'a>(
-    root: Node<'a>,
+    node: Node<'a>,
     errors: &mut Vec<(Node<'a>, String)>,
-    doc_body: &str,
+    _doc_body: &str,
 ) -> Option<Type> {
-    match Term::from(root) {
-        Term::SourceFile(src) => types(src.exp()?, errors, doc_body),
+    match Term::from(node) {
         Term::Sequence(seq) => {
             let bars = seq.bars();
-            if let Type::Bar(sig) = types(*bars.get(0)?, errors, doc_body)? {
-                for b in bars {
-                    match types(b, errors, doc_body)? {
-                        Type::Bar(_sig) if _sig == sig => continue,
-                        Type::Bar(_sig) => {
-                            errors.push((b, format!("should have time signature {sig}/4, has {_sig}/4")));
-                            return None
-                        },
-                        _ => {
-                            errors.push((b, format!("sequence can only contain bars")));
-                            return None
-                        },
-                    }
-                }
-                return Some(Type::Sequence(sig))
-            }
-            None
-        },
-        Term::Bar(bar) => {
-            let mut sig = 0;
-            for b in bar.beats() {
-                sig += 1;
-                match types(b, errors, doc_body)? {
-                    Type::Beat => continue,
-                    _ => {
-                        errors.push((b, format!("bar can only contain beats")));
-                        return None
-                    },
+            let sig: u32 = bars.get(0)?.beats().len().try_into().ok()?;
+            for b in bars {
+                let _sig: u32 = b.beats().len().try_into().ok()?;
+                if _sig == sig {
+                    continue;
+                } else {
+                    errors.push((
+                        b.node,
+                        format!("should have time signature {sig}/4, has {_sig}/4"),
+                    ));
+                    return None;
                 }
             }
-            Some(Type::Bar(sig))
-        },
-        Term::Hit => Some(Type::Beat),
-        Term::Pause => Some(Type::Beat),
+            Some(Type::Sequence(sig))
+        }
         Term::Unimplemented(err) => {
-            errors.push((root, format!("{err}")));
+            errors.push((node, format!("{err}")));
             None
-        },
+        }
     }
 }

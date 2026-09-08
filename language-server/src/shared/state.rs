@@ -2,7 +2,6 @@ use std::{collections::HashMap, sync::{Arc, RwLock}};
 use lsp_types::Uri;
 use tree_sitter::{Parser, Tree};
 
-
 pub struct Doc {
     pub _body: String,
     pub tree: Tree
