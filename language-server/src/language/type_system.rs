@@ -1,15 +1,23 @@
 use crate::language::Term;
+use rpds::{HashTrieSet};
 use tree_sitter::Node;
 
 pub enum Type {
-    Sequence(u32),
+    Sequence(u32, HashTrieSet<char>),
     _Broken
 }
 
 impl ToString for Type {
     fn to_string(&self) -> String {
         match self {
-            Type::Sequence(sig) => format!("Sequence {sig}/4"),
+            Type::Sequence(sig, keys) => {
+                let keys = keys
+                    .iter()
+                    .map(|key| key.to_string())
+                    .collect::<Vec<_>>().join(",");
+                let s = format!("Sequence {sig}/4, keys: {keys}");
+                s
+            },
             Type::_Broken => format!("BROKEN DELETE IN FUTURE"),
         }
     }
@@ -18,25 +26,31 @@ impl ToString for Type {
 pub fn types<'a>(
     node: Node<'a>,
     errors: &mut Vec<(Node<'a>, String)>,
-    _doc_body: &str,
+    doc_body: &str,
 ) -> Option<Type> {
     match Term::from(node) {
         Term::Sequence(seq) => {
             let bars = seq.bars();
             let sig: u32 = bars.get(0)?.beats().len().try_into().ok()?;
-            for b in bars {
-                let _sig: u32 = b.beats().len().try_into().ok()?;
+            let mut keys = HashTrieSet::new();
+            for bar in bars {
+                let beats = bar.beats();
+                let _sig: u32 = beats.len().try_into().ok()?;
                 if _sig == sig {
-                    continue;
+                    for beat in beats {
+                        if let Some(key) = beat.hit(&doc_body) {
+                            keys = keys.insert(key);
+                        }
+                    }
                 } else {
                     errors.push((
-                        b.node,
+                        bar.node,
                         format!("should have time signature {sig}/4, has {_sig}/4"),
                     ));
                     return None;
                 }
             }
-            Some(Type::Sequence(sig))
+            Some(Type::Sequence(sig, keys))
         }
         Term::Unimplemented(err) => {
             errors.push((node, format!("{err}")));

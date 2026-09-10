@@ -3,7 +3,6 @@ use anyhow::{Error, anyhow};
 use std::marker::PhantomData;
 use tree_sitter::Node;
 
-// TODO: Sequence should be the only real term?? bars, beat,... are only inside sequences?
 pub enum Term<'a> {
     Sequence(NodeWrap<'a, Sequence>),
     Unimplemented(Error),
@@ -38,7 +37,7 @@ impl<'a> NodeWrap<'a, Bar> {
 }
 pub struct Beat;
 impl<'a> NodeWrap<'a, Beat> {
-    pub fn _hit(&self, doc_body: &str) -> Option<char> {
+    pub fn hit(&self, doc_body: &str) -> Option<char> {
         let key = doc_body[self.node.byte_range()].chars().next()?;
         (key != ' ').then_some(key)
     }
@@ -91,7 +90,7 @@ mod tests {
 
         match term {
             Term::Sequence(seq) => {
-                let bars: Vec<Option<char>> = seq.bars().iter().flat_map(|b| b.beats()).map(|b| b._hit(doc_body)).collect();
+                let bars: Vec<Option<char>> = seq.bars().iter().flat_map(|b| b.beats()).map(|b| b.hit(doc_body)).collect();
                 assert!(matches!(bars[..], [Some('k'), Some('s'), None, Some('k'), None, Some('h'), Some('s'), None]))
             }
             _ => assert!(matches!(term, Term::Sequence(_))),

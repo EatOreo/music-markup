@@ -12,7 +12,7 @@ export default grammar({
     sequence: $ => seq('|', repeat(seq($.bar, token.immediate('|')))),
     bar: $ => repeat1($._beat),
     _beat: $ => choice($.hit, $.pause),
-    hit: _ => choice(token.immediate('k'), token.immediate('s'), token.immediate('h')),
+    hit: _ => choice(token.immediate(/[\p{Ll}\p{Nd}]/u)),
     pause: _ => token.immediate(' '),
   }
 });

@@ -1,4 +1,11 @@
-
-
-
-  |khsk|khsh|
+inst {
+  k => ../samples/NY_PREKICK.wav,
+  s => ../samples/GSHS_SNR.wav,
+  h => ../samples/AGSH_HAT_4.wav,
+} 
+! 
+seq {
+  |k   |k  k|,
+  |  s |  s |,
+  |hhhh|hhhh|,
+}

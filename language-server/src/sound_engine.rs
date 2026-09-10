@@ -105,7 +105,7 @@ fn eval_hits(state: &ServerState, g_beat: &u32) -> Option<(Uri, Range, char)> {
     let docs = state.docs.iter().collect::<Vec<(&Uri, &Doc)>>();
     let (uri, doc) = docs.get(0)?;
     let seq = doc.tree.root_node().named_child(0)?;
-    let Type::Sequence(sig) = types(seq, &mut vec![], &doc._body)? else {
+    let Type::Sequence(sig, _keys) = types(seq, &mut vec![], &doc._body)? else {
         return None;
     };
     let Term::Sequence(seq) = Term::from(seq) else {
@@ -117,7 +117,7 @@ fn eval_hits(state: &ServerState, g_beat: &u32) -> Option<(Uri, Range, char)> {
     let _beat = g_beat % sig;
     let beat = seq._bar(bar).and_then(|b| b._beat(_beat))?;
 
-    if let Some(key) = beat._hit(&doc._body) {
+    if let Some(key) = beat.hit(&doc._body) {
         Some((
             (*uri).clone(),
             Range::new(
