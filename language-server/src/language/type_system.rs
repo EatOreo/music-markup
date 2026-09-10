@@ -1,10 +1,11 @@
 use crate::language::Term;
-use rpds::{HashTrieSet};
+use rpds::HashTrieSet;
 use tree_sitter::Node;
 
 pub enum Type {
     Sequence(u32, HashTrieSet<char>),
-    _Broken
+    Instrument(HashTrieSet<char>),
+    Playable,
 }
 
 impl ToString for Type {
@@ -14,11 +15,21 @@ impl ToString for Type {
                 let keys = keys
                     .iter()
                     .map(|key| key.to_string())
-                    .collect::<Vec<_>>().join(",");
+                    .collect::<Vec<_>>()
+                    .join(",");
                 let s = format!("Sequence {sig}/4, keys: {keys}");
                 s
-            },
-            Type::_Broken => format!("BROKEN DELETE IN FUTURE"),
+            }
+            Type::Instrument(keys) => {
+                let keys = keys
+                    .iter()
+                    .map(|key| key.to_string())
+                    .collect::<Vec<_>>()
+                    .join(",");
+                let s = format!("Instrument, keys: {keys}");
+                s
+            }
+            Type::Playable => "Playable".to_owned(),
         }
     }
 }
@@ -51,6 +62,51 @@ pub fn types<'a>(
                 }
             }
             Some(Type::Sequence(sig, keys))
+        }
+        Term::Instrument(node) => (doc_body[node.byte_range()] == *"kit").then_some({
+            let keys = HashTrieSet::new().insert('k').insert('s').insert('h');
+            Type::Instrument(keys)
+        }),
+        Term::SeqApp(seq_app) => {
+            let inst = seq_app.left();
+            if let Type::Instrument(inst_keys) = types(inst, errors, doc_body)? {
+                let seq = seq_app.right();
+                if let Type::Sequence(_, seq_keys) = types(seq, errors, doc_body)? {
+                    if seq_keys.is_subset(&inst_keys) {
+                        return Some(Type::Playable);
+                    } else {
+                        if let Term::Sequence(seq) = Term::from(seq) {
+                            for b in seq.bars().iter().flat_map(|b| b.beats()) {
+                                if let Some(hit) = b.hit(doc_body)
+                                    && !inst_keys.contains(&hit)
+                                {
+                                    errors.push((
+                                        b.node,
+                                        "the instrument does not have this key".to_owned(),
+                                    ));
+                                }
+                            }
+                        } else {
+                            errors.push((
+                                seq,
+                                "sequence uses keys that are not defined in the instrument"
+                                    .to_owned(),
+                            ));
+                        }
+                    }
+                } else {
+                    errors.push((
+                        seq,
+                        "only type Sequence can be played on instrument".to_owned(),
+                    ));
+                }
+            } else {
+                errors.push((
+                    inst,
+                    "sequence can only be applied to type Instrument".to_owned(),
+                ));
+            }
+            None
         }
         Term::Unimplemented(err) => {
             errors.push((node, format!("{err}")));

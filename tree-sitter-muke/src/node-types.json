@@ -39,6 +39,29 @@
     }
   },
   {
+    "type": "sequence_application",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "instrument",
+          "named": true
+        },
+        {
+          "type": "sequence",
+          "named": true
+        },
+        {
+          "type": "sequence_application",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "source_file",
     "named": true,
     "root": true,
@@ -48,11 +71,27 @@
       "required": false,
       "types": [
         {
+          "type": "instrument",
+          "named": true
+        },
+        {
           "type": "sequence",
+          "named": true
+        },
+        {
+          "type": "sequence_application",
           "named": true
         }
       ]
     }
+  },
+  {
+    "type": "!",
+    "named": false
+  },
+  {
+    "type": "instrument",
+    "named": true
   },
   {
     "type": "pause",

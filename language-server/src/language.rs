@@ -5,6 +5,8 @@ use tree_sitter::Node;
 
 pub enum Term<'a> {
     Sequence(NodeWrap<'a, Sequence>),
+    Instrument(Node<'a>),
+    SeqApp(NodeWrap<'a, SequenceApplication>),
     Unimplemented(Error),
 }
 
@@ -12,6 +14,8 @@ impl<'a> From<Node<'a>> for Term<'a> {
     fn from(node: Node<'a>) -> Self {
         match node.kind() {
             "sequence" => Term::Sequence(NodeWrap::<'a, Sequence>::new(node)),
+            "instrument" => Term::Instrument(node),
+            "sequence_application" => Term::SeqApp(NodeWrap::<'a, SequenceApplication>::new(node)),
             unimplemented => Term::Unimplemented(anyhow!("{unimplemented} node is unimplemented!")),
         }
     }
@@ -19,7 +23,7 @@ impl<'a> From<Node<'a>> for Term<'a> {
 
 pub struct Sequence;
 impl<'a> NodeWrap<'a, Sequence> {
-    pub fn _bar(&self, i: u32) -> Option<NodeWrap<'a, Bar>> {
+    pub fn bar(&self, i: u32) -> Option<NodeWrap<'a, Bar>> {
         self.node.named_child(i).map(|b| NodeWrap::<'a, Bar>::new(b))
     }
     pub fn bars(&self) -> Vec<NodeWrap<'a, Bar>> {
@@ -28,7 +32,7 @@ impl<'a> NodeWrap<'a, Sequence> {
 }
 pub struct Bar;
 impl<'a> NodeWrap<'a, Bar> {
-    pub fn _beat(&self, i: u32) -> Option<NodeWrap<'a, Beat>> {
+    pub fn beat(&self, i: u32) -> Option<NodeWrap<'a, Beat>> {
         self.node.named_child(i).map(|b| NodeWrap::<'a, Beat>::new(b))
     }
     pub fn beats(&self) -> Vec<NodeWrap<'a, Beat>> {
@@ -42,7 +46,15 @@ impl<'a> NodeWrap<'a, Beat> {
         (key != ' ').then_some(key)
     }
 }
-
+pub struct SequenceApplication;
+impl<'a> NodeWrap<'a, SequenceApplication> {
+    pub fn left(&self) -> Node<'a> {
+        self.node.named_child(0).unwrap()
+    }
+    pub fn right(&self) -> Node<'a> {
+        self.node.named_child(1).unwrap()
+    }
+}
 
 pub struct NodeWrap<'a, T> {
     pub node: Node<'a>,

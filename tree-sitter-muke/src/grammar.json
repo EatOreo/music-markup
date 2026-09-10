@@ -20,6 +20,14 @@
         {
           "type": "SYMBOL",
           "name": "sequence"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "instrument"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "sequence_application"
         }
       ]
     },
@@ -89,6 +97,31 @@
       "content": {
         "type": "STRING",
         "value": " "
+      }
+    },
+    "instrument": {
+      "type": "STRING",
+      "value": "kit"
+    },
+    "sequence_application": {
+      "type": "PREC_LEFT",
+      "value": 1,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "SYMBOL",
+            "name": "_expression"
+          },
+          {
+            "type": "STRING",
+            "value": "!"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "_expression"
+          }
+        ]
       }
     }
   },

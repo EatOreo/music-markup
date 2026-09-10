@@ -34,13 +34,13 @@ pub fn spawn_sound_engine(
     let (s, r) = crossbeam_channel::unbounded();
 
     let handler = thread::spawn(move || {
-        let mut beat = 0;
+        let mut g_beat = 0;
         let sink_handle =
             rodio::DeviceSinkBuilder::open_default_sink().expect("open default audio stream");
         loop {
             match r.recv() {
                 Ok(NotifyEngine::Start) => {
-                    if play_loop(&mut beat, &state, &sink_handle, &lsp_sender, &r) {
+                    if play_loop(&mut g_beat, &state, &sink_handle, &lsp_sender, &r) {
                         break;
                     }
                 }
@@ -55,7 +55,7 @@ pub fn spawn_sound_engine(
 }
 
 fn play_loop(
-    beat: &mut u32,
+    g_beat: &mut u32,
     state: &SyncState,
     sink_handle: &MixerDeviceSink,
     lsp_sender: &Sender<Message>,
@@ -69,7 +69,7 @@ fn play_loop(
     let mut last = Instant::now();
     loop {
         if Instant::now() > last + wait_threshold {
-            let hit = { state.read().ok().and_then(|state| eval_hits(&state, beat)) };
+            let hit = { state.read().ok().and_then(|state| eval_hits(&state, g_beat)) };
 
             if let Some((_, _, key)) = hit {
                 let source = kit.play_key(&key);
@@ -88,7 +88,7 @@ fn play_loop(
                 play_diagnostic(&uri, range, lsp_sender);
             }
 
-            *beat += 1;
+            *g_beat += 1;
         }
 
         if let Ok(not) = r.try_recv() {
@@ -115,7 +115,7 @@ fn eval_hits(state: &ServerState, g_beat: &u32) -> Option<(Uri, Range, char)> {
     let len: u32 = bars.len().try_into().ok()?;
     let bar = g_beat % (len * sig) / sig;
     let _beat = g_beat % sig;
-    let beat = seq._bar(bar).and_then(|b| b._beat(_beat))?;
+    let beat = seq.bar(bar).and_then(|b| b.beat(_beat))?;
 
     if let Some(key) = beat.hit(&doc._body) {
         Some((
