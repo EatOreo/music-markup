@@ -104,11 +104,17 @@ fn play_loop(
 fn eval_hits(state: &ServerState, g_beat: &u32) -> Option<(Uri, Range, char)> {
     let docs = state.docs.iter().collect::<Vec<(&Uri, &Doc)>>();
     let (uri, doc) = docs.get(0)?;
-    let seq = doc.tree.root_node().named_child(0)?;
-    let Type::Sequence(sig, _keys) = types(seq, &mut vec![], &doc._body)? else {
+    let seq_app = doc.tree.root_node().named_child(0)?;
+    let Type::Playable = types(seq_app, &mut vec![], &doc._body)? else {
         return None;
     };
-    let Term::Sequence(seq) = Term::from(seq) else {
+    let Term::SeqApp(seq_app) = Term::from(seq_app) else {
+        return None;
+    };
+    let Type::Sequence(sig, _keys) = types(seq_app.right(), &mut vec![], &doc._body)? else {
+        return None;
+    };
+    let Term::Sequence(seq) = Term::from(seq_app.right()) else {
         return None;
     };
     let bars = seq.bars();
