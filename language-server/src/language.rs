@@ -24,26 +24,36 @@ impl<'a> From<Node<'a>> for Term<'a> {
 pub struct Sequence;
 impl<'a> NodeWrap<'a, Sequence> {
     pub fn bar(&self, i: u32) -> Option<NodeWrap<'a, Bar>> {
-        self.node.named_child(i).map(|b| NodeWrap::<'a, Bar>::new(b))
+        self.node
+            .named_child(i)
+            .map(|b| NodeWrap::<'a, Bar>::new(b))
     }
     pub fn bars(&self) -> Vec<NodeWrap<'a, Bar>> {
-        self.node.named_children(&mut self.node.walk()).map(|b| NodeWrap::<'a, Bar>::new(b)).collect()
+        self.node
+            .named_children(&mut self.node.walk())
+            .map(|b| NodeWrap::<'a, Bar>::new(b))
+            .collect()
     }
 }
 pub struct Bar;
 impl<'a> NodeWrap<'a, Bar> {
     pub fn beat(&self, i: u32) -> Option<NodeWrap<'a, Beat>> {
-        self.node.named_child(i).map(|b| NodeWrap::<'a, Beat>::new(b))
+        self.node
+            .named_child(i)
+            .map(|b| NodeWrap::<'a, Beat>::new(b))
     }
     pub fn beats(&self) -> Vec<NodeWrap<'a, Beat>> {
-        self.node.named_children(&mut self.node.walk()).map(|b| NodeWrap::<'a, Beat>::new(b)).collect()
+        self.node
+            .named_children(&mut self.node.walk())
+            .map(|b| NodeWrap::<'a, Beat>::new(b))
+            .collect()
     }
 }
 pub struct Beat;
 impl<'a> NodeWrap<'a, Beat> {
     pub fn hit(&self, doc_body: &str) -> Option<char> {
-        let key = doc_body[self.node.byte_range()].chars().next()?;
-        (key != ' ').then_some(key)
+        (self.node.kind() == "hit")
+            .then(|| doc_body[self.node.byte_range()].chars().next().unwrap())
     }
 }
 pub struct SequenceApplication;
@@ -102,8 +112,25 @@ mod tests {
 
         match term {
             Term::Sequence(seq) => {
-                let bars: Vec<Option<char>> = seq.bars().iter().flat_map(|b| b.beats()).map(|b| b.hit(doc_body)).collect();
-                assert!(matches!(bars[..], [Some('k'), Some('s'), None, Some('k'), None, Some('h'), Some('s'), None]))
+                let bars: Vec<Option<char>> = seq
+                    .bars()
+                    .iter()
+                    .flat_map(|b| b.beats())
+                    .map(|b| b.hit(doc_body))
+                    .collect();
+                assert!(matches!(
+                    bars[..],
+                    [
+                        Some('k'),
+                        Some('s'),
+                        None,
+                        Some('k'),
+                        None,
+                        Some('h'),
+                        Some('s'),
+                        None
+                    ]
+                ))
             }
             _ => assert!(matches!(term, Term::Sequence(_))),
         }

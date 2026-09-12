@@ -18,13 +18,13 @@ pub fn handle_request(
                 .root_node()
                 .descendant_for_point_range(point, point)
                 .unwrap();
-            let mut typ = types(node, &mut vec![], &doc._body);
+            let mut typ = types(node, &mut vec![], &doc.body);
             while typ.is_none()
                 && let Some(p) = node.parent()
                 && p.kind() != "source_file"
             {
                 node = p;
-                typ = types(node, &mut vec![], &doc._body);
+                typ = types(node, &mut vec![], &doc.body);
             }
             let response = Hover {
                 contents: lsp_types::Contents::MarkedStringList(

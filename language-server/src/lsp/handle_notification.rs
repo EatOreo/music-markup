@@ -1,10 +1,15 @@
 use anyhow::Result;
 use lsp_server::Connection;
 use lsp_types::{
-    DidChangeTextDocumentNotification, DidChangeTextDocumentParams, DidCloseTextDocumentNotification, DidCloseTextDocumentParams, DidOpenTextDocumentNotification, DidOpenTextDocumentParams, LspNotificationMethod, Notification,
+    DidChangeTextDocumentNotification, DidChangeTextDocumentParams,
+    DidCloseTextDocumentNotification, DidCloseTextDocumentParams, DidOpenTextDocumentNotification,
+    DidOpenTextDocumentParams, LspNotificationMethod, Notification,
 };
 
-use crate::{lsp::diagnostics::publish_diagnostics, shared::state::{Doc, ServerState}};
+use crate::{
+    lsp::diagnostics::{compute_diagnostics, publish_diagnostics},
+    shared::state::{Doc, ServerState},
+};
 
 pub fn handle_notification(
     conn: &Connection,
@@ -21,8 +26,14 @@ pub fn handle_notification(
                 .parser
                 .parse(p.text_document.text.clone(), None)
                 .unwrap();
-            let doc = Doc {_body: p.text_document.text, tree};
-            publish_diagnostics(&uri, &doc, &conn.sender)?;
+            let diagnostics = Vec::new();
+            let mut doc = Doc {
+                body: p.text_document.text,
+                tree,
+                diagnostics,
+            };
+            compute_diagnostics(&mut doc);
+            publish_diagnostics(&uri, doc.diagnostics.clone(), &conn.sender)?;
             state.docs.insert(uri.clone(), doc);
         }
         DidCloseTextDocumentNotification::METHOD => {
@@ -34,7 +45,7 @@ pub fn handle_notification(
             let p: DidChangeTextDocumentParams = serde_json::from_value(note.params.clone())?;
             let uri = p.text_document.text_document_identifier.uri;
             if let Some(change) = p.content_changes.into_iter().next() {
-                let doc = match change {
+                let mut doc = match change {
                     lsp_types::TextDocumentContentChangeEvent::TextDocumentContentChangePartial(_partial) => {
                         panic!("INCREMENTAL textDocumentSync not implemented!!!");
                         // let (old_body, old_tree) = state.docs.get_mut(&uri).unwrap();
@@ -50,11 +61,12 @@ pub fn handle_notification(
                         // (partial.text, state.parser.parse(partial.text, Some(old_tree)).unwrap())
                     },
                     lsp_types::TextDocumentContentChangeEvent::TextDocumentContentChangeWholeDocument(whole) => {
-                        Doc {_body: whole.text.clone(), tree: state.parser.parse(whole.text, None).unwrap()}
+                        Doc {body: whole.text.clone(), tree: state.parser.parse(whole.text, None).unwrap(), diagnostics: Vec::new()}
                     },
                 };
 
-                publish_diagnostics(&uri, &doc, &conn.sender)?;
+                compute_diagnostics(&mut doc);
+                publish_diagnostics(&uri, doc.diagnostics.clone(), &conn.sender)?;
                 state.docs.insert(uri, doc);
             }
         }

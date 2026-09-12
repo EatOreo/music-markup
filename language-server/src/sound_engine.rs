@@ -3,16 +3,16 @@ use crate::{
     language::{
         Term,
         type_system::{Type, types},
-    }, shared::{
+    },
+    lsp::NotifyLSP,
+    shared::{
         state::{Doc, ServerState, SyncState},
         util::point_to_position,
-    }, sound_engine::instrument::{DefaultKit, Instrument},
+    },
+    sound_engine::instrument::{DefaultKit, Instrument},
 };
 use crossbeam_channel::{Receiver, Sender};
-use lsp_server::Message;
-use lsp_types::{
-    Diagnostic, Notification, PublishDiagnosticsNotification, PublishDiagnosticsParams, Range, Uri,
-};
+use lsp_types::{Diagnostic, Range, Uri};
 use rodio::{MixerDeviceSink, Source};
 use std::{
     panic,
@@ -29,7 +29,7 @@ pub enum NotifyEngine {
 
 pub fn spawn_sound_engine(
     state: SyncState,
-    lsp_sender: Sender<Message>,
+    lsp_sender: Sender<NotifyLSP>,
 ) -> (JoinHandle<()>, Sender<NotifyEngine>) {
     let (s, r) = crossbeam_channel::unbounded();
 
@@ -58,7 +58,7 @@ fn play_loop(
     g_beat: &mut u32,
     state: &SyncState,
     sink_handle: &MixerDeviceSink,
-    lsp_sender: &Sender<Message>,
+    lsp_sender: &Sender<NotifyLSP>,
     r: &Receiver<NotifyEngine>,
 ) -> bool {
     let kit = DefaultKit::new();
@@ -69,7 +69,12 @@ fn play_loop(
     let mut last = Instant::now();
     loop {
         if Instant::now() > last + wait_threshold {
-            let hit = { state.read().ok().and_then(|state| eval_hits(&state, g_beat)) };
+            let hit = {
+                state
+                    .read()
+                    .ok()
+                    .and_then(|state| eval_hits(&state, g_beat))
+            };
 
             if let Some((_, _, key)) = hit {
                 let source = kit.play_key(&key);
@@ -105,13 +110,13 @@ fn eval_hits(state: &ServerState, g_beat: &u32) -> Option<(Uri, Range, char)> {
     let docs = state.docs.iter().collect::<Vec<(&Uri, &Doc)>>();
     let (uri, doc) = docs.get(0)?;
     let seq_app = doc.tree.root_node().named_child(0)?;
-    let Type::Playable = types(seq_app, &mut vec![], &doc._body)? else {
+    let Type::Playable = types(seq_app, &mut vec![], &doc.body)? else {
         return None;
     };
     let Term::SeqApp(seq_app) = Term::from(seq_app) else {
         return None;
     };
-    let Type::Sequence(sig, _keys) = types(seq_app.right(), &mut vec![], &doc._body)? else {
+    let Type::Sequence(sig, _keys) = types(seq_app.right(), &mut vec![], &doc.body)? else {
         return None;
     };
     let Term::Sequence(seq) = Term::from(seq_app.right()) else {
@@ -123,7 +128,7 @@ fn eval_hits(state: &ServerState, g_beat: &u32) -> Option<(Uri, Range, char)> {
     let _beat = g_beat % sig;
     let beat = seq.bar(bar).and_then(|b| b.beat(_beat))?;
 
-    if let Some(key) = beat.hit(&doc._body) {
+    if let Some(key) = beat.hit(&doc.body) {
         Some((
             (*uri).clone(),
             Range::new(
@@ -137,7 +142,7 @@ fn eval_hits(state: &ServerState, g_beat: &u32) -> Option<(Uri, Range, char)> {
     }
 }
 
-fn play_diagnostic(uri: &Uri, range: Range, lsp_sender: &Sender<Message>) {
+fn play_diagnostic(uri: &Uri, range: Range, lsp_sender: &Sender<NotifyLSP>) {
     let dia = Diagnostic {
         range: range,
         severity: Some(lsp_types::DiagnosticSeverity::Information),
@@ -149,12 +154,5 @@ fn play_diagnostic(uri: &Uri, range: Range, lsp_sender: &Sender<Message>) {
         related_information: None,
         data: None,
     };
-    let _ = lsp_sender.send(Message::Notification(lsp_server::Notification::new(
-        PublishDiagnosticsNotification::METHOD.into(),
-        PublishDiagnosticsParams {
-            uri: uri.clone(),
-            version: None,
-            diagnostics: vec![dia],
-        },
-    )));
+    let _ = lsp_sender.send(NotifyLSP::Diagnostics(uri.clone(), vec![dia]));
 }
