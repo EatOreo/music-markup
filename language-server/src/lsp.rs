@@ -9,7 +9,6 @@ use crate::{
     shared::state::ServerState,
 };
 use anyhow::Result;
-use core::panic;
 use crossbeam_channel::{Sender, select};
 use lsp_server::{Connection, Message};
 use lsp_types::{Diagnostic, InitializeParams, ServerCapabilities, TextDocumentSync, Uri};
@@ -54,30 +53,28 @@ pub fn spawn_language_server() -> Result<(JoinHandle<()>, SyncState, Sender<Noti
             select! {
                 recv(lsp_connection.receiver) -> msg => {
                     let mut state = lsp_state.write().unwrap();
-                    match msg {
-                        Ok(Message::Notification(note)) => {
+                    match msg.unwrap() {
+                        Message::Notification(note) => {
                             handle_notification(&lsp_connection, &note, &mut state).unwrap()
                         }
-                        Ok(Message::Request(req)) => {
+                        Message::Request(req) => {
                             if lsp_connection.handle_shutdown(&req).unwrap() {
                                 break
                             }
                             let response = handle_request(&req, &mut state).unwrap();
                             lsp_connection.sender.send(response).unwrap()
                         }
-                        Ok(Message::Response(_)) => (),
-                        Err(err) => panic!("{}", err),
+                        Message::Response(_) => (),
                     }
                 }
-                recv(r) -> note => match note {
-                    Ok(NotifyLSP::Diagnostics(uri, mut dias)) => {
+                recv(r) -> msg => match msg.unwrap() {
+                    NotifyLSP::Diagnostics(uri, mut dias) => {
                         let state = lsp_state.read().unwrap();
-                        if let Some(doc) = state.docs.get(&uri) {
+                        if let Some(doc) = state.docs.get(&uri) { // TODO: diagnostics not need to be kept in global (cross thread) state but in map<uri, dias>
                             dias.append(&mut doc.diagnostics.clone());
                             let _ = publish_diagnostics(&uri, dias, &lsp_connection.sender);
                         }
                     },
-                    Err(err) => panic!("{}", err),
                 }
             }
         }
