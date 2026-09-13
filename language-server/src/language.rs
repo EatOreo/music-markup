@@ -5,6 +5,7 @@ use tree_sitter::Node;
 
 pub enum Term<'a> {
     Sequence(NodeWrap<'a, Sequence>),
+    SequenceList(NodeWrap<'a, SequenceList>),
     Instrument(Node<'a>),
     SeqApp(NodeWrap<'a, SequenceApplication>),
     Unimplemented(Error),
@@ -14,6 +15,7 @@ impl<'a> From<Node<'a>> for Term<'a> {
     fn from(node: Node<'a>) -> Self {
         match node.kind() {
             "sequence" => Term::Sequence(NodeWrap::<'a, Sequence>::new(node)),
+            "seq_list" => Term::SequenceList(NodeWrap::<'a, SequenceList>::new(node)),
             "instrument" => Term::Instrument(node),
             "sequence_application" => Term::SeqApp(NodeWrap::<'a, SequenceApplication>::new(node)),
             unimplemented => Term::Unimplemented(anyhow!("{unimplemented} node is unimplemented!")),
@@ -63,6 +65,15 @@ impl<'a> NodeWrap<'a, SequenceApplication> {
     }
     pub fn right(&self) -> Node<'a> {
         self.node.named_child(1).unwrap()
+    }
+}
+pub struct SequenceList;
+impl<'a> NodeWrap<'a, SequenceList> {
+    pub fn _get(&self, i: u32) -> Option<Node<'a>> {
+        self.node.named_child(i)
+    }
+    pub fn seqs(&self) -> Vec<Node<'a>> {
+        self.node.named_children(&mut self.node.walk()).collect()
     }
 }
 

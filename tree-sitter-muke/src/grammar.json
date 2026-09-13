@@ -23,6 +23,10 @@
         },
         {
           "type": "SYMBOL",
+          "name": "seq_list"
+        },
+        {
+          "type": "SYMBOL",
           "name": "instrument"
         },
         {
@@ -98,6 +102,39 @@
         "type": "STRING",
         "value": " "
       }
+    },
+    "seq_list": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "Seq"
+        },
+        {
+          "type": "STRING",
+          "value": "{"
+        },
+        {
+          "type": "REPEAT",
+          "content": {
+            "type": "SEQ",
+            "members": [
+              {
+                "type": "SYMBOL",
+                "name": "_expression"
+              },
+              {
+                "type": "STRING",
+                "value": ","
+              }
+            ]
+          }
+        },
+        {
+          "type": "STRING",
+          "value": "}"
+        }
+      ]
     },
     "instrument": {
       "type": "STRING",

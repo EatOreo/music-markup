@@ -24,6 +24,33 @@
     "fields": {}
   },
   {
+    "type": "seq_list",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "instrument",
+          "named": true
+        },
+        {
+          "type": "seq_list",
+          "named": true
+        },
+        {
+          "type": "sequence",
+          "named": true
+        },
+        {
+          "type": "sequence_application",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "sequence",
     "named": true,
     "fields": {},
@@ -51,6 +78,10 @@
           "named": true
         },
         {
+          "type": "seq_list",
+          "named": true
+        },
+        {
           "type": "sequence",
           "named": true
         },
@@ -75,6 +106,10 @@
           "named": true
         },
         {
+          "type": "seq_list",
+          "named": true
+        },
+        {
           "type": "sequence",
           "named": true
         },
@@ -90,6 +125,14 @@
     "named": false
   },
   {
+    "type": ",",
+    "named": false
+  },
+  {
+    "type": "Seq",
+    "named": false
+  },
+  {
     "type": "instrument",
     "named": true
   },
@@ -98,7 +141,15 @@
     "named": true
   },
   {
+    "type": "{",
+    "named": false
+  },
+  {
     "type": "|",
+    "named": false
+  },
+  {
+    "type": "}",
     "named": false
   }
 ]

@@ -1,4 +1,4 @@
-use crate::language::Term;
+use crate::language::{NodeWrap, Term, type_system::Type::Sequence};
 use rpds::HashTrieSet;
 use tree_sitter::Node;
 
@@ -75,23 +75,35 @@ pub fn types<'a>(
                     if seq_keys.is_subset(&inst_keys) {
                         return Some(Type::Playable);
                     } else {
-                        if let Term::Sequence(seq) = Term::from(seq) {
-                            for b in seq.bars().iter().flat_map(|b| b.beats()) {
-                                if let Some(hit) = b.hit(doc_body)
-                                    && !inst_keys.contains(&hit)
-                                {
-                                    errors.push((
-                                        b.node,
-                                        "the instrument does not have this key".to_owned(),
-                                    ));
+                        let mut sequence_key_error_search =
+                            |seq: NodeWrap<'a, crate::language::Sequence>| {
+                                for b in seq.bars().iter().flat_map(|b| b.beats()) {
+                                    if let Some(hit) = b.hit(doc_body)
+                                        && !inst_keys.contains(&hit)
+                                    {
+                                        errors.push((
+                                            b.node,
+                                            "the instrument does not have this key".to_owned(),
+                                        ));
+                                    }
+                                }
+                            };
+                        match Term::from(seq) {
+                            Term::Sequence(seq) => sequence_key_error_search(seq),
+                            Term::SequenceList(seq_list) => {
+                                for seq in seq_list.seqs() {
+                                    if let Term::Sequence(seq) = Term::from(seq) {
+                                        sequence_key_error_search(seq)
+                                    }
                                 }
                             }
-                        } else {
-                            errors.push((
-                                seq,
-                                "sequence uses keys that are not defined in the instrument"
-                                    .to_owned(),
-                            ));
+                            _ => {
+                                errors.push((
+                                    seq,
+                                    "sequence uses keys that are not defined in the instrument"
+                                        .to_owned(),
+                                ));
+                            }
                         }
                     }
                 } else {
@@ -105,6 +117,27 @@ pub fn types<'a>(
                     inst,
                     "sequence can only be applied to type Instrument".to_owned(),
                 ));
+            }
+            None
+        }
+        Term::SequenceList(seq_list) => {
+            let seqs = seq_list.seqs();
+            if let Type::Sequence(sig, mut keys) = types(*seqs.get(0)?, errors, doc_body)? {
+                for s in seqs.iter().skip(1) {
+                    if let Type::Sequence(_sig, _keys) = types(*s, errors, doc_body)? {
+                        if _sig != sig {
+                            errors.push((*s, format!("time signature should be {sig}/4")));
+                            return None;
+                        }
+                        keys = _keys.iter().fold(keys, |keys, k| keys.insert(*k));
+                    } else {
+                        errors.push((*s, "should by type Sequence".to_owned()));
+                        return None;
+                    }
+                }
+                return Some(Sequence(sig, keys));
+            } else {
+                errors.push((*seqs.get(0)?, "should by type Sequence".to_owned()));
             }
             None
         }

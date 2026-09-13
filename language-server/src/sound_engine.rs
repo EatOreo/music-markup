@@ -69,15 +69,20 @@ fn play_loop(
     let mut last = Instant::now();
     loop {
         if Instant::now() > last + wait_threshold {
-            let hit = {
+            let (uri, hits) = {
                 state
                     .read()
                     .ok()
                     .and_then(|state| eval_hits(&state, g_beat))
-            };
+            }
+            .unwrap();
 
-            if let Some((_, _, key)) = hit {
-                let source = kit.play_key(&key);
+            let key_hits: Vec<char> = hits.iter().filter_map(|h| h.map(|(_, key)| key)).collect();
+            if let Some(key) = key_hits.get(0) {
+                let mut source = kit.play_key(&key);
+                for key in key_hits.iter().skip(1) {
+                    source = Box::new(source.mix(kit.play_key(key)));
+                }
                 // schedule sound
                 player.append(
                     source
@@ -89,9 +94,8 @@ fn play_loop(
             thread::sleep(millis_per_beat - (Instant::now() - last));
             last = last + millis_per_beat;
 
-            if let Some((uri, range, _)) = hit {
-                play_diagnostic(&uri, range, lsp_sender);
-            }
+            let ranges = hits.iter().filter_map(|h| h.map(|(range, _)| range)).collect();
+            play_diagnostic(&uri, ranges, lsp_sender);
 
             *g_beat += 1;
         }
@@ -106,7 +110,7 @@ fn play_loop(
     }
 }
 
-fn eval_hits(state: &ServerState, g_beat: &u32) -> Option<(Uri, Range, char)> {
+fn eval_hits(state: &ServerState, g_beat: &u32) -> Option<(Uri, Vec<Option<(Range, char)>>)> {
     let docs = state.docs.iter().collect::<Vec<(&Uri, &Doc)>>();
     let (uri, doc) = docs.get(0)?;
     let seq_app = doc.tree.root_node().named_child(0)?;
@@ -119,32 +123,50 @@ fn eval_hits(state: &ServerState, g_beat: &u32) -> Option<(Uri, Range, char)> {
     let Type::Sequence(sig, _keys) = types(seq_app.right(), &mut vec![], &doc.body)? else {
         return None;
     };
-    let Term::Sequence(seq) = Term::from(seq_app.right()) else {
-        return None;
+    let seqs = match Term::from(seq_app.right()) {
+        Term::Sequence(seq) => vec![seq],
+        Term::SequenceList(seq_list) => {
+            let mut seqs = vec![];
+            for s in seq_list.seqs() {
+                if let Term::Sequence(seq) = Term::from(s) {
+                    seqs.push(seq);
+                } else {
+                    return None;
+                }
+            }
+            seqs
+        }
+        _ => return None,
     };
-    let bars = seq.bars();
-    let len: u32 = bars.len().try_into().ok()?;
-    let bar = g_beat % (len * sig) / sig;
-    let _beat = g_beat % sig;
-    let beat = seq.bar(bar).and_then(|b| b.beat(_beat))?;
+    Some((
+        (*uri).clone(),
+        seqs.iter()
+            .map(|seq| {
+                let bars = seq.bars();
+                let len: u32 = bars.len().try_into().ok().unwrap();
+                let bar = g_beat % (len * sig) / sig;
+                let _beat = g_beat % sig;
+                let beat = seq.bar(bar).and_then(|b| b.beat(_beat)).unwrap();
 
-    if let Some(key) = beat.hit(&doc.body) {
-        Some((
-            (*uri).clone(),
-            Range::new(
-                point_to_position(beat.node.start_position()).unwrap(),
-                point_to_position(beat.node.end_position()).unwrap(),
-            ),
-            key,
-        ))
-    } else {
-        None
-    }
+                if let Some(key) = beat.hit(&doc.body) {
+                    Some((
+                        Range::new(
+                            point_to_position(beat.node.start_position()).unwrap(),
+                            point_to_position(beat.node.end_position()).unwrap(),
+                        ),
+                        key,
+                    ))
+                } else {
+                    None
+                }
+            })
+            .collect(),
+    ))
 }
 
-fn play_diagnostic(uri: &Uri, range: Range, lsp_sender: &Sender<NotifyLSP>) {
-    let dia = Diagnostic {
-        range: range,
+fn play_diagnostic(uri: &Uri, ranges: Vec<Range>, lsp_sender: &Sender<NotifyLSP>) {
+    let dias = ranges.iter().map(|range| Diagnostic {
+        range: *range,
         severity: Some(lsp_types::DiagnosticSeverity::Information),
         code: None,
         code_description: None,
@@ -153,6 +175,6 @@ fn play_diagnostic(uri: &Uri, range: Range, lsp_sender: &Sender<NotifyLSP>) {
         tags: None,
         related_information: None,
         data: None,
-    };
-    let _ = lsp_sender.send(NotifyLSP::Diagnostics(uri.clone(), vec![dia]));
+    });
+    let _ = lsp_sender.send(NotifyLSP::Diagnostics(uri.clone(), dias.collect()));
 }
