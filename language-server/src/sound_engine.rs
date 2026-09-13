@@ -6,7 +6,7 @@ use crate::{
     },
     lsp::NotifyLSP,
     shared::{
-        state::{Doc, ServerState, SyncState},
+        state::{Doc, SyncState},
         util::point_to_position,
     },
     sound_engine::instrument::{DefaultKit, Instrument},
@@ -69,35 +69,34 @@ fn play_loop(
     let mut last = Instant::now();
     loop {
         if Instant::now() > last + wait_threshold {
-            let (uri, hits) = {
-                state
-                    .read()
-                    .ok()
-                    .and_then(|state| eval_hits(&state, g_beat))
-            }
-            .unwrap();
-
-            let key_hits: Vec<char> = hits.iter().filter_map(|h| h.map(|(_, key)| key)).collect();
-            if let Some(key) = key_hits.get(0) {
-                let mut source = kit.play_key(&key);
-                for key in key_hits.iter().skip(1) {
-                    source = Box::new(source.mix(kit.play_key(key)));
+            if let Some((uri, hits)) = {
+                state.read().ok().and_then(|state| {
+                    state.docs.iter().next().and_then(|(uri, doc)| {
+                        eval_hits(doc, g_beat).map(|hits| (uri.clone(), hits))
+                    })
+                })
+            } {
+                let key_hits: Vec<char> = hits.iter().map(|(_, key)| *key).collect();
+                if let Some(key) = key_hits.get(0) {
+                    let mut source = kit.play_key(&key);
+                    for key in key_hits.iter().skip(1) {
+                        source = Box::new(source.mix(kit.play_key(key)));
+                    }
+                    // schedule sound
+                    player.append(
+                        source
+                            .delay(millis_per_beat - (Instant::now() - last))
+                            .take_duration(millis_per_beat),
+                    )
                 }
-                // schedule sound
-                player.append(
-                    source
-                        .delay(millis_per_beat - (Instant::now() - last))
-                        .take_duration(millis_per_beat),
-                )
+
+                thread::sleep(millis_per_beat - (Instant::now() - last));
+                last = last + millis_per_beat;
+                *g_beat += 1;
+
+                let ranges = hits.iter().map(|(range, _)| *range).collect();
+                play_diagnostic(&uri, ranges, lsp_sender);
             }
-
-            thread::sleep(millis_per_beat - (Instant::now() - last));
-            last = last + millis_per_beat;
-
-            let ranges = hits.iter().filter_map(|h| h.map(|(range, _)| range)).collect();
-            play_diagnostic(&uri, ranges, lsp_sender);
-
-            *g_beat += 1;
         }
 
         if let Ok(not) = r.try_recv() {
@@ -110,9 +109,7 @@ fn play_loop(
     }
 }
 
-fn eval_hits(state: &ServerState, g_beat: &u32) -> Option<(Uri, Vec<Option<(Range, char)>>)> {
-    let docs = state.docs.iter().collect::<Vec<(&Uri, &Doc)>>();
-    let (uri, doc) = docs.get(0)?;
+fn eval_hits(doc: &Doc, g_beat: &u32) -> Option<Vec<(Range, char)>> {
     let seq_app = doc.tree.root_node().named_child(0)?;
     let Type::Playable = types(seq_app, &mut vec![], &doc.body)? else {
         return None;
@@ -138,21 +135,20 @@ fn eval_hits(state: &ServerState, g_beat: &u32) -> Option<(Uri, Vec<Option<(Rang
         }
         _ => return None,
     };
-    Some((
-        (*uri).clone(),
+    Some(
         seqs.iter()
-            .map(|seq| {
+            .filter_map(|seq| {
                 let bars = seq.bars();
-                let len: u32 = bars.len().try_into().ok().unwrap();
+                let len: u32 = bars.len().try_into().ok()?;
                 let bar = g_beat % (len * sig) / sig;
                 let _beat = g_beat % sig;
-                let beat = seq.bar(bar).and_then(|b| b.beat(_beat)).unwrap();
+                let beat = seq.bar(bar).and_then(|b| b.beat(_beat))?;
 
                 if let Some(key) = beat.hit(&doc.body) {
                     Some((
                         Range::new(
-                            point_to_position(beat.node.start_position()).unwrap(),
-                            point_to_position(beat.node.end_position()).unwrap(),
+                            point_to_position(beat.node.start_position()).ok()?,
+                            point_to_position(beat.node.end_position()).ok()?,
                         ),
                         key,
                     ))
@@ -161,7 +157,7 @@ fn eval_hits(state: &ServerState, g_beat: &u32) -> Option<(Uri, Vec<Option<(Rang
                 }
             })
             .collect(),
-    ))
+    )
 }
 
 fn play_diagnostic(uri: &Uri, ranges: Vec<Range>, lsp_sender: &Sender<NotifyLSP>) {
