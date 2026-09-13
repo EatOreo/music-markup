@@ -23,7 +23,7 @@
         },
         {
           "type": "SYMBOL",
-          "name": "seq_list"
+          "name": "seq_mix"
         },
         {
           "type": "SYMBOL",
@@ -103,7 +103,7 @@
         "value": " "
       }
     },
-    "seq_list": {
+    "seq_mix": {
       "type": "SEQ",
       "members": [
         {

@@ -5,7 +5,7 @@ use tree_sitter::Node;
 
 pub enum Term<'a> {
     Sequence(NodeWrap<'a, Sequence>),
-    SequenceList(NodeWrap<'a, SequenceList>),
+    SeqMix(NodeWrap<'a, SeqMix>),
     Instrument(Node<'a>),
     SeqApp(NodeWrap<'a, SequenceApplication>),
     Unimplemented(Error),
@@ -15,7 +15,7 @@ impl<'a> From<Node<'a>> for Term<'a> {
     fn from(node: Node<'a>) -> Self {
         match node.kind() {
             "sequence" => Term::Sequence(NodeWrap::<'a, Sequence>::new(node)),
-            "seq_list" => Term::SequenceList(NodeWrap::<'a, SequenceList>::new(node)),
+            "seq_mix" => Term::SeqMix(NodeWrap::<'a, SeqMix>::new(node)),
             "instrument" => Term::Instrument(node),
             "sequence_application" => Term::SeqApp(NodeWrap::<'a, SequenceApplication>::new(node)),
             unimplemented => Term::Unimplemented(anyhow!("{unimplemented} node is unimplemented!")),
@@ -67,8 +67,8 @@ impl<'a> NodeWrap<'a, SequenceApplication> {
         self.node.named_child(1).unwrap()
     }
 }
-pub struct SequenceList;
-impl<'a> NodeWrap<'a, SequenceList> {
+pub struct SeqMix;
+impl<'a> NodeWrap<'a, SeqMix> {
     pub fn _get(&self, i: u32) -> Option<Node<'a>> {
         self.node.named_child(i)
     }

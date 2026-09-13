@@ -90,8 +90,8 @@ pub fn types<'a>(
                             };
                         match Term::from(seq) {
                             Term::Sequence(seq) => sequence_key_error_search(seq),
-                            Term::SequenceList(seq_list) => {
-                                for seq in seq_list.seqs() {
+                            Term::SeqMix(seq_mix) => {
+                                for seq in seq_mix.seqs() {
                                     if let Term::Sequence(seq) = Term::from(seq) {
                                         sequence_key_error_search(seq)
                                     }
@@ -120,8 +120,8 @@ pub fn types<'a>(
             }
             None
         }
-        Term::SequenceList(seq_list) => {
-            let seqs = seq_list.seqs();
+        Term::SeqMix(seq_mix) => {
+            let seqs = seq_mix.seqs();
             if let Type::Sequence(sig, mut keys) = types(*seqs.get(0)?, errors, doc_body)? {
                 for s in seqs.iter().skip(1) {
                     if let Type::Sequence(_sig, _keys) = types(*s, errors, doc_body)? {

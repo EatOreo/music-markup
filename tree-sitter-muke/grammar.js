@@ -9,7 +9,7 @@ export default grammar({
 
     _expression: $ => choice(
       $.sequence,
-      $.seq_list, // TODO: grammar tests for this
+      $.seq_mix, // TODO: grammar tests for this
       $.instrument, // TODO: grammar tests for this
       $.sequence_application, // TODO: grammar tests for this
     ),
@@ -19,7 +19,7 @@ export default grammar({
     _beat: $ => choice($.hit, $.pause),
     hit: _ => choice(token.immediate(/[\p{Ll}\p{Nd}]/u)),
     pause: _ => token.immediate(' '),
-    seq_list: $ => seq('Seq', '{', repeat(seq($._expression, ',')), '}'),
+    seq_mix: $ => seq('Seq', '{', repeat(seq($._expression, ',')), '}'),
 
     instrument: _ => 'kit',
 

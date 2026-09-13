@@ -24,7 +24,7 @@
     "fields": {}
   },
   {
-    "type": "seq_list",
+    "type": "seq_mix",
     "named": true,
     "fields": {},
     "children": {
@@ -36,7 +36,7 @@
           "named": true
         },
         {
-          "type": "seq_list",
+          "type": "seq_mix",
           "named": true
         },
         {
@@ -78,7 +78,7 @@
           "named": true
         },
         {
-          "type": "seq_list",
+          "type": "seq_mix",
           "named": true
         },
         {
@@ -106,7 +106,7 @@
           "named": true
         },
         {
-          "type": "seq_list",
+          "type": "seq_mix",
           "named": true
         },
         {

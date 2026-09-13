@@ -41,7 +41,7 @@ pub fn spawn_sound_engine(
             match r.recv() {
                 Ok(NotifyEngine::Start) => {
                     if play_loop(&mut g_beat, &state, &sink_handle, &lsp_sender, &r) {
-                        break;
+                        break
                     }
                 }
                 Ok(NotifyEngine::Stop) => continue,
@@ -120,9 +120,9 @@ fn eval_hits(doc: &Doc, g_beat: &u32) -> Option<(Vec<Range>, Vec<char>)> {
     };
     let seqs = match Term::from(seq_app.right()) {
         Term::Sequence(seq) => vec![seq],
-        Term::SequenceList(seq_list) => {
+        Term::SeqMix(seq_mix) => {
             let mut seqs = vec![];
-            for s in seq_list.seqs() {
+            for s in seq_mix.seqs() {
                 if let Term::Sequence(seq) = Term::from(s) {
                     seqs.push(seq);
                 } else {
