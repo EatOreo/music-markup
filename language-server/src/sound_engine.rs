@@ -69,16 +69,16 @@ fn play_loop(
     let mut last = Instant::now();
     loop {
         if Instant::now() > last + wait_threshold {
-            if let Some((uri, hits)) = {
+            let hits = {
                 state.read().ok().and_then(|state| {
                     state.docs.iter().next().and_then(|(uri, doc)| {
                         eval_hits(doc, g_beat).map(|hits| (uri.clone(), hits))
                     })
                 })
-            } {
-                let key_hits: Vec<char> = hits.iter().map(|(_, key)| *key).collect();
+            };
+            if let Some((uri, (ranges, key_hits))) = hits {
                 if let Some(key) = key_hits.get(0) {
-                    let mut source = kit.play_key(&key);
+                    let mut source = kit.play_key(key);
                     for key in key_hits.iter().skip(1) {
                         source = Box::new(source.mix(kit.play_key(key)));
                     }
@@ -89,14 +89,12 @@ fn play_loop(
                             .take_duration(millis_per_beat),
                     )
                 }
-
                 thread::sleep(millis_per_beat - (Instant::now() - last));
-                last = last + millis_per_beat;
-                *g_beat += 1;
-
-                let ranges = hits.iter().map(|(range, _)| *range).collect();
                 play_diagnostic(&uri, ranges, lsp_sender);
+                *g_beat += 1;
             }
+            // if we don't always update last we keep acquiring the state lock
+            last = last + millis_per_beat;
         }
 
         if let Ok(not) = r.try_recv() {
@@ -109,7 +107,7 @@ fn play_loop(
     }
 }
 
-fn eval_hits(doc: &Doc, g_beat: &u32) -> Option<Vec<(Range, char)>> {
+fn eval_hits(doc: &Doc, g_beat: &u32) -> Option<(Vec<Range>, Vec<char>)> {
     let seq_app = doc.tree.root_node().named_child(0)?;
     let Type::Playable = types(seq_app, &mut vec![], &doc.body)? else {
         return None;
