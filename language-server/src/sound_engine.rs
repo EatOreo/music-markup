@@ -9,13 +9,16 @@ use crate::{
         state::{Doc, SyncState},
         util::point_to_position,
     },
-    sound_engine::instrument::{DefaultKit, Instrument},
+    sound_engine::instrument::{BufferedFileCache, Instrument, NodeInstrument},
 };
 use crossbeam_channel::{Receiver, Sender};
 use lsp_types::{Diagnostic, Range, Uri};
 use rodio::{MixerDeviceSink, Source};
 use std::{
+    cell::RefCell,
+    collections::HashMap,
     panic,
+    rc::Rc,
     thread::{self, JoinHandle},
     time::{Duration, Instant},
     vec,
@@ -41,7 +44,7 @@ pub fn spawn_sound_engine(
             match r.recv() {
                 Ok(NotifyEngine::Start) => {
                     if play_loop(&mut g_beat, &state, &sink_handle, &lsp_sender, &r) {
-                        break
+                        break;
                     }
                 }
                 Ok(NotifyEngine::Stop) => continue,
@@ -61,7 +64,7 @@ fn play_loop(
     lsp_sender: &Sender<NotifyLSP>,
     r: &Receiver<NotifyEngine>,
 ) -> bool {
-    let kit = DefaultKit::new();
+    let buffered_file_source_cache: BufferedFileCache = Rc::new(RefCell::new(HashMap::new()));
     let player = rodio::Player::connect_new(&sink_handle.mixer());
 
     let millis_per_beat = Duration::from_millis(380);
@@ -72,15 +75,15 @@ fn play_loop(
             let hits = {
                 state.read().ok().and_then(|state| {
                     state.docs.iter().next().and_then(|(uri, doc)| {
-                        eval_hits(doc, g_beat).map(|hits| (uri.clone(), hits))
+                        eval_hits(doc, g_beat, Rc::clone(&buffered_file_source_cache)).map(|hits| (uri.clone(), hits))
                     })
                 })
             };
-            if let Some((uri, (ranges, key_hits))) = hits {
+            if let Some((uri, (inst, ranges, key_hits))) = hits {
                 if let Some(key) = key_hits.get(0) {
-                    let mut source = kit.play_key(key);
+                    let mut source = inst.play_key(key);
                     for key in key_hits.iter().skip(1) {
-                        source = Box::new(source.mix(kit.play_key(key)));
+                        source = Box::new(source.mix(inst.play_key(key)));
                     }
                     // schedule sound
                     player.append(
@@ -107,7 +110,11 @@ fn play_loop(
     }
 }
 
-fn eval_hits(doc: &Doc, g_beat: &u32) -> Option<(Vec<Range>, Vec<char>)> {
+fn eval_hits<'a>(
+    doc: &'a Doc,
+    g_beat: &u32,
+    buffered_file_source_cache: BufferedFileCache,
+) -> Option<(NodeInstrument, Vec<Range>, Vec<char>)> {
     let seq_app = doc.tree.root_node().named_child(0)?;
     let Type::Playable = types(seq_app, &mut vec![], &doc.body)? else {
         return None;
@@ -115,6 +122,13 @@ fn eval_hits(doc: &Doc, g_beat: &u32) -> Option<(Vec<Range>, Vec<char>)> {
     let Term::SeqApp(seq_app) = Term::from(seq_app) else {
         return None;
     };
+    let Type::Instrument(_) = types(seq_app.left(), &mut vec![], &doc.body)? else {
+        return None;
+    };
+    let Term::Instrument(inst) = Term::from(seq_app.left()) else {
+        return None;
+    };
+    let inst = NodeInstrument::try_make(inst, &doc.body, buffered_file_source_cache, &mut vec![])?; // TODO: pass these errors to lsp
     let Type::Sequence(sig, _keys) = types(seq_app.right(), &mut vec![], &doc.body)? else {
         return None;
     };
@@ -133,29 +147,30 @@ fn eval_hits(doc: &Doc, g_beat: &u32) -> Option<(Vec<Range>, Vec<char>)> {
         }
         _ => return None,
     };
-    Some(
-        seqs.iter()
-            .filter_map(|seq| {
-                let bars = seq.bars();
-                let len: u32 = bars.len().try_into().ok()?;
-                let bar = g_beat % (len * sig) / sig;
-                let _beat = g_beat % sig;
-                let beat = seq.bar(bar).and_then(|b| b.beat(_beat))?;
 
-                if let Some(key) = beat.hit(&doc.body) {
-                    Some((
-                        Range::new(
-                            point_to_position(beat.node.start_position()).ok()?,
-                            point_to_position(beat.node.end_position()).ok()?,
-                        ),
-                        key,
-                    ))
-                } else {
-                    None
-                }
-            })
-            .collect(),
-    )
+    let (ranges, key_hits) = seqs
+        .iter()
+        .filter_map(|seq| {
+            let bars = seq.bars();
+            let len: u32 = bars.len().try_into().ok()?;
+            let bar = g_beat % (len * sig) / sig;
+            let _beat = g_beat % sig;
+            let beat = seq.bar(bar).and_then(|b| b.beat(_beat))?;
+
+            if let Some(key) = beat.hit(&doc.body) {
+                Some((
+                    Range::new(
+                        point_to_position(beat.node.start_position()).ok()?,
+                        point_to_position(beat.node.end_position()).ok()?,
+                    ),
+                    key,
+                ))
+            } else {
+                None
+            }
+        })
+        .collect();
+    Some((inst, ranges, key_hits))
 }
 
 fn play_diagnostic(uri: &Uri, ranges: Vec<Range>, lsp_sender: &Sender<NotifyLSP>) {

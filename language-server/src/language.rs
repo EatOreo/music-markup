@@ -6,7 +6,7 @@ use tree_sitter::Node;
 pub enum Term<'a> {
     Sequence(NodeWrap<'a, Sequence>),
     SeqMix(NodeWrap<'a, SeqMix>),
-    Instrument(Node<'a>),
+    Instrument(NodeWrap<'a, Instrument>),
     SeqApp(NodeWrap<'a, SequenceApplication>),
     Unimplemented(Error),
 }
@@ -16,7 +16,7 @@ impl<'a> From<Node<'a>> for Term<'a> {
         match node.kind() {
             "sequence" => Term::Sequence(NodeWrap::<'a, Sequence>::new(node)),
             "seq_mix" => Term::SeqMix(NodeWrap::<'a, SeqMix>::new(node)),
-            "instrument" => Term::Instrument(node),
+            "instrument" => Term::Instrument(NodeWrap::<'a, Instrument>::new(node)),
             "sequence_application" => Term::SeqApp(NodeWrap::<'a, SequenceApplication>::new(node)),
             unimplemented => Term::Unimplemented(anyhow!("{unimplemented} node is unimplemented!")),
         }
@@ -76,6 +76,40 @@ impl<'a> NodeWrap<'a, SeqMix> {
         self.node.named_children(&mut self.node.walk()).collect()
     }
 }
+pub struct Instrument;
+impl<'a> NodeWrap<'a, Instrument> {
+    pub fn _key(&self, doc_body: &str, key: char) -> Option<NodeWrap<'a, InstrumentKey>> {
+        self.node
+            .named_children(&mut self.node.walk())
+            .map(|b| NodeWrap::<'a, InstrumentKey>::new(b))
+            .find(|k| k.key(doc_body) == key)
+    }
+    pub fn keys(&self) -> Vec<NodeWrap<'a, InstrumentKey>> {
+        self.node
+            .named_children(&mut self.node.walk())
+            .map(|b| NodeWrap::<'a, InstrumentKey>::new(b))
+            .collect()
+    }
+}
+pub struct InstrumentKey;
+impl<'a> NodeWrap<'a, InstrumentKey> {
+    pub fn key_node(&self) -> Node<'a> {
+        self.node.named_child(0).unwrap()
+    }
+    pub fn file_path_node(&self) -> Option<Node<'a>> {
+        self.node.named_child(1)?.named_child(0)
+    }
+    pub fn key(&self, doc_body: &str) -> char {
+        doc_body[self.key_node().byte_range()]
+            .chars()
+            .next()
+            .unwrap()
+    }
+    pub fn file_path(&self, doc_body: &str) -> Option<String> {
+        self.file_path_node()
+            .map(|p| doc_body[p.byte_range()].to_owned())
+    }
+}
 
 pub struct NodeWrap<'a, T> {
     pub node: Node<'a>,
@@ -93,8 +127,7 @@ impl<'a, T> NodeWrap<'a, T> {
 #[cfg(test)]
 mod tests {
     use std::{
-        matches,
-        sync::{Mutex, OnceLock},
+        assert_eq, matches, sync::{Mutex, OnceLock},
     };
 
     use super::*;
@@ -115,7 +148,7 @@ mod tests {
     }
 
     #[test]
-    fn test_sequence() {
+    fn test_single_sequence() {
         let doc_body = "|ks k| hs |";
         let tree = parse_tree(doc_body);
         let node = tree.root_node().named_child(0).unwrap();
@@ -142,6 +175,26 @@ mod tests {
                         None
                     ]
                 ))
+            }
+            _ => assert!(matches!(term, Term::Sequence(_))),
+        }
+    }
+    
+    #[test]
+    fn test_inst() {
+        let doc_body = "Inst { k => file(../samples/kick.wav), s => file(../samples/snare.wav), }";
+        let tree = parse_tree(doc_body);
+        let node = tree.root_node().named_child(0).unwrap();
+        let term: Term = node.into();
+
+        match term {
+            Term::Instrument(inst) => {
+                let kick = inst._key(doc_body, 'k').unwrap();
+                assert_eq!(kick.key(doc_body), 'k');
+                assert_eq!(kick.file_path(doc_body), Some("../samples/kick.wav".to_owned()));
+                let snare = inst._key(doc_body, 's').unwrap();
+                assert_eq!(snare.key(doc_body), 's');
+                assert_eq!(snare.file_path(doc_body), Some("../samples/snare.wav".to_owned()));
             }
             _ => assert!(matches!(term, Term::Sequence(_))),
         }

@@ -19,9 +19,53 @@
     }
   },
   {
-    "type": "hit",
+    "type": "file",
     "named": true,
-    "fields": {}
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "file_path",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "instrument",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": false,
+      "types": [
+        {
+          "type": "instrument_key",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "instrument_key",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "file",
+          "named": true
+        },
+        {
+          "type": "key",
+          "named": true
+        }
+      ]
+    }
   },
   {
     "type": "seq_mix",
@@ -125,7 +169,19 @@
     "named": false
   },
   {
+    "type": ")",
+    "named": false
+  },
+  {
     "type": ",",
+    "named": false
+  },
+  {
+    "type": "=>",
+    "named": false
+  },
+  {
+    "type": "Inst",
     "named": false
   },
   {
@@ -133,7 +189,19 @@
     "named": false
   },
   {
-    "type": "instrument",
+    "type": "file(",
+    "named": false
+  },
+  {
+    "type": "file_path",
+    "named": true
+  },
+  {
+    "type": "hit",
+    "named": true
+  },
+  {
+    "type": "key",
     "named": true
   },
   {

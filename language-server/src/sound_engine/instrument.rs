@@ -2,22 +2,26 @@ use rodio::{
     Decoder, Source,
     source::{Buffered, SineWave},
 };
-use std::{fs::File, io::BufReader};
+use tree_sitter::Node;
+use std::{cell::RefCell, collections::HashMap, format, fs::File, io::BufReader, rc::Rc};
+
+use crate::language::{self, NodeWrap};
 
 type BufferedFile = Buffered<Decoder<BufReader<File>>>;
+pub type BufferedFileCache = Rc<RefCell<HashMap<String, BufferedFile>>>;
 type SourceBox = Box<dyn Source + Send + 'static>;
 
 pub trait Instrument {
     fn play_key(&self, key: &char) -> SourceBox;
 }
 
-pub struct DefaultKit {
+pub struct _DefaultKit {
     kick: BufferedFile,
     snare: BufferedFile,
     hihat: BufferedFile,
 }
 
-impl Instrument for DefaultKit {
+impl Instrument for _DefaultKit {
     fn play_key(&self, key: &char) -> SourceBox {
         match key {
             'k' => Box::new(self.kick.clone()),
@@ -28,8 +32,8 @@ impl Instrument for DefaultKit {
     }
 }
 
-impl DefaultKit {
-    pub fn new() -> DefaultKit {
+impl _DefaultKit {
+    pub fn _new() -> _DefaultKit {
         let kick_file = File::open("../samples/NY_PREKICK.wav").unwrap();
         let kick = Decoder::try_from(kick_file).unwrap().buffered();
         let snare_file = File::open("../samples/GSHS_SNR.wav").unwrap();
@@ -37,6 +41,58 @@ impl DefaultKit {
         let hihat_file = File::open("../samples/AGSH_HAT_4.wav").unwrap();
         let hihat = Decoder::try_from(hihat_file).unwrap().buffered();
 
-        DefaultKit { kick, snare, hihat }
+        _DefaultKit { kick, snare, hihat }
+    }
+}
+
+pub struct NodeInstrument {
+    key_file_map: HashMap<char, String>,
+    buffered_file_source_cache: BufferedFileCache,
+}
+
+impl<'a> NodeInstrument {
+    pub fn try_make(
+        inst: NodeWrap<'a, language::Instrument>,
+        doc_body: &str,
+        buffered_file_source_cache: BufferedFileCache,
+        errors: &mut Vec<(Node<'a>, String)>,
+    ) -> Option<NodeInstrument> {
+        let mut key_file_map = HashMap::new();
+        for k in inst.keys() {
+            let path = k.file_path(doc_body).unwrap();
+
+            if !buffered_file_source_cache.borrow().contains_key(&path) {
+                let file = match File::open(&path) {
+                    Ok(file) => file,
+                    Err(err) => {
+                        errors.push((k.file_path_node().unwrap(), format!("{}", err)));
+                        return None
+                    },
+                };
+                let source = Decoder::try_from(file).unwrap().buffered();
+                buffered_file_source_cache.borrow_mut().insert(path.clone(), source);
+            }
+
+            let _ = key_file_map.insert(k.key(doc_body), path);
+        }
+
+        Some(NodeInstrument {
+            key_file_map,
+            buffered_file_source_cache,
+        })
+    }
+}
+
+impl Instrument for NodeInstrument {
+    fn play_key(&self, key: &char) -> SourceBox {
+        match self.key_file_map.get(key).and_then(|p| {
+            self.buffered_file_source_cache
+                .borrow()
+                .get(p)
+                .map(|s| s.clone())
+        }) {
+            Some(source) => Box::new(source),
+            None => Box::new(SineWave::new(440.0)),
+        }
     }
 }

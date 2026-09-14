@@ -17,11 +17,15 @@ export default grammar({
     sequence: $ => seq('|', repeat(seq($.bar, token.immediate('|')))),
     bar: $ => repeat1($._beat),
     _beat: $ => choice($.hit, $.pause),
-    hit: _ => choice(token.immediate(/[\p{Ll}\p{Nd}]/u)),
+    hit: _ => token.immediate(/[\p{Ll}\p{Nd}]/u),
     pause: _ => token.immediate(' '),
     seq_mix: $ => seq('Seq', '{', repeat(seq($._expression, ',')), '}'),
 
-    instrument: _ => 'kit',
+    instrument: $ => seq('Inst', '{', repeat(seq($.instrument_key, ',')), '}'),
+    instrument_key: $ => seq($.key, '=>', $.file),
+    key: _ => token(/[\p{Ll}\p{Nd}]/u),
+    file: $ => seq('file(', $.file_path, ')'),
+    file_path: _ => token(/[a-zA-Z0-9_./-]+/),
 
     sequence_application: $ => prec.left(1, seq($._expression, '!', $._expression)),
   }

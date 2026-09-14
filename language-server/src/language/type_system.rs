@@ -63,10 +63,18 @@ pub fn types<'a>(
             }
             Some(Type::Sequence(sig, keys))
         }
-        Term::Instrument(node) => (doc_body[node.byte_range()] == *"kit").then_some({
-            let keys = HashTrieSet::new().insert('k').insert('s').insert('h');
-            Type::Instrument(keys)
-        }),
+        Term::Instrument(inst) => {
+            let mut keys = HashTrieSet::new();
+            for k in inst.keys() {
+                let key = k.key(doc_body);
+                if keys.contains(&key) {
+                    errors.push((k.key_node(), "key can only be defined once".to_owned()));
+                    return None;
+                }
+                keys.insert_mut(k.key(doc_body));
+            }
+            Some(Type::Instrument(keys))
+        }
         Term::SeqApp(seq_app) => {
             let inst = seq_app.left();
             if let Type::Instrument(inst_keys) = types(inst, errors, doc_body)? {
