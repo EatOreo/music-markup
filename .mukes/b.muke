@@ -3,7 +3,18 @@ Inst {
   s => file(../samples/GSHS_SNR.wav),
   c => file(../samples/CLAP_HYSLERIA.wav),
   h => file(../samples/AGSH_HAT_4.wav),
-} ! Seq {
+  1 => sine(262),
+  2 => sine(294),
+  3 => sine(330),
+  4 => sine(350),
+  5 => sine(392),
+  6 => sine(440),
+  7 => sine(494),
+} 
+! Seq {
   |k s |kks |k sk| kkk|,
   |h hh|hhhh|hhhh|h   |,
+  |6231|1324|,
+  |3416|4376|,
+  |1   |2   |,
 }

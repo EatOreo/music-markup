@@ -2,10 +2,10 @@ use rodio::{
     Decoder, Source,
     source::{Buffered, SineWave},
 };
-use tree_sitter::Node;
 use std::{cell::RefCell, collections::HashMap, format, fs::File, io::BufReader, rc::Rc};
+use tree_sitter::Node;
 
-use crate::language::{self, NodeWrap};
+use crate::language::{self, InstrumentKeySource, NodeWrap};
 
 type BufferedFile = Buffered<Decoder<BufReader<File>>>;
 pub type BufferedFileCache = Rc<RefCell<HashMap<String, BufferedFile>>>;
@@ -47,6 +47,7 @@ impl _DefaultKit {
 
 pub struct NodeInstrument {
     key_file_map: HashMap<char, String>,
+    key_sine_map: HashMap<char, f32>,
     buffered_file_source_cache: BufferedFileCache,
 }
 
@@ -58,26 +59,33 @@ impl<'a> NodeInstrument {
         errors: &mut Vec<(Node<'a>, String)>,
     ) -> Option<NodeInstrument> {
         let mut key_file_map = HashMap::new();
+        let mut key_sine_map = HashMap::new();
         for k in inst.keys() {
-            let path = k.file_path(doc_body).unwrap();
-
-            if !buffered_file_source_cache.borrow().contains_key(&path) {
-                let file = match File::open(&path) {
-                    Ok(file) => file,
-                    Err(err) => {
-                        errors.push((k.file_path_node().unwrap(), format!("{}", err)));
-                        return None
-                    },
-                };
-                let source = Decoder::try_from(file).unwrap().buffered();
-                buffered_file_source_cache.borrow_mut().insert(path.clone(), source);
+            match k.source(doc_body)? {
+                InstrumentKeySource::File(path) => {
+                    if !buffered_file_source_cache.borrow().contains_key(&path) {
+                        let file = match File::open(&path) {
+                            Ok(file) => file,
+                            Err(err) => {
+                                errors.push((k.source_node().unwrap(), format!("{}", err)));
+                                return None;
+                            }
+                        };
+                        let source = Decoder::try_from(file).unwrap().buffered();
+                        buffered_file_source_cache
+                            .borrow_mut()
+                            .insert(path.clone(), source);
+                    }
+                    let _ = key_file_map.insert(k.key(doc_body), path);
+                }
+                InstrumentKeySource::Sine(freq) => {
+                    key_sine_map.insert(k.key(doc_body), freq);
+                }
             }
-
-            let _ = key_file_map.insert(k.key(doc_body), path);
         }
-
         Some(NodeInstrument {
             key_file_map,
+            key_sine_map,
             buffered_file_source_cache,
         })
     }
@@ -85,14 +93,17 @@ impl<'a> NodeInstrument {
 
 impl Instrument for NodeInstrument {
     fn play_key(&self, key: &char) -> SourceBox {
-        match self.key_file_map.get(key).and_then(|p| {
+        if let Some(source) = self.key_file_map.get(key).and_then(|p| {
             self.buffered_file_source_cache
                 .borrow()
                 .get(p)
                 .map(|s| s.clone())
         }) {
-            Some(source) => Box::new(source),
-            None => Box::new(SineWave::new(440.0)),
+            return Box::new(source);
         }
+        if let Some(sine) = self.key_sine_map.get(key) {
+            return Box::new(SineWave::new(*sine).amplify(0.4));
+        }
+        Box::new(SineWave::new(440.0))
     }
 }

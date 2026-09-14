@@ -10,7 +10,7 @@ use lsp_types::{
 };
 use tree_sitter::Node;
 
-pub fn parses<'a>(root: Node<'a>, errors: &mut Vec<(Node<'a>, String)>) -> bool {
+pub fn parses<'a>(root: Node<'a>, errors: &mut Vec<(Node<'a>, String)>) -> bool { // TODO: should be in language.rs?
     if root.is_error() || root.is_missing() {
         errors.push((root, root.to_string()));
         return false;

@@ -22,10 +22,12 @@ export default grammar({
     seq_mix: $ => seq('Seq', '{', repeat(seq($._expression, ',')), '}'),
 
     instrument: $ => seq('Inst', '{', repeat(seq($.instrument_key, ',')), '}'),
-    instrument_key: $ => seq($.key, '=>', $.file),
+    instrument_key: $ => seq($.key, '=>', choice($.file, $.sine)),
     key: _ => token(/[\p{Ll}\p{Nd}]/u),
     file: $ => seq('file(', $.file_path, ')'),
     file_path: _ => token(/[a-zA-Z0-9_./-]+/),
+    sine: $ => seq('sine(', $.frequency, ')'),
+    frequency: _ => token(/[0-9]+/),
 
     sequence_application: $ => prec.left(1, seq($._expression, '!', $._expression)),
   }

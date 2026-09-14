@@ -96,8 +96,8 @@ impl<'a> NodeWrap<'a, InstrumentKey> {
     pub fn key_node(&self) -> Node<'a> {
         self.node.named_child(0).unwrap()
     }
-    pub fn file_path_node(&self) -> Option<Node<'a>> {
-        self.node.named_child(1)?.named_child(0)
+    pub fn source_node(&self) -> Option<Node<'a>> { // TODO: this should have a WodeWrap that is either a File or Sine with function for getting inside of file(...) (named_child(0))
+        self.node.named_child(1)
     }
     pub fn key(&self, doc_body: &str) -> char {
         doc_body[self.key_node().byte_range()]
@@ -105,10 +105,18 @@ impl<'a> NodeWrap<'a, InstrumentKey> {
             .next()
             .unwrap()
     }
-    pub fn file_path(&self, doc_body: &str) -> Option<String> {
-        self.file_path_node()
-            .map(|p| doc_body[p.byte_range()].to_owned())
+    pub fn source(&self, doc_body: &str) -> Option<InstrumentKeySource> {
+        let node = self.source_node()?;
+        match node.kind() {
+            "file" => Some(InstrumentKeySource::File(doc_body[node.named_child(0)?.byte_range()].to_owned())),
+            "sine" => Some(InstrumentKeySource::Sine(doc_body[node.named_child(0)?.byte_range()].to_owned().parse().ok()?)),
+            _ => None,
+        }
     }
+}
+pub enum InstrumentKeySource {
+    File(String),
+    Sine(f32),
 }
 
 pub struct NodeWrap<'a, T> {
@@ -182,7 +190,7 @@ mod tests {
     
     #[test]
     fn test_inst() {
-        let doc_body = "Inst { k => file(../samples/kick.wav), s => file(../samples/snare.wav), }";
+        let doc_body = "Inst { k => file(../samples/kick.wav), s => sine(440), }";
         let tree = parse_tree(doc_body);
         let node = tree.root_node().named_child(0).unwrap();
         let term: Term = node.into();
@@ -191,10 +199,13 @@ mod tests {
             Term::Instrument(inst) => {
                 let kick = inst._key(doc_body, 'k').unwrap();
                 assert_eq!(kick.key(doc_body), 'k');
-                assert_eq!(kick.file_path(doc_body), Some("../samples/kick.wav".to_owned()));
+                match kick.source(doc_body) {
+                    Some(InstrumentKeySource::File(path)) => assert_eq!(path, "../samples/kick.wav"),
+                    _ => assert!(matches!(kick.source(doc_body), Some(InstrumentKeySource::File(_)))),
+                }
                 let snare = inst._key(doc_body, 's').unwrap();
                 assert_eq!(snare.key(doc_body), 's');
-                assert_eq!(snare.file_path(doc_body), Some("../samples/snare.wav".to_owned()));
+                assert!(matches!(snare.source(doc_body), Some(InstrumentKeySource::Sine(440.0))));
             }
             _ => assert!(matches!(term, Term::Sequence(_))),
         }

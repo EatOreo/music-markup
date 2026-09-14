@@ -89,7 +89,7 @@ fn play_loop(
                     player.append(
                         source
                             .delay(millis_per_beat - (Instant::now() - last))
-                            .take_duration(millis_per_beat),
+                            .take_duration(millis_per_beat).fade_out(millis_per_beat),
                     )
                 }
                 thread::sleep(millis_per_beat - (Instant::now() - last));

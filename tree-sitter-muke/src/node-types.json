@@ -63,6 +63,10 @@
         {
           "type": "key",
           "named": true
+        },
+        {
+          "type": "sine",
+          "named": true
         }
       ]
     }
@@ -137,6 +141,21 @@
     }
   },
   {
+    "type": "sine",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "frequency",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "source_file",
     "named": true,
     "root": true,
@@ -197,6 +216,10 @@
     "named": true
   },
   {
+    "type": "frequency",
+    "named": true
+  },
+  {
     "type": "hit",
     "named": true
   },
@@ -207,6 +230,10 @@
   {
     "type": "pause",
     "named": true
+  },
+  {
+    "type": "sine(",
+    "named": false
   },
   {
     "type": "{",
