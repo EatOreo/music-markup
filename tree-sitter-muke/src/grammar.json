@@ -7,14 +7,14 @@
       "members": [
         {
           "type": "SYMBOL",
-          "name": "_expression"
+          "name": "_term"
         },
         {
           "type": "BLANK"
         }
       ]
     },
-    "_expression": {
+    "_term": {
       "type": "CHOICE",
       "members": [
         {
@@ -116,7 +116,7 @@
             "members": [
               {
                 "type": "SYMBOL",
-                "name": "_expression"
+                "name": "_term"
               },
               {
                 "type": "STRING",
@@ -254,7 +254,7 @@
         "members": [
           {
             "type": "SYMBOL",
-            "name": "_expression"
+            "name": "_term"
           },
           {
             "type": "STRING",
@@ -262,7 +262,7 @@
           },
           {
             "type": "SYMBOL",
-            "name": "_expression"
+            "name": "_term"
           }
         ]
       }

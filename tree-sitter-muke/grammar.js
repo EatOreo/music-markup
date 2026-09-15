@@ -5,9 +5,9 @@ export default grammar({
   name: "muke",
 
   rules: {
-    source_file: $ => optional($._expression),
+    source_file: $ => optional($._term),
 
-    _expression: $ => choice(
+    _term: $ => choice(
       $.sequence,
       $.seq_mix,
       $.instrument,
@@ -19,16 +19,16 @@ export default grammar({
     _beat: $ => choice($.hit, $.pause),
     hit: _ => token.immediate(/[\p{Ll}\p{Nd}]/u),
     pause: _ => token.immediate(' '),
-    seq_mix: $ => seq('Seq', '{', repeat(seq($._expression, ',')), '}'),
+    seq_mix: $ => seq('Seq', '{', repeat(seq($._term, ',')), '}'),
 
     instrument: $ => seq('Inst', '{', repeat(seq($.instrument_key, ',')), '}'),
-    instrument_key: $ => seq($.key, '=>', choice($.file, $.sine)),
+    instrument_key: $ => seq($.key, '=>', choice($.file, $.sine)), // TODO: really the right side should just be an expression and file/sine() should be function application which functions should be defined by default in rust code
     key: _ => token(/[\p{Ll}\p{Nd}]/u),
     file: $ => seq('file(', $.file_path, ')'),
     file_path: _ => token(/[a-zA-Z0-9_./-]+/),
     sine: $ => seq('sine(', $.frequency, ')'),
     frequency: _ => token(/-?[0-9]+(\.[0-9]+)?/),
 
-    sequence_application: $ => prec.left(1, seq($._expression, '!', $._expression)),
+    sequence_application: $ => prec.left(1, seq($._term, '!', $._term)),
   }
 });
