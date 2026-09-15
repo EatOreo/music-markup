@@ -1,0 +1,121 @@
+==================
+Seq Mix 1
+==================
+Seq {|k k |,}
+---
+(source_file
+  (seq_mix
+    (sequence 
+      (bar (hit) (pause) (hit) (pause))
+    )
+  )
+)
+==================
+Seq Mix 2
+==================
+Seq {
+  |k k |kkkk|,
+  |    |,
+}
+---
+(source_file
+  (seq_mix
+    (sequence 
+      (bar (hit) (pause) (hit) (pause))
+      (bar (hit) (hit) (hit) (hit))
+    )
+    (sequence 
+      (bar (pause) (pause) (pause) (pause))
+    )
+  )
+)
+==================
+Seq Mix missing "," 1
+==================
+Seq {
+  |k k |kkkk|
+  |    |,
+}
+---
+(source_file
+  (seq_mix
+    (sequence 
+      (bar (hit) (pause) (hit) (pause))
+      (bar (hit) (hit) (hit) (hit))
+    )
+    (MISSING ",")
+    (sequence 
+      (bar (pause) (pause) (pause) (pause))
+    )
+  )
+)
+==================
+Seq Mix missing "," 2
+==================
+Seq {
+  |x|
+}
+---
+(source_file
+  (seq_mix
+    (ERROR (sequence (bar (hit))))
+  )
+)
+==================
+Seq Mix empty
+==================
+Seq {}
+---
+(source_file
+  (seq_mix)
+)
+==================
+Seq Mix nested
+==================
+Seq {
+  |x|,
+  Seq {| |, |y|,},
+}
+---
+(source_file
+  (seq_mix
+    (sequence (bar (hit)))
+    (seq_mix 
+      (sequence (bar (pause)))
+      (sequence (bar (hit)))
+    )
+  )
+)
+==================
+Seq Mix any expression (not well typed)
+==================
+Seq {
+  Inst {},
+}
+---
+(source_file
+  (seq_mix (instrument))
+)
+==================
+Seq Mix error 1 
+==================
+Seq {|k k |,
+---
+(source_file
+  (ERROR
+    (sequence 
+      (bar (hit) (pause) (hit) (pause))
+    )
+  )
+)
+==================
+Seq Mix error 2 
+==================
+Seq |k k |
+---
+(source_file
+  (ERROR)
+  (sequence 
+    (bar (hit) (pause) (hit) (pause))
+  )
+)

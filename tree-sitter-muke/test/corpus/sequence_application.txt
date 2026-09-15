@@ -1,0 +1,70 @@
+==================
+Seq App 1
+==================
+Inst {} ! Seq {}
+---
+(source_file
+  (sequence_application (instrument) (seq_mix))
+)
+==================
+Seq App 2
+==================
+Inst {} ! |x|
+---
+(source_file
+  (sequence_application (instrument) (sequence (bar (hit))))
+)
+==================
+Seq App 3 (not well typed)
+==================
+Inst {} ! Inst {}
+---
+(source_file
+  (sequence_application (instrument) (instrument))
+)
+==================
+Seq App 4
+==================
+Inst {
+  k => file(../samples/kick.mp3),
+  c => file(../samples/clap.mp3),
+  s => sine(123.45),
+} ! Seq {
+  |k k |kkkk|,
+  |    |,
+}
+---
+(source_file
+  (sequence_application 
+    (instrument
+      (instrument_key (key) (file (file_path)))
+      (instrument_key (key) (file (file_path)))
+      (instrument_key (key) (sine (frequency)))
+    ) 
+    (seq_mix
+      (sequence 
+        (bar (hit) (pause) (hit) (pause))
+        (bar (hit) (hit) (hit) (hit))
+      )
+      (sequence 
+        (bar (pause) (pause) (pause) (pause))
+      )
+    )
+  )
+)
+==================
+Seq App missing right
+==================
+Inst {} ! 
+---
+(source_file
+  (sequence_application (instrument) (sequence (MISSING "|")))
+)
+==================
+Seq App missing left
+==================
+! Seq {}
+---
+(source_file
+  (ERROR) (seq_mix)
+)

@@ -1,0 +1,71 @@
+==================
+Inst 1
+==================
+Inst {k => file(../samples/kick.mp3),}
+---
+(source_file
+  (instrument
+    (instrument_key (key) (file (file_path)))
+  )
+)
+==================
+Inst 2
+==================
+Inst {
+  k => file(../samples/kick.mp3),
+  c => file(../samples/clap.mp3),
+  s => sine(123.45),
+}
+---
+(source_file
+  (instrument
+    (instrument_key (key) (file (file_path)))
+    (instrument_key (key) (file (file_path)))
+    (instrument_key (key) (sine (frequency)))
+  )
+)
+==================
+Inst missing ","
+==================
+Inst {
+  k => file(../samples/kick.mp3),
+  c => file(../samples/clap.mp3)
+  s => sine(123.45),
+}
+---
+(source_file
+  (instrument
+    (instrument_key (key) (file (file_path)))
+    (instrument_key (key) (file (file_path)))
+    (MISSING ",")
+    (instrument_key (key) (sine (frequency)))
+  )
+)
+==================
+Inst error 1 
+==================
+Inst {k => file(.),
+---
+(source_file
+  (instrument
+    (instrument_key (key) (file (file_path)))
+    (MISSING "}")
+  )
+)
+
+==================
+Inst error 2 (the hits are cursed)
+==================
+Inst {
+  k => file(kick.mp3),
+  c => sine(clap.mp3),
+  s => file(123.45),
+}
+---
+(source_file
+  (instrument
+    (instrument_key (key) (file (file_path)))
+    (ERROR (key) (hit) (hit) (hit) (hit) (UNEXPECTED '.') (hit) (hit) (hit))
+    (instrument_key (key) (file (file_path)))
+  )
+)

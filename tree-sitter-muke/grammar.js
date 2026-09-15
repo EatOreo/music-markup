@@ -9,9 +9,9 @@ export default grammar({
 
     _expression: $ => choice(
       $.sequence,
-      $.seq_mix, // TODO: grammar tests for this
-      $.instrument, // TODO: grammar tests for this
-      $.sequence_application, // TODO: grammar tests for this
+      $.seq_mix,
+      $.instrument,
+      $.sequence_application,
     ),
 
     sequence: $ => seq('|', repeat(seq($.bar, token.immediate('|')))),
@@ -27,7 +27,7 @@ export default grammar({
     file: $ => seq('file(', $.file_path, ')'),
     file_path: _ => token(/[a-zA-Z0-9_./-]+/),
     sine: $ => seq('sine(', $.frequency, ')'),
-    frequency: _ => token(/[0-9]+/),
+    frequency: _ => token(/-?[0-9]+(\.[0-9]+)?/),
 
     sequence_application: $ => prec.left(1, seq($._expression, '!', $._expression)),
   }
