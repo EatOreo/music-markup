@@ -8,9 +8,6 @@
   "categories": [
     "Programming Languages"
   ],
-  "activationEvents": [
-    "onLanguage:muke"
-  ],
   "main": "./out/extension.js",
   "contributes": {
     "languages": [
@@ -18,7 +15,15 @@
         "id": "muke",
         "extensions": [
           ".muke"
-        ]
+        ],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "muke",
+        "scopeName": "source.muke",
+        "path": "./muke.tmLanguage.json"
       }
     ],
     "configuration": {}

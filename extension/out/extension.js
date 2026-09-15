@@ -42,7 +42,7 @@ const node_1 = require("vscode-languageclient/node");
 install:
   npm install -g @vscode/vsce (first time)
   vsce package
-  code code --install-extension muke-0.0.1.vsix
+  code-insiders code --install-extension muke-0.0.1.vsix
 */
 function activate(context) {
     connect_lsp();
