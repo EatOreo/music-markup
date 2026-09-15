@@ -67,7 +67,7 @@ fn play_loop(
     let buffered_file_source_cache: BufferedFileCache = Rc::new(RefCell::new(HashMap::new()));
     let player = rodio::Player::connect_new(&sink_handle.mixer());
 
-    let millis_per_beat = Duration::from_millis(380);
+    let millis_per_beat = Duration::from_micros((60 * 1_000_002) / 158); // BPM 158
     let wait_threshold = Duration::from_millis(100);
     let mut last = Instant::now();
     loop {
@@ -75,7 +75,8 @@ fn play_loop(
             let hits = {
                 state.read().ok().and_then(|state| {
                     state.docs.iter().next().and_then(|(uri, doc)| {
-                        eval_hits(doc, g_beat, Rc::clone(&buffered_file_source_cache)).map(|hits| (uri.clone(), hits))
+                        eval_hits(doc, g_beat, Rc::clone(&buffered_file_source_cache))
+                            .map(|hits| (uri.clone(), hits))
                     })
                 })
             };
@@ -89,7 +90,8 @@ fn play_loop(
                     player.append(
                         source
                             .delay(millis_per_beat - (Instant::now() - last))
-                            .take_duration(millis_per_beat).fade_out(millis_per_beat),
+                            .take_duration(millis_per_beat)
+                            .fade_out(millis_per_beat),
                     )
                 }
                 thread::sleep(millis_per_beat - (Instant::now() - last));
@@ -97,7 +99,7 @@ fn play_loop(
                 *g_beat += 1;
             }
             // if we don't always update last we keep acquiring the state lock
-            last = last + millis_per_beat;
+            last += millis_per_beat;
         }
 
         if let Ok(not) = r.try_recv() {
