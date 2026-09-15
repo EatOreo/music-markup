@@ -12,20 +12,22 @@ impl ToString for Type {
     fn to_string(&self) -> String {
         match self {
             Type::Sequence(sig, keys) => {
-                let keys = keys
+                let mut keys = keys
                     .iter()
                     .map(|key| key.to_string())
-                    .collect::<Vec<_>>()
-                    .join(",");
+                    .collect::<Vec<_>>();
+                keys.sort();
+                let keys = keys.join(" ");
                 let s = format!("Sequence {sig}/4, keys: {keys}");
                 s
             }
             Type::Instrument(keys) => {
-                let keys = keys
+                let mut keys = keys
                     .iter()
                     .map(|key| key.to_string())
-                    .collect::<Vec<_>>()
-                    .join(",");
+                    .collect::<Vec<_>>();
+                keys.sort();
+                let keys = keys.join(" ");
                 let s = format!("Instrument, keys: {keys}");
                 s
             }

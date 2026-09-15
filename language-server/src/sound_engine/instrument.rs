@@ -71,7 +71,13 @@ impl<'a> NodeInstrument {
                                 return None;
                             }
                         };
-                        let source = Decoder::try_from(file).unwrap().buffered();
+                        let source = match Decoder::try_from(file) {
+                            Ok(source) => source.buffered(),
+                            Err(err) => {
+                                errors.push((k.source_node().unwrap(), format!("{}", err)));
+                                return None;
+                            }
+                        };
                         buffered_file_source_cache
                             .borrow_mut()
                             .insert(path.clone(), source);
