@@ -14,6 +14,7 @@ Inst 2
 Inst {
   k => file(../samples/kick.mp3),
   c => file(../samples/clap.mp3),
+  // c => file(../samples/clap2.mp3),
   s => sine(123.45),
 }
 ---

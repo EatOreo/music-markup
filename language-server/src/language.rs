@@ -200,7 +200,11 @@ mod tests {
     }
     #[test]
     fn test_seq_mix() {
-        let doc_body = "Seq { |ks k| hs |, |hhhh|, }";
+        let doc_body = "Seq { 
+                // |ssss|,
+                |ks k| hs |,
+                |hhhh|,
+            }";
         let tree = parse_tree(doc_body);
         let node = tree.root_node().named_child(0).unwrap();
         let term: Term = node.into();
@@ -255,7 +259,11 @@ mod tests {
 
     #[test]
     fn test_inst() {
-        let doc_body = "Inst { k => file(../samples/kick.wav), s => sine(440), }";
+        let doc_body = "Inst { 
+                k => file(../samples/kick.wav),
+                // c => file(../samples/clap.wav),
+                s => sine(440),
+            }";
         let tree = parse_tree(doc_body);
         let node = tree.root_node().named_child(0).unwrap();
         let term: Term = node.into();
@@ -300,8 +308,15 @@ mod tests {
     }
     #[test]
     fn test_seq_app_2() {
-        let doc_body =
-            "Inst { k => file(kick.mp3), s => sine(440.0) } ! Seq {|k   |, |hhhh|hhh |, }";
+        let doc_body =  "Inst {
+                k => file(kick.mp3),
+                s => sine(440.0)
+            }
+            // apply sequence below
+            ! Seq {
+                |k   |,
+                |hhhh|hhh |,
+            }";
         let tree = parse_tree(doc_body);
         let node = tree.root_node().named_child(0).unwrap();
         let term: Term = node.into();

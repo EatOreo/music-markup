@@ -4,8 +4,18 @@
 export default grammar({
   name: "muke",
 
+  extras: ($) => [
+    /\s/,
+    $._comment,
+  ],
+
   rules: {
     source_file: $ => optional($._term),
+
+    _comment: _ =>
+      token(
+        seq("//", /.*/),
+      ),
 
     _term: $ => choice(
       $.sequence,
