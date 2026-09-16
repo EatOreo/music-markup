@@ -15,4 +15,10 @@ pub struct ServerState {
     pub parser: Parser,
 }
 
+impl ServerState {
+    pub fn active_doc(&self) -> Option<(&Uri, &Doc)> {
+        self.docs.iter().next()
+    }
+}
+
 pub type SyncState = Arc<RwLock<ServerState>>;

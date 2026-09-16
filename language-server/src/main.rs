@@ -5,9 +5,8 @@ mod language;
 
 use crate::lsp::spawn_language_server;
 use crate::sound_engine::spawn_sound_engine;
-use crate::shared::state::{Doc, ServerState};
+use crate::shared::state::{ServerState};
 use crossterm::event::KeyCode;
-use lsp_types::Uri;
 use ratatui::widgets::Block;
 use ratatui::{DefaultTerminal, Frame};
 use std::sync::Arc;
@@ -57,7 +56,7 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
 }
 
 fn render(frame: &mut Frame, state: &ServerState, playing: bool) {
-    let t = match state.docs.iter().collect::<Vec<(&Uri, &Doc)>>().get(0) {
+    let t = match state.active_doc() {
         Some((_, doc)) => doc.tree.root_node().to_sexp(),
         None => "no mukes".to_owned(),
     };

@@ -74,7 +74,7 @@ fn play_loop(
         if Instant::now() > last + wait_threshold {
             let hits = {
                 state.read().ok().and_then(|state| {
-                    state.docs.iter().next().and_then(|(uri, doc)| {
+                    state.active_doc().and_then(|(uri, doc)| {
                         eval_hits(doc, g_beat, Rc::clone(&buffered_file_source_cache))
                             .map(|hits| (uri.clone(), hits))
                     })
@@ -118,6 +118,11 @@ fn eval_hits<'a>(
     buffered_file_source_cache: BufferedFileCache,
 ) -> Option<(NodeInstrument, Vec<Range>, Vec<char>)> {
     let seq_app = doc.tree.root_node().named_child(0)?;
+    // TODO: should engine know about types? how do else do we ensure defined behaviour?
+    // three recursive functions:
+    //      1 takes seq_app nodewrap and returns sources and how long they should be scheduled
+    //      2 takes seq nodewrap(or seq_mix) (right side) returns all keys played and how long
+    //      3 takes inst nodewrap (left side) and keys played, returns all sources given keys
     let Type::Playable = types(seq_app, &mut vec![], &doc.body)? else {
         return None;
     };
