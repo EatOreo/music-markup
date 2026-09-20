@@ -1,7 +1,7 @@
 Inst {
   k => file(../samples/NY_PREKICK.wav),
-  s => file(../samples/GSHS_SNR.wav), 
-  // s => file(../samples/CLAP_HYSLERIA.wav),
+  //s => file(../samples/GSHS_SNR.wav), 
+  s => file(../samples/CLAP_HYSLERIA.wav),
   h => file(../samples/AGSH_HAT_4.wav),
   b => sine(146),
   1 => sine(262),
@@ -16,6 +16,6 @@ Inst {
   |k s |kks |k sk| kkk|,
   |h hh|hhhh|hhhh|h h |,
   |b b |,
-  |2542|5245|6542|5245|2654|5245|2654|5222|,
+  |222 |5654|213 |2542|,
 }
 // BPM 158

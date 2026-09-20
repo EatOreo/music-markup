@@ -56,7 +56,7 @@ fn play_loop(
 
     let millis_per_beat = Duration::from_micros((60 * 1_000_002) / 158); // BPM 158
     let wait_threshold = millis_per_beat - Duration::from_millis(200);
-    let mut last = Instant::now();
+    let mut last = Instant::now() - millis_per_beat;
     let mut highlighted_ranges = vec![];
     loop {
         if Instant::now() > last + wait_threshold {
@@ -85,6 +85,7 @@ fn play_loop(
                 // schedule sound
                 // TODO: how to sync?
                 // assert player.len() == 1 else take longer duration
+                let playing = player.len() == 1;
                 player.append(source.take_duration(millis_per_beat));
                 for (_, length, range) in plays.iter() {
                     highlighted_ranges.push((*g_beat + *length - 1, *range));
@@ -92,7 +93,7 @@ fn play_loop(
                 highlighted_ranges.sort_unstable_by_key(|(last_beat, _)| *last_beat);
                 highlighted_ranges.reverse();
                 while highlighted_ranges.pop_if(|(lb, _)| lb < g_beat).is_some() {}
-                thread::sleep(millis_per_beat - (player.get_pos()));
+                if playing {thread::sleep(millis_per_beat - (player.get_pos()))};
                 play_diagnostics(
                     &uri,
                     highlighted_ranges.iter().map(|(_, r)| *r).collect(),
@@ -101,7 +102,7 @@ fn play_loop(
                 *g_beat += 1;
             }
             // if we don't always update last we keep acquiring the state lock
-            last += millis_per_beat;
+            last = Instant::now();
         }
 
         if let Ok(not) = r.try_recv() {
