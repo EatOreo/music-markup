@@ -7,9 +7,9 @@ use tree_sitter::Node;
 
 use crate::language::{InstrumentKeySource, Term};
 
-type BufferedFile = Buffered<Decoder<BufReader<File>>>;
+pub type BufferedFile = Buffered<Decoder<BufReader<File>>>;
 pub type BufferedFileCache = Rc<RefCell<HashMap<String, BufferedFile>>>;
-type SourceBox = Box<dyn Source + Send + 'static>;
+pub type SourceBox = Box<dyn Source + Send + 'static>;
 
 pub trait Instrument {
     fn play_key(&self, key: &char) -> SourceBox;
@@ -116,7 +116,7 @@ impl Instrument for NodeInstrument {
             return Box::new(source);
         }
         if let Some(sine) = self.key_sine_map.get(key) {
-            return Box::new(SineWave::new(*sine).amplify(0.4));
+            return Box::new(SineWave::new(*sine).amplify(0.08));
         }
         Box::new(SineWave::new(440.0))
     }

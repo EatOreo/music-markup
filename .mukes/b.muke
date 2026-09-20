@@ -3,6 +3,7 @@ Inst {
   s => file(../samples/GSHS_SNR.wav), 
   // s => file(../samples/CLAP_HYSLERIA.wav),
   h => file(../samples/AGSH_HAT_4.wav),
+  b => sine(146),
   1 => sine(262),
   2 => sine(294),
   3 => sine(330),
@@ -14,7 +15,7 @@ Inst {
 ! Seq {
   |k s |kks |k sk| kkk|,
   |h hh|hhhh|hhhh|h h |,
-  |2542|5245|6542|5245|2654|5245|2654|5245|,
-  |2 2 |,
+  |b b |,
+  |2542|5245|6542|5245|2654|5245|2654|5222|,
 }
 // BPM 158

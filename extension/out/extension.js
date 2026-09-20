@@ -71,6 +71,7 @@ function connect_lsp() {
     const clientOptions = {
         documentSelector: [{ scheme: "file", language: "muke" }], // here and in package.json activation event select the language we are providing features for
         progressOnInitialization: true,
+        connectionOptions: { maxRestartCount: 20 },
         // synchronize: {           use this to monitor changes in other files, like when files depend on the contents of eachother
         //   configurationSection: "muke",
         //   fileEvents: vscode.workspace.createFileSystemWatcher("**/*.jso"),

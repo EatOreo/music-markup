@@ -19,12 +19,12 @@ pub fn eval_hits<'a>(
     buffered_file_source_cache: BufferedFileCache,
     errors: &mut Vec<(Node<'a>, String)>,
 ) -> Option<(NodeInstrument, Vec<(char, u32, Range)>)> {
-    let seq_app = doc.tree.root_node().named_child(0)?;
-    // TODO: should engine know about types? how do else do we ensure defined behaviour?
-    let Type::Playable = types(seq_app, &mut vec![], &doc.body)? else {
+    let node = doc.tree.root_node().named_child(0)?;
+    let Type::Playable = types(node, &mut vec![], &doc.body)? else {
+        errors.push((node, "can only play terms of type Playable".to_owned()));
         return None;
     };
-    if let Term::SeqApp(seq_app) = Term::from(seq_app) {
+    if let Term::SeqApp(seq_app) = Term::from(node) {
         let inst = NodeInstrument::try_make(
             seq_app.left(),
             &doc.body,

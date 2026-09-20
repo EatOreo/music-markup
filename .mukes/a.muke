@@ -1,5 +1,2 @@
 
-kit ! Seq {
-  |k s |kks |k sk| kkk|,
-  |h hh|hhhh|hhhh|h   |,
-}  
+  Inst { x => sine(331), } ! |xxx |

@@ -1,21 +1,15 @@
 pub mod eval_hits;
 pub mod instrument;
 use crate::{
-    lsp::NotifyLSP, shared::{state::SyncState, util::point_to_position}, sound_engine::instrument::{BufferedFileCache, Instrument, NodeInstrument},
+    lsp::NotifyLSP, shared::{state::SyncState, util::point_to_position}, sound_engine::instrument::{BufferedFileCache, Instrument, NodeInstrument, SourceBox},
 };
 use crossbeam_channel::{Receiver, Sender};
 use lsp_types::{Diagnostic, Range, Uri};
-use rodio::{MixerDeviceSink, Source};
-use tree_sitter::Node;
+use rodio::{MixerDeviceSink, SampleRate, Source, source::Zero};
 use std::{
-    cell::RefCell,
-    collections::HashMap,
-    panic,
-    rc::Rc,
-    thread::{self, JoinHandle},
-    time::{Duration, Instant},
-    vec,
+    cell::RefCell, collections::HashMap, num::NonZero, panic, rc::Rc, thread::{self, JoinHandle}, time::{Duration, Instant}, vec,
 };
+use tree_sitter::Node;
 
 pub enum NotifyEngine {
     Start,
@@ -77,30 +71,28 @@ fn play_loop(
                         &mut errors,
                     )
                     .map(|hits| (uri.clone(), hits));
-                    if errors.len() > 0 {error_diagnostics(uri, &errors, lsp_sender);}
+                    if errors.len() > 0 {
+                        error_diagnostics(uri, &errors, lsp_sender);
+                    }
                     eval
                 })
             };
             if let Some((uri, (inst, plays))) = hits {
-                if let Some((key, _length, _range)) = plays.get(0) {
-                    let mut source = inst.play_key(key);
-                    for (key, _length, _range) in plays.iter().skip(1) {
-                        source = Box::new(source.mix(inst.play_key(key)));
-                    }
-                    // schedule sound
-                    player.append( // TODO: how to sync?
-                        source.delay(millis_per_beat - (Instant::now() - last))
-                            .take_duration(millis_per_beat)
-                            .fade_out(millis_per_beat),
-                    )
+                let mut source: SourceBox = Box::new(Zero::new(NonZero::new(2).unwrap(), SampleRate::new(44_100).unwrap()));
+                for (key, _length, _range) in plays.iter() {
+                    source = Box::new(source.mix(inst.play_key(key)));
                 }
+                // schedule sound
+                // TODO: how to sync?
+                // assert player.len() == 1 else take longer duration
+                player.append(source.take_duration(millis_per_beat));
                 for (_, length, range) in plays.iter() {
                     highlighted_ranges.push((*g_beat + *length - 1, *range));
                 }
                 highlighted_ranges.sort_unstable_by_key(|(last_beat, _)| *last_beat);
                 highlighted_ranges.reverse();
                 while highlighted_ranges.pop_if(|(lb, _)| lb < g_beat).is_some() {}
-                thread::sleep(millis_per_beat - (Instant::now() - last));
+                thread::sleep(millis_per_beat - (player.get_pos()));
                 play_diagnostics(
                     &uri,
                     highlighted_ranges.iter().map(|(_, r)| *r).collect(),
@@ -137,22 +129,24 @@ fn play_diagnostics(uri: &Uri, ranges: Vec<Range>, lsp_sender: &Sender<NotifyLSP
     let _ = lsp_sender.send(NotifyLSP::Diagnostics(uri.clone(), dias.collect()));
 }
 
-fn error_diagnostics<'a>(uri: &Uri, errors: &Vec<(Node<'a>, String)>, lsp_sender: &Sender<NotifyLSP>) {
-    let dias = errors
-        .iter()
-        .map(|err| Diagnostic {
-            range: Range::new(
-                point_to_position(err.0.start_position()).unwrap(),
-                point_to_position(err.0.end_position()).unwrap(),
-            ),
-            severity: Some(lsp_types::DiagnosticSeverity::Error),
-            code: None,
-            code_description: None,
-            source: None,
-            message: err.1.clone(),
-            tags: None,
-            related_information: None,
-            data: None,
-        });
+fn error_diagnostics<'a>(
+    uri: &Uri,
+    errors: &Vec<(Node<'a>, String)>,
+    lsp_sender: &Sender<NotifyLSP>,
+) {
+    let dias = errors.iter().map(|err| Diagnostic {
+        range: Range::new(
+            point_to_position(err.0.start_position()).unwrap(),
+            point_to_position(err.0.end_position()).unwrap(),
+        ),
+        severity: Some(lsp_types::DiagnosticSeverity::Error),
+        code: None,
+        code_description: None,
+        source: None,
+        message: err.1.clone(),
+        tags: None,
+        related_information: None,
+        data: None,
+    });
     let _ = lsp_sender.send(NotifyLSP::Diagnostics(uri.clone(), dias.collect()));
 }
