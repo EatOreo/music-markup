@@ -9,6 +9,7 @@ pub struct Doc {
     pub body: String,
     pub tree: Tree,
     pub diagnostics: Vec<Diagnostic>,
+    // TODO: type?
 }
 pub struct ServerState {
     pub docs: HashMap<Uri, Doc>,
