@@ -3,9 +3,9 @@ mod sound_engine;
 mod shared;
 mod language; 
 
-use crate::lsp::spawn_language_server;
-use crate::sound_engine::spawn_sound_engine;
+use crate::lsp::lsp::spawn_language_server;
 use crate::shared::state::{ServerState};
+use crate::sound_engine::sound_engine::{NotifyEngine, spawn_sound_engine};
 use crossterm::event::KeyCode;
 use ratatui::widgets::Block;
 use ratatui::{DefaultTerminal, Frame};
@@ -38,7 +38,7 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
             match key.code {
                 KeyCode::Char('q') | KeyCode::Esc => {
                     se_sender
-                        .send(sound_engine::NotifyEngine::Shutdown)
+                        .send(NotifyEngine::Shutdown)
                         .unwrap();
                     let _ = terminal.clear();
                     std::process::exit(1);
@@ -46,7 +46,7 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
                 KeyCode::Char(' ') => {
                     playing = !playing;
                     se_sender
-                    .send(if playing {sound_engine::NotifyEngine::Start} else {sound_engine::NotifyEngine::Stop})
+                    .send(if playing {NotifyEngine::Start} else {NotifyEngine::Stop})
                     .unwrap()
                 },
                 _ => (),

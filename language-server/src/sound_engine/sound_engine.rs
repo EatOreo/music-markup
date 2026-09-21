@@ -1,15 +1,13 @@
-pub mod eval_hits;
-pub mod instrument;
+
 use crate::{
-    lsp::NotifyLSP, shared::{state::SyncState, util::point_to_position}, sound_engine::instrument::{BufferedFileCache, Instrument, NodeInstrument, SourceBox},
+    lsp::lsp::NotifyLSP, shared::state::SyncState, sound_engine::{eval_hits::eval_hits, instrument::{BufferedFileCache, Instrument, NodeInstrument, SourceBox}, se_diagnostics::{error_diagnostics, play_diagnostics}},
 };
 use crossbeam_channel::{Receiver, Sender};
-use lsp_types::{Diagnostic, Range, Uri};
+use lsp_types::{Range, Uri};
 use rodio::{MixerDeviceSink, SampleRate, Source, source::Zero};
 use std::{
     cell::RefCell, collections::HashMap, num::NonZero, panic, rc::Rc, thread::{self, JoinHandle}, time::{Duration, Instant}, vec,
 };
-use tree_sitter::Node;
 
 pub enum NotifyEngine {
     Start,
@@ -64,7 +62,7 @@ fn play_loop(
                 state.read().ok().and_then(|state| {
                     let mut errors = vec![];
                     let (uri, doc) = state.active_doc()?;
-                    let eval = eval_hits::eval_hits(
+                    let eval = eval_hits(
                         doc,
                         g_beat,
                         Rc::clone(&buffered_file_source_cache),
@@ -82,10 +80,10 @@ fn play_loop(
                 for (key, _length, _range) in plays.iter() {
                     source = Box::new(source.mix(inst.play_key(key)));
                 }
-                // schedule sound
                 // TODO: how to sync?
-                // assert player.len() == 1 else take longer duration
+                // assert player.len() <= 1 else take longer duration
                 let playing = player.len() == 1;
+                // schedule sound
                 player.append(source.take_duration(millis_per_beat));
                 for (_, length, range) in plays.iter() {
                     highlighted_ranges.push((*g_beat + *length - 1, *range));
@@ -115,39 +113,3 @@ fn play_loop(
     }
 }
 
-fn play_diagnostics(uri: &Uri, ranges: Vec<Range>, lsp_sender: &Sender<NotifyLSP>) {
-    let dias = ranges.iter().map(|range| Diagnostic {
-        range: *range,
-        severity: Some(lsp_types::DiagnosticSeverity::Information),
-        code: None,
-        code_description: None,
-        source: None,
-        message: "swag".to_owned(),
-        tags: None,
-        related_information: None,
-        data: None,
-    });
-    let _ = lsp_sender.send(NotifyLSP::Diagnostics(uri.clone(), dias.collect()));
-}
-
-fn error_diagnostics<'a>(
-    uri: &Uri,
-    errors: &Vec<(Node<'a>, String)>,
-    lsp_sender: &Sender<NotifyLSP>,
-) {
-    let dias = errors.iter().map(|err| Diagnostic {
-        range: Range::new(
-            point_to_position(err.0.start_position()).unwrap(),
-            point_to_position(err.0.end_position()).unwrap(),
-        ),
-        severity: Some(lsp_types::DiagnosticSeverity::Error),
-        code: None,
-        code_description: None,
-        source: None,
-        message: err.1.clone(),
-        tags: None,
-        related_information: None,
-        data: None,
-    });
-    let _ = lsp_sender.send(NotifyLSP::Diagnostics(uri.clone(), dias.collect()));
-}

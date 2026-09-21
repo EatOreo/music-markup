@@ -1,4 +1,3 @@
-pub mod type_system;
 use anyhow::{Error, anyhow};
 use std::marker::PhantomData;
 use tree_sitter::Node;

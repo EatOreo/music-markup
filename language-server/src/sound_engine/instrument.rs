@@ -5,7 +5,7 @@ use rodio::{
 use std::{cell::RefCell, collections::HashMap, format, fs::File, io::BufReader, rc::Rc};
 use tree_sitter::Node;
 
-use crate::language::{InstrumentKeySource, Term};
+use crate::language::language::{InstrumentKeySource, Term};
 
 pub type BufferedFile = Buffered<Decoder<BufReader<File>>>;
 pub type BufferedFileCache = Rc<RefCell<HashMap<String, BufferedFile>>>;

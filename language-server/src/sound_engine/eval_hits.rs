@@ -6,7 +6,7 @@ use tree_sitter::Node;
 
 use crate::{
     language::{
-        Term,
+        language::Term,
         type_system::{Type, types},
     },
     shared::{state::Doc, util::point_to_position},

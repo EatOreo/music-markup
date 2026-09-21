@@ -1,4 +1,4 @@
-use crate::language::{NodeWrap, Term, type_system::Type::Sequence};
+use crate::language::{language::{self, NodeWrap, Term}, type_system::Type::Sequence};
 use rpds::HashTrieSet;
 use tree_sitter::Node;
 
@@ -12,20 +12,14 @@ impl ToString for Type {
     fn to_string(&self) -> String {
         match self {
             Type::Sequence(sig, keys) => {
-                let mut keys = keys
-                    .iter()
-                    .map(|key| key.to_string())
-                    .collect::<Vec<_>>();
+                let mut keys = keys.iter().map(|key| key.to_string()).collect::<Vec<_>>();
                 keys.sort();
                 let keys = keys.join(" ");
                 let s = format!("Sequence {sig}/4, keys: {keys}");
                 s
             }
             Type::Instrument(keys) => {
-                let mut keys = keys
-                    .iter()
-                    .map(|key| key.to_string())
-                    .collect::<Vec<_>>();
+                let mut keys = keys.iter().map(|key| key.to_string()).collect::<Vec<_>>();
                 keys.sort();
                 let keys = keys.join(" ");
                 let s = format!("Instrument, keys: {keys}");
@@ -86,7 +80,7 @@ pub fn types<'a>(
                         return Some(Type::Playable);
                     } else {
                         let mut sequence_key_error_search =
-                            |seq: NodeWrap<'a, crate::language::Sequence>| {
+                            |seq: NodeWrap<'a, language::Sequence>| {
                                 for b in seq.bars().iter().flat_map(|b| b.beats()) {
                                     if let Some(hit) = b.hit(doc_body)
                                         && !inst_keys.contains(&hit)

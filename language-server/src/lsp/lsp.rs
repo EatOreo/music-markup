@@ -1,6 +1,3 @@
-pub mod diagnostics;
-pub mod handle_notification;
-pub mod handle_request;
 use crate::lsp::diagnostics::publish_diagnostics;
 use crate::shared::state::{Doc, SyncState};
 use crate::shared::util::log_info;
