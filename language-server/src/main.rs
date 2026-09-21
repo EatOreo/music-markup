@@ -52,19 +52,21 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
         {
             match key.code {
                 KeyCode::Char('q') | KeyCode::Esc => {
-                    se_sender.send(NotifyEngine::Shutdown).unwrap();
+                    logs.push("TUI: Quitting".to_owned());
+                    let _ = se_sender.send(NotifyEngine::Shutdown);
+                    // TODO: should we send shutdown to lsp?
                     let _ = terminal.clear();
                     std::process::exit(1);
                 }
                 KeyCode::Char(' ') => {
                     playing = !playing;
-                    se_sender
-                        .send(if playing {
-                            NotifyEngine::Start
-                        } else {
-                            NotifyEngine::Stop
-                        })
-                        .unwrap()
+                    if let Err(err) = se_sender.send(if playing {
+                        NotifyEngine::Start
+                    } else {
+                        NotifyEngine::Stop
+                    }) {
+                        logs.push(format!("TUI: {}", err))
+                    }
                 }
                 _ => (),
             }
