@@ -1,12 +1,24 @@
-
 use crate::{
-    lsp::lsp::NotifyLSP, shared::state::SyncState, sound_engine::{eval_hits::eval_hits, instrument::{BufferedFileCache, Instrument, NodeInstrument, SourceBox}, se_diagnostics::{error_diagnostics, play_diagnostics}},
+    lsp::lsp::NotifyLSP,
+    shared::state::SyncState,
+    sound_engine::{
+        eval_hits::eval_hits,
+        instrument::{BufferedFileCache, Instrument, NodeInstrument},
+        se_diagnostics::{error_diagnostics, play_diagnostics},
+    },
 };
 use crossbeam_channel::{Receiver, Sender};
 use lsp_types::{Range, Uri};
 use rodio::{MixerDeviceSink, SampleRate, Source, source::Zero};
 use std::{
-    cell::RefCell, collections::HashMap, num::NonZero, panic, rc::Rc, thread::{self, JoinHandle}, time::{Duration, Instant}, vec,
+    cell::RefCell,
+    collections::HashMap,
+    num::NonZero,
+    panic,
+    rc::Rc,
+    thread::{self, JoinHandle},
+    time::{Duration},
+    vec,
 };
 
 pub enum NotifyEngine {
@@ -50,15 +62,20 @@ fn play_loop(
     r: &Receiver<NotifyEngine>,
 ) -> bool {
     let buffered_file_source_cache: BufferedFileCache = Rc::new(RefCell::new(HashMap::new()));
+    let (controller, mixer) =
+        rodio::mixer::mixer(NonZero::new(2).unwrap(), NonZero::new(44_100).unwrap());
     let player = rodio::Player::connect_new(&sink_handle.mixer());
+    let zero_source = Zero::new(NonZero::new(2).unwrap(), SampleRate::new(44_100).unwrap());
+    controller.add(zero_source);
+    player.append(mixer);
 
     let millis_per_beat = Duration::from_micros((60 * 1_000_002) / 158); // BPM 158
-    let wait_threshold = millis_per_beat - Duration::from_millis(200);
-    let mut last = Instant::now() - millis_per_beat;
+    let wait_threshold = millis_per_beat - Duration::from_millis(100);
     let mut highlighted_ranges = vec![];
     loop {
-        if Instant::now() > last + wait_threshold {
-            let hits: Option<(Uri, (NodeInstrument, Vec<(char, u32, Range)>))> = {
+        let beat_starts = millis_per_beat * *g_beat;
+        if player.get_pos() + wait_threshold > beat_starts {
+            let hits: Option<(Uri, (NodeInstrument, Vec<(char, NonZero<u32>, Range)>))> = {
                 state.read().ok().and_then(|state| {
                     let mut errors = vec![];
                     let (uri, doc) = state.active_doc()?;
@@ -75,23 +92,38 @@ fn play_loop(
                     eval
                 })
             };
+
             if let Some((uri, (inst, plays))) = hits {
-                let mut source: SourceBox = Box::new(Zero::new(NonZero::new(2).unwrap(), SampleRate::new(44_100).unwrap()));
-                for (key, _length, _range) in plays.iter() {
-                    source = Box::new(source.mix(inst.play_key(key)));
+                for (key, duration, _) in plays.iter() {
+                    // schedule sound
+                    let player_pos = player.get_pos();
+                    if player_pos < beat_starts {
+                        controller.add(
+                            inst.play_key(key)
+                                .take_duration(millis_per_beat * (*duration).get())
+                                .delay(beat_starts - player_pos),
+                        );
+                    } else if (player_pos - beat_starts) > millis_per_beat {
+                        *g_beat += 1;
+                        continue;
+                    } else {
+                        controller.add(
+                            inst.play_key(key)
+                                .take_duration(millis_per_beat * (*duration).get() - (player_pos - beat_starts)),
+                        );
+                    }
                 }
-                // TODO: how to sync?
-                // assert player.len() <= 1 else take longer duration
-                let playing = player.len() == 1;
-                // schedule sound
-                player.append(source.take_duration(millis_per_beat));
-                for (_, length, range) in plays.iter() {
-                    highlighted_ranges.push((*g_beat + *length - 1, *range));
+
+                for (_, duration, range) in plays.iter() {
+                    highlighted_ranges.push((*g_beat + (*duration).get() - 1, *range));
                 }
                 highlighted_ranges.sort_unstable_by_key(|(last_beat, _)| *last_beat);
                 highlighted_ranges.reverse();
                 while highlighted_ranges.pop_if(|(lb, _)| lb < g_beat).is_some() {}
-                if playing {thread::sleep(millis_per_beat - (player.get_pos()))};
+                let player_pos = player.get_pos();
+                if player_pos < beat_starts {
+                    thread::sleep(beat_starts - player_pos)
+                };
                 play_diagnostics(
                     &uri,
                     highlighted_ranges.iter().map(|(_, r)| *r).collect(),
@@ -99,8 +131,6 @@ fn play_loop(
                 );
                 *g_beat += 1;
             }
-            // if we don't always update last we keep acquiring the state lock
-            last = Instant::now();
         }
 
         if let Ok(not) = r.try_recv() {
@@ -112,4 +142,3 @@ fn play_loop(
         }
     }
 }
-

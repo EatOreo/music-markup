@@ -1,5 +1,5 @@
 use core::panic;
-use std::vec;
+use std::{num::NonZero, vec};
 
 use lsp_types::Range;
 use tree_sitter::Node;
@@ -18,7 +18,7 @@ pub fn eval_hits<'a>(
     g_beat: &u32,
     buffered_file_source_cache: BufferedFileCache,
     errors: &mut Vec<(Node<'a>, String)>,
-) -> Option<(NodeInstrument, Vec<(char, u32, Range)>)> {
+) -> Option<(NodeInstrument, Vec<(char, NonZero<u32>, Range)>)> {
     let node = doc.tree.root_node().named_child(0)?;
     let Type::Playable = types(node, &mut vec![], &doc.body)? else {
         errors.push((node, "can only play terms of type Playable".to_owned()));
@@ -41,7 +41,7 @@ pub fn eval_hits<'a>(
 }
 
 // 2 takes seq nodewrap(or seq_mix) (right side) returns all keys (nodes) played and how long
-fn eval_seq<'a>(node: Node<'a>, g_beat: &u32, doc_body: &str, plays: &mut Vec<(char, u32, Range)>) {
+fn eval_seq<'a>(node: Node<'a>, g_beat: &u32, doc_body: &str, plays: &mut Vec<(char, NonZero<u32>, Range)>) {
     match Term::from(node) {
         Term::Sequence(seq) => {
             if let Some(play) = seq.bar(0).and_then(|b| {
@@ -52,10 +52,10 @@ fn eval_seq<'a>(node: Node<'a>, g_beat: &u32, doc_body: &str, plays: &mut Vec<(c
                 let _beat = g_beat % sig;
                 let beat = seq.bar(bar).and_then(|b| b.beat(_beat))?;
 
-                let key = beat.hit(&doc_body)?;
+                let key = beat.hit(doc_body)?;
                 Some((
                     key,
-                    1, // fraction of beat the node is played
+                    NonZero::new(1)?, // fraction of beat the node is played
                     Range::new(
                         point_to_position(beat.node.start_position()).ok()?,
                         point_to_position(beat.node.end_position()).ok()?,
