@@ -1,7 +1,6 @@
 use crate::{Module, NotifyTUI};
 use crate::lsp::diagnostics::publish_diagnostics;
 use crate::common::state::{Doc, SyncState};
-use crate::common::util::log_info;
 use crate::{
     lsp::handle_notification::handle_notification, lsp::handle_request::handle_request,
     common::state::ServerState,
@@ -36,11 +35,6 @@ pub fn spawn_language_server(lsp_connection: Connection, tui_sender: Sender<Noti
         ..Default::default()
     };
     let init_params = lsp_connection.initialize(serde_json::json!(caps))?;
-
-    log_info(
-        &lsp_connection.sender,
-        "muke Language Server initialized".to_string(),
-    )?;
     let _init: InitializeParams = serde_json::from_value(init_params)?;
 
     let lsp_state = Arc::clone(&state);
