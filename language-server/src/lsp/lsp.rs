@@ -1,3 +1,4 @@
+use crate::{Module, NotifyTUI};
 use crate::lsp::diagnostics::publish_diagnostics;
 use crate::shared::state::{Doc, SyncState};
 use crate::shared::util::log_info;
@@ -18,7 +19,7 @@ pub enum NotifyLSP {
     Diagnostics(Uri, Vec<Diagnostic>),
 }
 
-pub fn spawn_language_server() -> Result<(JoinHandle<()>, SyncState, Sender<NotifyLSP>)> {
+pub fn spawn_language_server(tui_sender: Sender<NotifyTUI>) -> Result<(JoinHandle<()>, SyncState, Sender<NotifyLSP>)> {
     let (s, r) = crossbeam_channel::unbounded();
     let docs: HashMap<Uri, Doc> = HashMap::default();
     let mut parser = Parser::new();
@@ -46,6 +47,7 @@ pub fn spawn_language_server() -> Result<(JoinHandle<()>, SyncState, Sender<Noti
 
     let lsp_state = Arc::clone(&state);
     let lsp_main_loop_handler = thread::spawn(move || {
+        let _ = tui_sender.send(NotifyTUI::Log(Module::LSP, "lsp spawned".to_owned()));
         loop {
             select! {
                 recv(lsp_connection.receiver) -> msg => {

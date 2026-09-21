@@ -13,9 +13,9 @@ Inst {
   7 => sine(494),
 } 
 ! Seq {
-  |k s |kks |k sk| kkk|,
+  |k s |kksk|  sk| kkk|,
   |h hh|hhh |hhhh|h h |,
   |b b |,
-  |221 |565 | 23 |2542|,
+  |221 |265 | 23 | 242|,
 }
 // BPM 158

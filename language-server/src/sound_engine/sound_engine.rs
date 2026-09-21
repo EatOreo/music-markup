@@ -1,7 +1,5 @@
 use crate::{
-    lsp::lsp::NotifyLSP,
-    shared::state::SyncState,
-    sound_engine::{
+    Module, NotifyTUI, lsp::lsp::NotifyLSP, shared::state::SyncState, sound_engine::{
         eval_hits::eval_hits,
         instrument::{BufferedFileCache, Instrument, NodeInstrument},
         se_diagnostics::{error_diagnostics, play_diagnostics},
@@ -11,14 +9,7 @@ use crossbeam_channel::{Receiver, Sender};
 use lsp_types::{Range, Uri};
 use rodio::{MixerDeviceSink, Source, source::Zero};
 use std::{
-    cell::RefCell,
-    collections::HashMap,
-    num::NonZero,
-    panic,
-    rc::Rc,
-    thread::{self, JoinHandle},
-    time::{Duration},
-    vec,
+    cell::RefCell, collections::HashMap, num::NonZero, rc::Rc, thread::{self, JoinHandle}, time::Duration, vec,
 };
 
 pub enum NotifyEngine {
@@ -30,22 +21,25 @@ pub enum NotifyEngine {
 pub fn spawn_sound_engine(
     state: SyncState,
     lsp_sender: Sender<NotifyLSP>,
+    tui_sender: Sender<NotifyTUI>
 ) -> (JoinHandle<()>, Sender<NotifyEngine>) {
     let (s, r) = crossbeam_channel::unbounded();
 
     let handler = thread::spawn(move || {
+        let _ = tui_sender.send(NotifyTUI::Log(Module::SE, "sound engine spawned".to_owned()));
         let sink_handle =
             rodio::DeviceSinkBuilder::open_default_sink().expect("open default audio stream");
         loop {
             match r.recv() {
                 Ok(NotifyEngine::Start) => {
-                    if play_loop(&state, &sink_handle, &lsp_sender, &r) {
+                    let _ = tui_sender.send(NotifyTUI::Log(Module::SE, "start playing".to_owned()));
+                    if play_loop(&state, &sink_handle, &lsp_sender, &tui_sender, &r) {
                         break;
                     }
                 }
                 Ok(NotifyEngine::Stop) => continue,
                 Ok(NotifyEngine::Shutdown) => break,
-                Err(err) => panic!("{}", err),
+                Err(err) => {let _ = tui_sender.send(NotifyTUI::Log(Module::SE, format!("{}", err)));},
             }
         }
     });
@@ -57,6 +51,7 @@ fn play_loop(
     state: &SyncState,
     sink_handle: &MixerDeviceSink,
     lsp_sender: &Sender<NotifyLSP>,
+    tui_sender: &Sender<NotifyTUI>,
     r: &Receiver<NotifyEngine>,
 ) -> bool {
     let buffered_file_source_cache: BufferedFileCache = Rc::new(RefCell::new(HashMap::new()));
@@ -69,7 +64,7 @@ fn play_loop(
 
     let mut g_beat = 0;
     let millis_per_beat = Duration::from_micros((60 * 1_000_002) / 158); // BPM 158
-    let wait_threshold = millis_per_beat - Duration::from_millis(100);
+    let wait_threshold = millis_per_beat - Duration::from_millis(20);
     let mut highlighted_ranges = vec![];
     loop {
         let beat_starts = millis_per_beat * g_beat;
@@ -137,7 +132,10 @@ fn play_loop(
         if let Ok(not) = r.try_recv() {
             match not {
                 NotifyEngine::Start => continue,
-                NotifyEngine::Stop => return false,
+                NotifyEngine::Stop => {
+                    let _ = tui_sender.send(NotifyTUI::Log(Module::SE, "stop playing".to_owned()));
+                    return false
+                },
                 NotifyEngine::Shutdown => return true,
             }
         }
