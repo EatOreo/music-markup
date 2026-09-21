@@ -18,7 +18,7 @@ pub enum NotifyLSP {
     Diagnostics(Uri, Vec<Diagnostic>),
 }
 
-pub fn spawn_language_server(lsp_connection: Connection, tui_sender: Sender<NotifyTUI>) -> Result<(JoinHandle<()>, SyncState, Sender<NotifyLSP>)> {
+pub fn spawn_lsp(lsp_connection: Connection, tui_sender: Sender<NotifyTUI>) -> Result<(JoinHandle<()>, SyncState, Sender<NotifyLSP>)> {
     let (s, r) = crossbeam_channel::unbounded();
     let docs: HashMap<Uri, Doc> = HashMap::default();
     let mut parser = Parser::new();

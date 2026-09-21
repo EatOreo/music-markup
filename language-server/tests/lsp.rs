@@ -1,5 +1,5 @@
-use std::{thread, time::Duration};
-use language_server::lsp::lsp::spawn_language_server;
+use std::time::Duration;
+use language_server::lsp::lsp::spawn_lsp;
 use lsp_server::Connection;
 use lsp_types::{
     DidOpenTextDocumentNotification, DidOpenTextDocumentParams, ExitNotification, InitializeParams,
@@ -13,7 +13,7 @@ fn test_lsp() {
     let (s, _r) = crossbeam_channel::unbounded();
     let (server_conn, client_conn) = Connection::memory();
     let (lsp_thread_handler, _state, _lsp_sender) =
-        spawn_language_server(server_conn, s.clone()).unwrap();
+        spawn_lsp(server_conn, s.clone()).unwrap();
 
     client_conn
         .sender

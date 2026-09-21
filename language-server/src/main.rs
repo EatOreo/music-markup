@@ -1,6 +1,6 @@
 use crossterm::event::KeyCode;
 use language_server::NotifyTUI;
-use language_server::lsp::lsp::spawn_language_server;
+use language_server::lsp::lsp::spawn_lsp;
 use language_server::common::state::ServerState;
 use language_server::sound_engine::sound_engine::{NotifyEngine, spawn_sound_engine};
 use lsp_server::Connection;
@@ -23,7 +23,7 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
     let (s, r) = crossbeam_channel::unbounded();
     let (lsp_connection, _io_thread) = Connection::connect("localhost:8053")?;
     let (_lsp_thread_handler, state, lsp_sender) =
-        spawn_language_server(lsp_connection, s.clone()).unwrap();
+        spawn_lsp(lsp_connection, s.clone()).unwrap();
     let (_sound_engine_thread_handler, se_sender) =
         spawn_sound_engine(Arc::clone(&state), lsp_sender, s);
 
