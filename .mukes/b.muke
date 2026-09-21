@@ -14,8 +14,8 @@ Inst {
 } 
 ! Seq {
   |k s |kks |k sk| kkk|,
-  |h hh|hhhh|hhhh|h h |,
+  |h hh|hhh |hhhh|h h |,
   |b b |,
-  |223 |565 | 23 |2542|,
+  |221 |565 | 23 |2542|,
 }
 // BPM 158

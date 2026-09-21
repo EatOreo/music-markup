@@ -1,2 +1,4 @@
 
-  Inst { x => sine(331), } ! |xxx |
+Inst { x => sine(331), } 
+!
+|xxx |

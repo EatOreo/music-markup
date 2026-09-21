@@ -7,7 +7,7 @@ use crate::lsp::lsp::spawn_language_server;
 use crate::shared::state::{ServerState};
 use crate::sound_engine::sound_engine::{NotifyEngine, spawn_sound_engine};
 use crossterm::event::KeyCode;
-use ratatui::widgets::Block;
+use ratatui::widgets::{Block, Paragraph, Wrap};
 use ratatui::{DefaultTerminal, Frame};
 use std::sync::Arc;
 use std::time::Duration;
@@ -62,6 +62,8 @@ fn render(frame: &mut Frame, state: &ServerState, playing: bool) {
     };
 
     let block = Block::bordered().title(if playing {"playing"} else {"paused"});
-    frame.render_widget(t, block.inner(frame.area()));
+    let p = Paragraph::new(t)
+        .wrap(Wrap { trim: true }); 
+    frame.render_widget(p, block.inner(frame.area()));
     frame.render_widget(block, frame.area());
 }

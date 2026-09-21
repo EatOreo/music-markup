@@ -9,7 +9,7 @@ use crate::{
 };
 use crossbeam_channel::{Receiver, Sender};
 use lsp_types::{Range, Uri};
-use rodio::{MixerDeviceSink, SampleRate, Source, source::Zero};
+use rodio::{MixerDeviceSink, Source, source::Zero};
 use std::{
     cell::RefCell,
     collections::HashMap,
@@ -34,13 +34,12 @@ pub fn spawn_sound_engine(
     let (s, r) = crossbeam_channel::unbounded();
 
     let handler = thread::spawn(move || {
-        let mut g_beat = 0;
         let sink_handle =
             rodio::DeviceSinkBuilder::open_default_sink().expect("open default audio stream");
         loop {
             match r.recv() {
                 Ok(NotifyEngine::Start) => {
-                    if play_loop(&mut g_beat, &state, &sink_handle, &lsp_sender, &r) {
+                    if play_loop(&state, &sink_handle, &lsp_sender, &r) {
                         break;
                     }
                 }
@@ -55,7 +54,6 @@ pub fn spawn_sound_engine(
 }
 
 fn play_loop(
-    g_beat: &mut u32,
     state: &SyncState,
     sink_handle: &MixerDeviceSink,
     lsp_sender: &Sender<NotifyLSP>,
@@ -65,23 +63,25 @@ fn play_loop(
     let (controller, mixer) =
         rodio::mixer::mixer(NonZero::new(2).unwrap(), NonZero::new(44_100).unwrap());
     let player = rodio::Player::connect_new(&sink_handle.mixer());
-    let zero_source = Zero::new(NonZero::new(2).unwrap(), SampleRate::new(44_100).unwrap());
+    let zero_source = Zero::new(NonZero::new(2).unwrap(), NonZero::new(44_100).unwrap());
     controller.add(zero_source);
     player.append(mixer);
 
+    let mut g_beat = 0;
     let millis_per_beat = Duration::from_micros((60 * 1_000_002) / 158); // BPM 158
     let wait_threshold = millis_per_beat - Duration::from_millis(100);
     let mut highlighted_ranges = vec![];
     loop {
-        let beat_starts = millis_per_beat * *g_beat;
+        let beat_starts = millis_per_beat * g_beat;
         if player.get_pos() + wait_threshold > beat_starts {
+            // check if sounds to play
             let hits: Option<(Uri, (NodeInstrument, Vec<(char, NonZero<u32>, Range)>))> = {
                 state.read().ok().and_then(|state| {
                     let mut errors = vec![];
                     let (uri, doc) = state.active_doc()?;
                     let eval = eval_hits(
                         doc,
-                        g_beat,
+                        &g_beat,
                         Rc::clone(&buffered_file_source_cache),
                         &mut errors,
                     )
@@ -104,7 +104,7 @@ fn play_loop(
                                 .delay(beat_starts - player_pos),
                         );
                     } else if (player_pos - beat_starts) > millis_per_beat {
-                        *g_beat += 1;
+                        g_beat += 1;
                         continue;
                     } else {
                         controller.add(
@@ -114,12 +114,13 @@ fn play_loop(
                     }
                 }
 
+                // highlight played ranges in document
                 for (_, duration, range) in plays.iter() {
-                    highlighted_ranges.push((*g_beat + (*duration).get() - 1, *range));
+                    highlighted_ranges.push((g_beat + (*duration).get() - 1, *range));
                 }
                 highlighted_ranges.sort_unstable_by_key(|(last_beat, _)| *last_beat);
                 highlighted_ranges.reverse();
-                while highlighted_ranges.pop_if(|(lb, _)| lb < g_beat).is_some() {}
+                while highlighted_ranges.pop_if(|(lb, _)| *lb < g_beat).is_some() {}
                 let player_pos = player.get_pos();
                 if player_pos < beat_starts {
                     thread::sleep(beat_starts - player_pos)
@@ -129,7 +130,7 @@ fn play_loop(
                     highlighted_ranges.iter().map(|(_, r)| *r).collect(),
                     lsp_sender,
                 );
-                *g_beat += 1;
+                g_beat += 1;
             }
         }
 
