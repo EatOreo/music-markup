@@ -1,12 +1,9 @@
-mod language;
-mod lsp;
-mod shared;
-mod sound_engine;
-
-use crate::lsp::lsp::spawn_language_server;
-use crate::shared::state::ServerState;
-use crate::sound_engine::sound_engine::{NotifyEngine, spawn_sound_engine};
 use crossterm::event::KeyCode;
+use language_server::NotifyTUI;
+use language_server::lsp::lsp::spawn_language_server;
+use language_server::common::state::ServerState;
+use language_server::sound_engine::sound_engine::{NotifyEngine, spawn_sound_engine};
+use lsp_server::Connection;
 use ratatui::layout::{Constraint, Layout, Rect, Spacing};
 use ratatui::style::Color;
 use ratatui::symbols::merge::MergeStrategy;
@@ -21,19 +18,12 @@ fn main() -> color_eyre::Result<()> {
     Ok(())
 }
 
-pub enum NotifyTUI {
-    Log(Module, String),
-}
-#[derive(Debug)]
-pub enum Module {
-    TUI,
-    SE,
-    LSP,
-}
 
 fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
     let (s, r) = crossbeam_channel::unbounded();
-    let (_lsp_thread_handler, state, lsp_sender) = spawn_language_server(s.clone()).unwrap();
+    let (lsp_connection, _io_thread) = Connection::connect("localhost:8053")?;
+    let (_lsp_thread_handler, state, lsp_sender) =
+        spawn_language_server(lsp_connection, s.clone()).unwrap();
     let (_sound_engine_thread_handler, se_sender) =
         spawn_sound_engine(Arc::clone(&state), lsp_sender, s);
 
@@ -77,6 +67,7 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
             }
         }
     }
+    // _io_thread.join().unwrap();
 }
 
 fn render(frame: &mut Frame, state: &ServerState, playing: bool, logs: &Vec<String>) {

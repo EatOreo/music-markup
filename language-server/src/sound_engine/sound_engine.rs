@@ -1,5 +1,5 @@
 use crate::{
-    Module, NotifyTUI, lsp::lsp::NotifyLSP, shared::state::SyncState, sound_engine::{
+    Module, NotifyTUI, lsp::lsp::NotifyLSP, common::state::SyncState, sound_engine::{
         eval_hits::eval_hits,
         instrument::{BufferedFileCache, Instrument, NodeInstrument},
         se_diagnostics::{error_diagnostics, play_diagnostics},

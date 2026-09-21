@@ -8,7 +8,7 @@ use lsp_types::{
 
 use crate::{
     lsp::diagnostics::{compute_diagnostics, publish_diagnostics},
-    shared::state::{Doc, ServerState},
+    common::state::{Doc, ServerState},
 };
 
 pub fn handle_notification(

@@ -1,4 +1,7 @@
-use crate::language::{language::{self, NodeWrap, Term}, type_system::Type::Sequence};
+use crate::language::{
+    language::{self, NodeWrap, Term},
+    type_system::Type::Sequence,
+};
 use rpds::HashTrieSet;
 use tree_sitter::Node;
 
@@ -151,3 +154,4 @@ pub fn types<'a>(
         }
     }
 }
+

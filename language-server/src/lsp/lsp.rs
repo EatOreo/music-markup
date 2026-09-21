@@ -1,10 +1,10 @@
 use crate::{Module, NotifyTUI};
 use crate::lsp::diagnostics::publish_diagnostics;
-use crate::shared::state::{Doc, SyncState};
-use crate::shared::util::log_info;
+use crate::common::state::{Doc, SyncState};
+use crate::common::util::log_info;
 use crate::{
     lsp::handle_notification::handle_notification, lsp::handle_request::handle_request,
-    shared::state::ServerState,
+    common::state::ServerState,
 };
 use anyhow::Result;
 use crossbeam_channel::{Sender, select};
@@ -19,7 +19,7 @@ pub enum NotifyLSP {
     Diagnostics(Uri, Vec<Diagnostic>),
 }
 
-pub fn spawn_language_server(tui_sender: Sender<NotifyTUI>) -> Result<(JoinHandle<()>, SyncState, Sender<NotifyLSP>)> {
+pub fn spawn_language_server(lsp_connection: Connection, tui_sender: Sender<NotifyTUI>) -> Result<(JoinHandle<()>, SyncState, Sender<NotifyLSP>)> {
     let (s, r) = crossbeam_channel::unbounded();
     let docs: HashMap<Uri, Doc> = HashMap::default();
     let mut parser = Parser::new();
@@ -27,8 +27,6 @@ pub fn spawn_language_server(tui_sender: Sender<NotifyTUI>) -> Result<(JoinHandl
         .set_language(&tree_sitter_muke::LANGUAGE.into())
         .expect("Error loading tree sitter muke grammar");
     let state = Arc::new(RwLock::new(ServerState { docs, parser }));
-
-    let (lsp_connection, io_thread) = Connection::connect("localhost:8053")?;
 
     let caps = ServerCapabilities {
         text_document_sync: Some(TextDocumentSync::Kind(
@@ -77,7 +75,6 @@ pub fn spawn_language_server(tui_sender: Sender<NotifyTUI>) -> Result<(JoinHandl
                 }
             }
         }
-        io_thread.join().unwrap();
     });
     Ok((lsp_main_loop_handler, state, s))
 }

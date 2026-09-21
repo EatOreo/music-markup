@@ -9,7 +9,7 @@ use crate::{
         language::Term,
         type_system::{Type, types},
     },
-    shared::{state::Doc, util::point_to_position},
+    common::{state::Doc, util::point_to_position},
     sound_engine::instrument::{BufferedFileCache, NodeInstrument},
 };
 

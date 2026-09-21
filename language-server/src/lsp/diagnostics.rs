@@ -1,6 +1,6 @@
 use crate::{
     language::type_system::types,
-    shared::{state::Doc, util::point_to_position},
+    common::{state::Doc, util::point_to_position},
 };
 use anyhow::Result;
 use crossbeam_channel::Sender;

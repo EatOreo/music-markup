@@ -2,7 +2,7 @@ use crossbeam_channel::Sender;
 use lsp_types::{Diagnostic, Range, Uri};
 use tree_sitter::Node;
 
-use crate::{lsp::lsp::NotifyLSP, shared::util::range_of_node};
+use crate::{lsp::lsp::NotifyLSP, common::util::range_of_node};
 
 pub fn play_diagnostics(uri: &Uri, ranges: Vec<Range>, lsp_sender: &Sender<NotifyLSP>) {
     let dias = ranges.iter().map(|range| Diagnostic {
