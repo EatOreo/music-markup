@@ -34,12 +34,12 @@ pub fn spawn_language_server(lsp_connection: Connection, tui_sender: Sender<Noti
         hover_provider: Some(lsp_types::HoverProvider::Bool(true)),
         ..Default::default()
     };
-    let init_params = lsp_connection.initialize(serde_json::json!(caps))?;
-    let _init: InitializeParams = serde_json::from_value(init_params)?;
 
     let lsp_state = Arc::clone(&state);
     let lsp_main_loop_handler = thread::spawn(move || {
         let _ = tui_sender.send(NotifyTUI::Log(Module::LSP, "lsp spawned".to_owned()));
+        let init_params = lsp_connection.initialize(serde_json::json!(caps)).unwrap();
+        let _init: InitializeParams = serde_json::from_value(init_params).unwrap();
         loop {
             select! {
                 recv(lsp_connection.receiver) -> msg => {
