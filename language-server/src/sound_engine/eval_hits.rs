@@ -1,9 +1,7 @@
 use core::panic;
 use std::{num::NonZero, vec};
-
 use lsp_types::Range;
 use tree_sitter::Node;
-
 use crate::{
     language::{
         language::Term,
@@ -20,7 +18,7 @@ pub fn eval_hits<'a>(
     errors: &mut Vec<(Node<'a>, String)>,
 ) -> Option<(NodeInstrument, Vec<(char, NonZero<u32>, Range)>)> {
     let node = doc.tree.root_node().named_child(0)?;
-    let Type::Playable = types(node, &mut vec![], &doc.body)? else {
+    let Type::Playable = types(node, &mut vec![], &doc.body)? else { 
         errors.push((node, "can only play terms of type Playable".to_owned()));
         return None;
     };
@@ -36,6 +34,7 @@ pub fn eval_hits<'a>(
         eval_seq(seq_app.right(), g_beat, &doc.body, &mut plays);
         Some((inst, plays))
     } else {
+        errors.push((node, "playing is only implemented for Sequence Applications".to_owned()));
         None
     }
 }
