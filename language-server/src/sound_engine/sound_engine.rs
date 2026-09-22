@@ -83,55 +83,62 @@ fn play_loop(
         let beat_starts = millis_per_beat * g_beat;
         if player.get_pos() + wait_threshold > beat_starts {
             let mut errors = vec![];
-            {
+            let uri = {
                 // check if sounds to play
                 let state = state.read().unwrap();
-                let (uri, doc) = state.active_doc().unwrap();
-                if let Some((inst, plays)) = eval_playable(
-                    doc,
-                    &g_beat,
-                    Rc::clone(&buffered_file_source_cache),
-                    &mut errors,
-                ) {
-                    // schedule sound
-                    for (key, duration, range) in plays.iter() {
-                        let player_pos = player.get_pos();
-                        if player_pos < beat_starts {
-                            controller.add(
-                                inst.play_key(key)
-                                    .take_duration(millis_per_beat * (*duration).get())
-                                    .delay(beat_starts - player_pos),
-                            );
-                        } else if (player_pos - beat_starts) > millis_per_beat {
-                            g_beat += 1;
-                            continue;
-                        } else {
-                            controller.add(inst.play_key(key).take_duration(
-                                millis_per_beat * (*duration).get() - (player_pos - beat_starts),
-                            ));
+                if let Some((uri, doc)) = state.active_doc() {
+                    if let Some((inst, plays)) = eval_playable(
+                        doc,
+                        &g_beat,
+                        Rc::clone(&buffered_file_source_cache),
+                        &mut errors,
+                    ) {
+                        // schedule sound
+                        for (key, duration, range) in plays.iter() {
+                            let player_pos = player.get_pos();
+                            if player_pos < beat_starts {
+                                controller.add(
+                                    inst.play_key(key)
+                                        .take_duration(millis_per_beat * (*duration).get())
+                                        .delay(beat_starts - player_pos),
+                                );
+                            } else if (player_pos - beat_starts) > millis_per_beat {
+                                g_beat += 1;
+                                continue;
+                            } else {
+                                controller.add(inst.play_key(key).take_duration(
+                                    millis_per_beat * (*duration).get()
+                                        - (player_pos - beat_starts),
+                                ));
+                            }
+                            highlighted_ranges.push((g_beat + (*duration).get() - 1, *range));
                         }
-                        highlighted_ranges.push((g_beat + (*duration).get() - 1, *range));
                     }
+                    if errors.len() > 0 {
+                        error_diagnostics(uri, &errors, lsp_sender);
+                    }
+                    Some(uri.clone())
+                } else {
+                    None
                 }
-                if errors.len() > 0 {
-                    error_diagnostics(uri, &errors, lsp_sender);
-                }
+            };
 
-                // highlight played ranges in document
-                highlighted_ranges.sort_unstable_by_key(|(last_beat, _)| *last_beat);
-                highlighted_ranges.reverse();
-                while highlighted_ranges.pop_if(|(lb, _)| *lb < g_beat).is_some() {}
-                let player_pos = player.get_pos();
-                if player_pos < beat_starts {
-                    thread::sleep(beat_starts - player_pos)
-                };
+            // highlight played ranges in document
+            highlighted_ranges.sort_unstable_by_key(|(last_beat, _)| *last_beat);
+            highlighted_ranges.reverse();
+            while highlighted_ranges.pop_if(|(lb, _)| *lb < g_beat).is_some() {}
+            let player_pos = player.get_pos();
+            if player_pos < beat_starts {
+                thread::sleep(beat_starts - player_pos)
+            };
+            if let Some(uri) = uri { // TODO: this is wrong the uri should be saved in the higlihted_ranges instead (maybe it should be a map)
                 play_diagnostics(
                     &uri,
                     highlighted_ranges.iter().map(|(_, r)| *r).collect(),
                     lsp_sender,
                 );
-                g_beat += 1;
             }
+            g_beat += 1;
         }
 
         if let Ok(not) = r.try_recv() {
