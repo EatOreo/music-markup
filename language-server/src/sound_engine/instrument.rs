@@ -5,7 +5,7 @@ use rodio::{
 use std::{cell::RefCell, collections::HashMap, format, fs::File, io::BufReader, rc::Rc};
 use tree_sitter::Node;
 
-use crate::language::language::{InstrumentKeySource, Term};
+use crate::language::language::{self, InstrumentKeySource, NodeWrap, Term};
 
 pub type BufferedFile = Buffered<Decoder<BufReader<File>>>;
 pub type BufferedFileCache = Rc<RefCell<HashMap<String, BufferedFile>>>;
@@ -53,55 +53,49 @@ pub struct NodeInstrument {
 
 impl<'a> NodeInstrument {
     pub fn try_make(
-        node: Node<'a>,
+        inst: NodeWrap<'a, language::Instrument>,
         doc_body: &str,
-        buffered_file_source_cache: BufferedFileCache,
+        source_cache: BufferedFileCache,
         errors: &mut Vec<(Node<'a>, String)>,
     ) -> Option<NodeInstrument> {
-        match Term::from(node) {
-            Term::Instrument(inst) => {
-                let mut key_file_map = HashMap::new();
-                let mut key_sine_map = HashMap::new();
-                for k in inst.keys() {
-                    match k.source(doc_body)? {
-                        InstrumentKeySource::File(path) => {
-                            if !buffered_file_source_cache.borrow().contains_key(&path) {
-                                let file = match File::open(&path) { // TODO: this should check relative to the source file not where the server is running!?!
-                                    Ok(file) => file,
-                                    Err(err) => {
-                                        errors.push((k.source_node().unwrap(), format!("{}", err)));
-                                        return None;
-                                    }
-                                };
-                                let source = match Decoder::try_from(file) {
-                                    Ok(source) => source.buffered(),
-                                    Err(err) => {
-                                        errors.push((k.source_node().unwrap(), format!("{}", err)));
-                                        return None;
-                                    }
-                                };
-                                buffered_file_source_cache
-                                    .borrow_mut()
-                                    .insert(path.clone(), source);
+        // TODO: return result not option
+        let mut key_file_map = HashMap::new();
+        let mut key_sine_map = HashMap::new();
+        for k in inst.keys() {
+            match k.source(doc_body)? {
+                InstrumentKeySource::File(path) => {
+                    if !source_cache.borrow().contains_key(&path) {
+                        let file = match File::open(&path) {
+                            // TODO: this should check relative to the source file not where the server is running!?!
+                            Ok(file) => file,
+                            Err(err) => {
+                                errors.push((k.source_node().unwrap(), format!("{}", err)));
+                                return None;
                             }
-                            let _ = key_file_map.insert(k.key(doc_body), path);
-                        }
-                        InstrumentKeySource::Sine(freq) => {
-                            key_sine_map.insert(k.key(doc_body), freq);
-                        }
+                        };
+                        let source = match Decoder::try_from(file) {
+                            Ok(source) => source.buffered(),
+                            Err(err) => {
+                                errors.push((k.source_node().unwrap(), format!("{}", err)));
+                                return None;
+                            }
+                        };
+                        source_cache
+                            .borrow_mut()
+                            .insert(path.clone(), source);
                     }
+                    let _ = key_file_map.insert(k.key(doc_body), path);
                 }
-                Some(NodeInstrument {
-                    key_file_map,
-                    key_sine_map,
-                    buffered_file_source_cache,
-                })
-            }
-            _ => {
-                errors.push((node, "not an instrument node".to_owned()));
-                None
+                InstrumentKeySource::Sine(freq) => {
+                    key_sine_map.insert(k.key(doc_body), freq);
+                }
             }
         }
+        Some(NodeInstrument {
+            key_file_map,
+            key_sine_map,
+            buffered_file_source_cache: source_cache,
+        })
     }
 }
 
