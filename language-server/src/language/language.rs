@@ -10,8 +10,6 @@ pub enum Term<'a> {
     Unimplemented(Error),
 }
 
-// TODO: think about which terms are values? and how should the sound engine evaluate to these? partially every beat?
-
 impl<'a> From<Node<'a>> for Term<'a> {
     fn from(node: Node<'a>) -> Self {
         match node.kind() {

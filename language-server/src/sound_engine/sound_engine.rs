@@ -1,15 +1,23 @@
 use crate::{
-    Module, NotifyTUI, lsp::lsp::NotifyLSP, common::state::SyncState, sound_engine::{
+    Module, NotifyTUI,
+    common::state::SyncState,
+    lsp::lsp::NotifyLSP,
+    sound_engine::{
         eval_playable::eval_playable,
-        instrument::{BufferedFileCache, Instrument, NodeInstrument},
+        instrument::{BufferedFileCache, Instrument},
         se_diagnostics::{error_diagnostics, play_diagnostics},
     },
 };
 use crossbeam_channel::{Receiver, Sender};
-use lsp_types::{Range, Uri};
 use rodio::{MixerDeviceSink, Source, source::Zero};
 use std::{
-    cell::RefCell, collections::HashMap, num::NonZero, rc::Rc, thread::{self, JoinHandle}, time::Duration, vec,
+    cell::RefCell,
+    collections::HashMap,
+    num::NonZero,
+    rc::Rc,
+    thread::{self, JoinHandle},
+    time::Duration,
+    vec,
 };
 
 pub enum NotifyEngine {
@@ -21,12 +29,15 @@ pub enum NotifyEngine {
 pub fn spawn_sound_engine(
     state: SyncState,
     lsp_sender: Sender<NotifyLSP>,
-    tui_sender: Sender<NotifyTUI>
+    tui_sender: Sender<NotifyTUI>,
 ) -> (JoinHandle<()>, Sender<NotifyEngine>) {
     let (s, r) = crossbeam_channel::unbounded();
 
     let handler = thread::spawn(move || {
-        let _ = tui_sender.send(NotifyTUI::Log(Module::SE, "sound engine spawned".to_owned()));
+        let _ = tui_sender.send(NotifyTUI::Log(
+            Module::SE,
+            "sound engine spawned".to_owned(),
+        ));
         let sink_handle =
             rodio::DeviceSinkBuilder::open_default_sink().expect("open default audio stream");
         loop {
@@ -39,7 +50,9 @@ pub fn spawn_sound_engine(
                 }
                 Ok(NotifyEngine::Stop) => continue,
                 Ok(NotifyEngine::Shutdown) => break,
-                Err(err) => {let _ = tui_sender.send(NotifyTUI::Log(Module::SE, format!("{}", err)));},
+                Err(err) => {
+                    let _ = tui_sender.send(NotifyTUI::Log(Module::SE, format!("{}", err)));
+                }
             }
         }
     });
@@ -69,50 +82,42 @@ fn play_loop(
     loop {
         let beat_starts = millis_per_beat * g_beat;
         if player.get_pos() + wait_threshold > beat_starts {
-            // check if sounds to play
-            let hits: Option<(Uri, (NodeInstrument, Vec<(char, NonZero<u32>, Range)>))> = {
-                state.read().ok().and_then(|state| {
-                    let mut errors = vec![];
-                    let (uri, doc) = state.active_doc()?;
-                    let eval = eval_playable(
-                        doc,
-                        &g_beat,
-                        Rc::clone(&buffered_file_source_cache),
-                        &mut errors,
-                    )
-                    .map(|hits| (uri.clone(), hits));
-                    if errors.len() > 0 {
-                        error_diagnostics(uri, &errors, lsp_sender);
-                    }
-                    eval
-                })
-            };
-
-            if let Some((uri, (inst, plays))) = hits {
-                for (key, duration, _) in plays.iter() {
+            let mut errors = vec![];
+            {
+                // check if sounds to play
+                let state = state.read().unwrap();
+                let (uri, doc) = state.active_doc().unwrap();
+                if let Some((inst, plays)) = eval_playable(
+                    doc,
+                    &g_beat,
+                    Rc::clone(&buffered_file_source_cache),
+                    &mut errors,
+                ) {
                     // schedule sound
-                    let player_pos = player.get_pos();
-                    if player_pos < beat_starts {
-                        controller.add(
-                            inst.play_key(key)
-                                .take_duration(millis_per_beat * (*duration).get())
-                                .delay(beat_starts - player_pos),
-                        );
-                    } else if (player_pos - beat_starts) > millis_per_beat {
-                        g_beat += 1;
-                        continue;
-                    } else {
-                        controller.add(
-                            inst.play_key(key)
-                                .take_duration(millis_per_beat * (*duration).get() - (player_pos - beat_starts)),
-                        );
+                    for (key, duration, range) in plays.iter() {
+                        let player_pos = player.get_pos();
+                        if player_pos < beat_starts {
+                            controller.add(
+                                inst.play_key(key)
+                                    .take_duration(millis_per_beat * (*duration).get())
+                                    .delay(beat_starts - player_pos),
+                            );
+                        } else if (player_pos - beat_starts) > millis_per_beat {
+                            g_beat += 1;
+                            continue;
+                        } else {
+                            controller.add(inst.play_key(key).take_duration(
+                                millis_per_beat * (*duration).get() - (player_pos - beat_starts),
+                            ));
+                        }
+                        highlighted_ranges.push((g_beat + (*duration).get() - 1, *range));
                     }
+                }
+                if errors.len() > 0 {
+                    error_diagnostics(uri, &errors, lsp_sender);
                 }
 
                 // highlight played ranges in document
-                for (_, duration, range) in plays.iter() {
-                    highlighted_ranges.push((g_beat + (*duration).get() - 1, *range));
-                }
                 highlighted_ranges.sort_unstable_by_key(|(last_beat, _)| *last_beat);
                 highlighted_ranges.reverse();
                 while highlighted_ranges.pop_if(|(lb, _)| *lb < g_beat).is_some() {}
@@ -134,8 +139,8 @@ fn play_loop(
                 NotifyEngine::Start => continue,
                 NotifyEngine::Stop => {
                     let _ = tui_sender.send(NotifyTUI::Log(Module::SE, "stop playing".to_owned()));
-                    return false
-                },
+                    return false;
+                }
                 NotifyEngine::Shutdown => return true,
             }
         }

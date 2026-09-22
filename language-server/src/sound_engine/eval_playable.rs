@@ -11,6 +11,16 @@ use crate::{
     sound_engine::instrument::{BufferedFileCache, NodeInstrument},
 };
 
+// TODO: think about which terms are values? and how should the sound engine evaluate to these? partially every beat?
+// The global beat (g_beat) has an effect on evaluation on terms but still all well typed terms should evaluate to a value
+pub enum _Value {
+    Play(NodeInstrument, Vec<(char, NonZero<u32>, Range)>),
+    SeqSlice(Vec<(char, NonZero<u32>, Range)>), // the slice of a sequence which is playing at the global beat
+    Instrument(NodeInstrument),
+}
+
+// TODO: replace with one big recursive eval function that returns a Value ^^ (considering the g_beat so it is partial)
+
 pub fn eval_playable<'a>(
     doc: &'a Doc,
     g_beat: &u32,
