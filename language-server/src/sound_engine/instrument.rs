@@ -1,11 +1,10 @@
+use anyhow::{Result, anyhow};
 use rodio::{
     Decoder, Source,
     source::{Buffered, SineWave},
 };
-use std::{cell::RefCell, collections::HashMap, format, fs::File, io::BufReader, rc::Rc};
-use tree_sitter::Node;
-
-use crate::language::language::{self, InstrumentKeySource, NodeWrap, Term};
+use std::{cell::RefCell, collections::HashMap, fs::File, io::BufReader, rc::Rc};
+use crate::language::language::{self, InstrumentKeySource, NodeWrap};
 
 pub type BufferedFile = Buffered<Decoder<BufReader<File>>>;
 pub type BufferedFileCache = Rc<RefCell<HashMap<String, BufferedFile>>>;
@@ -56,29 +55,21 @@ impl<'a> NodeInstrument {
         inst: NodeWrap<'a, language::Instrument>,
         doc_body: &str,
         source_cache: BufferedFileCache,
-        errors: &mut Vec<(Node<'a>, String)>,
-    ) -> Option<NodeInstrument> {
-        // TODO: return result not option
+    ) -> Result<NodeInstrument> {
         let mut key_file_map = HashMap::new();
         let mut key_sine_map = HashMap::new();
         for k in inst.keys() {
-            match k.source(doc_body)? {
+            match k.source(doc_body).ok_or(anyhow!("failed to get source constructor from instrument key"))? {
                 InstrumentKeySource::File(path) => {
                     if !source_cache.borrow().contains_key(&path) {
                         let file = match File::open(&path) {
                             // TODO: this should check relative to the source file not where the server is running!?!
                             Ok(file) => file,
-                            Err(err) => {
-                                errors.push((k.source_node().unwrap(), format!("{}", err)));
-                                return None;
-                            }
+                            Err(err) => return Err(err.into())
                         };
                         let source = match Decoder::try_from(file) {
                             Ok(source) => source.buffered(),
-                            Err(err) => {
-                                errors.push((k.source_node().unwrap(), format!("{}", err)));
-                                return None;
-                            }
+                            Err(err) => return Err(err.into())
                         };
                         source_cache
                             .borrow_mut()
@@ -91,7 +82,7 @@ impl<'a> NodeInstrument {
                 }
             }
         }
-        Some(NodeInstrument {
+        Ok(NodeInstrument {
             key_file_map,
             key_sine_map,
             buffered_file_source_cache: source_cache,

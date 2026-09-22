@@ -1,59 +1,39 @@
 mod common;
 use crate::common::parse_tree;
-use language_server::{common::state::Doc, sound_engine::eval_playable::eval_playable};
+use language_server::sound_engine::semantics::{Value, eval};
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 #[test]
-fn test_eval_playable_not_playable() {
+fn test_eval_sequence() {
     let doc_body = "|ks k| hs |";
     let tree = parse_tree(doc_body);
-    let doc = Doc {
-        body: doc_body.to_owned(),
-        tree,
-    };
+    let node = tree.root_node().named_child(0).unwrap();
     let buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
-    let mut errors = vec![];
+
     assert!(matches!(
-        eval_playable(&doc, &0, buffered_file_source_cache, &mut errors),
-        None
+        eval(node, doc_body, &0, &buffered_file_source_cache),
+        Ok(Value::SeqSlice(_))
     ));
-    assert!(errors.len() > 0);
 }
 
 #[test]
-fn test_eval_playable() {
+fn test_eval_seq_application() {
     let doc_body = "Inst { k => sine(100), s => sine(200), } ! |ks k|  s |";
     let tree = parse_tree(doc_body);
-    let doc = Doc {
-        body: doc_body.to_owned(),
-        tree,
-    };
+    let node = tree.root_node().named_child(0).unwrap();
     let buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
-    let mut errors = vec![];
-    assert!(matches!(
-        eval_playable(
-            &doc,
-            &0,
-            Rc::clone(&buffered_file_source_cache),
-            &mut errors
-        ),
-        Some(_)
-    ));
-    assert!(errors.len() == 0);
 
     let mut actual = vec![];
     let mut g_beat = 0;
     while g_beat < 16 {
-        let (_, hits) = eval_playable(
-            &doc,
+        let Ok(Value::Play(_, key_hits)) = eval(
+            node,
+            doc_body,
             &g_beat,
-            Rc::clone(&buffered_file_source_cache),
-            &mut errors,
-        )
-        .unwrap();
-        let hit = hits
-            .get(0)
-            .map(|(key, dura, range)| (*key, dura.get(), range.start.character));
+            &buffered_file_source_cache,
+        ) else {panic!{"should evaluate to Play value"}};
+        let hit = key_hits.front()
+            .map(|h| (h.key, h.duration.get(), h.document_range.start.character));
         actual.push(hit);
         g_beat += 1;
     }
@@ -85,33 +65,26 @@ fn test_eval_playable() {
 }
 
 #[test]
-fn test_eval_playable_seq_mix() {
+fn test_eval_seq_mix_application() {
     let doc_body =
         "Inst { k => sine(100), s => sine(200), x => sine(10), } ! Seq { |ks k|  s |, |xx x|, }";
     let tree = parse_tree(doc_body);
-    let doc = Doc {
-        body: doc_body.to_owned(),
-        tree,
-    };
+    let node = tree.root_node().named_child(0).unwrap();
     let buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
-    let mut errors = vec![];
 
     let mut actual = vec![];
     let mut g_beat = 0;
     while g_beat < 16 {
-        let (_, hits) = eval_playable(
-            &doc,
+        let Ok(Value::Play(_, key_hits)) = eval(
+            node,
+            doc_body,
             &g_beat,
-            Rc::clone(&buffered_file_source_cache),
-            &mut errors,
-        )
-        .unwrap();
-        let hit1 = hits
-            .get(0)
-            .map(|(key, dura, range)| (*key, dura.get(), range.start.character));
-        let hit2 = hits
-            .get(1)
-            .map(|(key, dura, range)| (*key, dura.get(), range.start.character));
+            &buffered_file_source_cache,
+        ) else {panic!{"should evaluate to Play value"}};
+        let hit1 = key_hits.front()
+            .map(|h| (h.key, h.duration.get(), h.document_range.start.character));
+        let hit2 = key_hits.iter().nth(1)
+            .map(|h| (h.key, h.duration.get(), h.document_range.start.character));
         if let Some((key1, _, _)) = hit1
             && hit2.map_or(true, |(key2, _, _)| key1 < key2)
         {

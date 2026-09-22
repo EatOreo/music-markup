@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-
 use anyhow::Result;
 use lsp_server::Connection;
 use lsp_types::{

@@ -3,9 +3,9 @@ use crate::{
     common::state::SyncState,
     lsp::lsp::NotifyLSP,
     sound_engine::{
-        eval_playable::eval_playable,
         instrument::{BufferedFileCache, Instrument},
         se_diagnostics::{error_diagnostics, play_diagnostics},
+        semantics::{Value, eval},
     },
 };
 use crossbeam_channel::{Receiver, Sender};
@@ -82,40 +82,44 @@ fn play_loop(
     loop {
         let beat_starts = millis_per_beat * g_beat;
         if player.get_pos() + wait_threshold > beat_starts {
-            let mut errors = vec![];
             let uri = {
                 // check if sounds to play
                 let state = state.read().unwrap();
-                if let Some((uri, doc)) = state.active_doc() {
-                    if let Some((inst, plays)) = eval_playable(
-                        doc,
-                        &g_beat,
-                        Rc::clone(&buffered_file_source_cache),
-                        &mut errors,
-                    ) {
-                        // schedule sound
-                        for (key, duration, range) in plays.iter() {
-                            let player_pos = player.get_pos();
-                            if player_pos < beat_starts {
-                                controller.add(
-                                    inst.play_key(key)
-                                        .take_duration(millis_per_beat * (*duration).get())
-                                        .delay(beat_starts - player_pos),
-                                );
-                            } else if (player_pos - beat_starts) > millis_per_beat {
-                                g_beat += 1;
-                                continue;
-                            } else {
-                                controller.add(inst.play_key(key).take_duration(
-                                    millis_per_beat * (*duration).get()
-                                        - (player_pos - beat_starts),
-                                ));
+                if let Some((uri, doc)) = state.active_doc()
+                    && let Some(root) = doc.tree.root_node().named_child(0)
+                {
+                    // schedule sound
+                    match eval(root, &doc.body, &g_beat, &buffered_file_source_cache) {
+                        Ok(Value::Play(inst, key_hits)) => {
+                            for h in key_hits {
+                                let player_pos = player.get_pos();
+                                if player_pos < beat_starts {
+                                    controller.add(
+                                        inst.play_key(&h.key)
+                                            .take_duration(millis_per_beat * h.duration.get())
+                                            .delay(beat_starts - player_pos),
+                                    );
+                                } else if (player_pos - beat_starts) > millis_per_beat {
+                                    g_beat += 1;
+                                    continue;
+                                } else {
+                                    controller.add(inst.play_key(&h.key).take_duration(
+                                        millis_per_beat * h.duration.get()
+                                            - (player_pos - beat_starts),
+                                    ));
+                                }
+                                highlighted_ranges
+                                    .push((g_beat + h.duration.get() - 1, h.document_range));
                             }
-                            highlighted_ranges.push((g_beat + (*duration).get() - 1, *range));
                         }
-                    }
-                    if errors.len() > 0 {
-                        error_diagnostics(uri, &errors, lsp_sender);
+                        Err(err) => {
+                            error_diagnostics(uri, &vec![(root, format! {"{}", err})], lsp_sender)
+                        }
+                        _ => error_diagnostics(
+                            uri,
+                            &vec![(root, "this term can not be played".to_owned())],
+                            lsp_sender,
+                        ),
                     }
                     Some(uri.clone())
                 } else {
@@ -131,7 +135,8 @@ fn play_loop(
             if player_pos < beat_starts {
                 thread::sleep(beat_starts - player_pos)
             };
-            if let Some(uri) = uri { // TODO: this is wrong the uri should be saved in the higlihted_ranges instead (maybe it should be a map)
+            if let Some(uri) = uri {
+                // TODO: this is wrong the uri should be saved in the higlihted_ranges instead (maybe it should be a map)
                 play_diagnostics(
                     &uri,
                     highlighted_ranges.iter().map(|(_, r)| *r).collect(),
