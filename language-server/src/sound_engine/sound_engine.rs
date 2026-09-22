@@ -1,6 +1,6 @@
 use crate::{
     Module, NotifyTUI, lsp::lsp::NotifyLSP, common::state::SyncState, sound_engine::{
-        eval_hits::eval_hits,
+        eval_playable::eval_playable,
         instrument::{BufferedFileCache, Instrument, NodeInstrument},
         se_diagnostics::{error_diagnostics, play_diagnostics},
     },
@@ -74,7 +74,7 @@ fn play_loop(
                 state.read().ok().and_then(|state| {
                     let mut errors = vec![];
                     let (uri, doc) = state.active_doc()?;
-                    let eval = eval_hits(
+                    let eval = eval_playable(
                         doc,
                         &g_beat,
                         Rc::clone(&buffered_file_source_cache),

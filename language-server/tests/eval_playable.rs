@@ -1,10 +1,10 @@
 mod common;
 use crate::common::parse_tree;
-use language_server::{common::state::Doc, sound_engine::eval_hits::eval_hits};
+use language_server::{common::state::Doc, sound_engine::eval_playable::eval_playable};
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
 #[test]
-fn test_eval_hits_not_playable() {
+fn test_eval_playable_not_playable() {
     let doc_body = "|ks k| hs |";
     let tree = parse_tree(doc_body);
     let doc = Doc {
@@ -14,14 +14,14 @@ fn test_eval_hits_not_playable() {
     let buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
     let mut errors = vec![];
     assert!(matches!(
-        eval_hits(&doc, &0, buffered_file_source_cache, &mut errors),
+        eval_playable(&doc, &0, buffered_file_source_cache, &mut errors),
         None
     ));
     assert!(errors.len() > 0);
 }
 
 #[test]
-fn test_eval_hits() {
+fn test_eval_playable() {
     let doc_body = "Inst { k => sine(100), s => sine(200), } ! |ks k|  s |";
     let tree = parse_tree(doc_body);
     let doc = Doc {
@@ -31,7 +31,7 @@ fn test_eval_hits() {
     let buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
     let mut errors = vec![];
     assert!(matches!(
-        eval_hits(
+        eval_playable(
             &doc,
             &0,
             Rc::clone(&buffered_file_source_cache),
@@ -44,7 +44,7 @@ fn test_eval_hits() {
     let mut actual = vec![];
     let mut g_beat = 0;
     while g_beat < 16 {
-        let (_, hits) = eval_hits(
+        let (_, hits) = eval_playable(
             &doc,
             &g_beat,
             Rc::clone(&buffered_file_source_cache),
@@ -85,7 +85,7 @@ fn test_eval_hits() {
 }
 
 #[test]
-fn test_eval_hits_seq_mix() {
+fn test_eval_playable_seq_mix() {
     let doc_body =
         "Inst { k => sine(100), s => sine(200), x => sine(10), } ! Seq { |ks k|  s |, |xx x|, }";
     let tree = parse_tree(doc_body);
@@ -99,7 +99,7 @@ fn test_eval_hits_seq_mix() {
     let mut actual = vec![];
     let mut g_beat = 0;
     while g_beat < 16 {
-        let (_, hits) = eval_hits(
+        let (_, hits) = eval_playable(
             &doc,
             &g_beat,
             Rc::clone(&buffered_file_source_cache),

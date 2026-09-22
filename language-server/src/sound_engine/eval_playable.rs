@@ -11,12 +11,12 @@ use crate::{
     sound_engine::instrument::{BufferedFileCache, NodeInstrument},
 };
 
-pub fn eval_hits<'a>(
+pub fn eval_playable<'a>(
     doc: &'a Doc,
     g_beat: &u32,
     buffered_file_source_cache: BufferedFileCache,
     errors: &mut Vec<(Node<'a>, String)>,
-) -> Option<(NodeInstrument, Vec<(char, NonZero<u32>, Range)>)> {
+) -> Option<(NodeInstrument, Vec<(char, NonZero<u32>, Range)>)> { // TODO: make struct for return vector, and return result not option
     let node = doc.tree.root_node().named_child(0)?;
     let Type::Playable = types(node, &mut vec![], &doc.body)? else { 
         errors.push((node, "can only play terms of type Playable".to_owned()));
@@ -39,7 +39,7 @@ pub fn eval_hits<'a>(
     }
 }
 
-// 2 takes seq nodewrap(or seq_mix) (right side) returns all keys (nodes) played and how long
+// takes seq nodewrap(or seq_mix) (right side) returns all keys (nodes) played and how long
 fn eval_seq<'a>(node: Node<'a>, g_beat: &u32, doc_body: &str, plays: &mut Vec<(char, NonZero<u32>, Range)>) {
     match Term::from(node) {
         Term::Sequence(seq) => {
