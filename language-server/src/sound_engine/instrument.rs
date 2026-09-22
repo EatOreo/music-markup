@@ -66,7 +66,7 @@ impl<'a> NodeInstrument {
                     match k.source(doc_body)? {
                         InstrumentKeySource::File(path) => {
                             if !buffered_file_source_cache.borrow().contains_key(&path) {
-                                let file = match File::open(&path) {
+                                let file = match File::open(&path) { // TODO: this should check relative to the source file not where the server is running!?!
                                     Ok(file) => file,
                                     Err(err) => {
                                         errors.push((k.source_node().unwrap(), format!("{}", err)));
