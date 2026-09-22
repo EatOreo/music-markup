@@ -18,7 +18,6 @@ fn main() -> color_eyre::Result<()> {
     Ok(())
 }
 
-
 fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
     let (s, r) = crossbeam_channel::unbounded();
     let (lsp_connection, _io_thread) = Connection::connect("localhost:8053")?;

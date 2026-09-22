@@ -1,4 +1,4 @@
-use lsp_types::{Diagnostic, Uri};
+use lsp_types::Uri;
 use std::{
     collections::HashMap,
     sync::{Arc, RwLock},
@@ -8,7 +8,6 @@ use tree_sitter::{Parser, Tree};
 pub struct Doc {
     pub body: String,
     pub tree: Tree,
-    pub diagnostics: Vec<Diagnostic>,
     // TODO: type?
 }
 pub struct ServerState {

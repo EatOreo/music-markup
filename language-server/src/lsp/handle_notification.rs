@@ -1,9 +1,9 @@
+use std::collections::HashMap;
+
 use anyhow::Result;
 use lsp_server::Connection;
 use lsp_types::{
-    DidChangeTextDocumentNotification, DidChangeTextDocumentParams,
-    DidCloseTextDocumentNotification, DidCloseTextDocumentParams, DidOpenTextDocumentNotification,
-    DidOpenTextDocumentParams, LspNotificationMethod, Notification,
+    Diagnostic, DidChangeTextDocumentNotification, DidChangeTextDocumentParams, DidCloseTextDocumentNotification, DidCloseTextDocumentParams, DidOpenTextDocumentNotification, DidOpenTextDocumentParams, LspNotificationMethod, Notification, Uri,
 };
 
 use crate::{
@@ -15,6 +15,7 @@ pub fn handle_notification(
     conn: &Connection,
     note: &lsp_server::Notification,
     state: &mut ServerState,
+    dias: &mut HashMap<Uri, Vec<Diagnostic>>
 ) -> Result<()> {
     let method: LspNotificationMethod = note.method.clone().into();
 
@@ -26,14 +27,13 @@ pub fn handle_notification(
                 .parser
                 .parse(p.text_document.text.clone(), None)
                 .unwrap();
-            let diagnostics = Vec::new();
             let mut doc = Doc {
                 body: p.text_document.text,
                 tree,
-                diagnostics,
             };
-            compute_diagnostics(&mut doc);
-            publish_diagnostics(&uri, doc.diagnostics.clone(), &conn.sender)?;
+            let doc_dias = compute_diagnostics(&mut doc);
+            publish_diagnostics(&uri, doc_dias.clone(), &conn.sender)?;
+            dias.insert(uri.clone(), doc_dias);
             state.docs.insert(uri.clone(), doc);
         }
         DidCloseTextDocumentNotification::METHOD => {
@@ -61,12 +61,12 @@ pub fn handle_notification(
                         // (partial.text, state.parser.parse(partial.text, Some(old_tree)).unwrap())
                     },
                     lsp_types::TextDocumentContentChangeEvent::TextDocumentContentChangeWholeDocument(whole) => {
-                        Doc {body: whole.text.clone(), tree: state.parser.parse(whole.text, None).unwrap(), diagnostics: Vec::new()}
+                        Doc {body: whole.text.clone(), tree: state.parser.parse(whole.text, None).unwrap()}
                     },
                 };
-
-                compute_diagnostics(&mut doc);
-                publish_diagnostics(&uri, doc.diagnostics.clone(), &conn.sender)?;
+                let doc_dias = compute_diagnostics(&mut doc);
+                publish_diagnostics(&uri, doc_dias.clone(), &conn.sender)?;
+                dias.insert(uri.clone(), doc_dias);
                 state.docs.insert(uri, doc);
             }
         }

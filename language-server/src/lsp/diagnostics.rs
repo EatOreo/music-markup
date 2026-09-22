@@ -1,6 +1,6 @@
 use crate::{
-    language::type_system::types,
     common::{state::Doc, util::point_to_position},
+    language::type_system::types,
 };
 use anyhow::Result;
 use crossbeam_channel::Sender;
@@ -10,7 +10,8 @@ use lsp_types::{
 };
 use tree_sitter::Node;
 
-pub fn parses<'a>(root: Node<'a>, errors: &mut Vec<(Node<'a>, String)>) -> bool { // TODO: should be in language.rs?
+// TODO: should be in language.rs?
+pub fn parses<'a>(root: Node<'a>, errors: &mut Vec<(Node<'a>, String)>) -> bool {
     if root.is_error() || root.is_missing() {
         errors.push((root, root.to_string()));
         return false;
@@ -23,14 +24,14 @@ pub fn parses<'a>(root: Node<'a>, errors: &mut Vec<(Node<'a>, String)>) -> bool 
     return p;
 }
 
-pub fn compute_diagnostics(doc: &mut Doc) {
+pub fn compute_diagnostics(doc: &mut Doc) -> Vec<Diagnostic> {
     let root = doc.tree.root_node();
     let mut errors = vec![];
     parses(root, &mut errors);
     let _typ = root
         .named_child(0)
         .map(|n| types(n, &mut errors, &doc.body));
-    doc.diagnostics = errors
+    errors
         .iter()
         .map(|err| Diagnostic {
             range: Range::new(
@@ -46,7 +47,7 @@ pub fn compute_diagnostics(doc: &mut Doc) {
             related_information: None,
             data: None,
         })
-        .collect();
+        .collect()
 }
 
 pub fn publish_diagnostics(

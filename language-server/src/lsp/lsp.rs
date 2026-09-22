@@ -26,6 +26,8 @@ pub fn spawn_lsp(lsp_connection: Connection, tui_sender: Sender<NotifyTUI>) -> R
         .set_language(&tree_sitter_muke::LANGUAGE.into())
         .expect("Error loading tree sitter muke grammar");
     let state = Arc::new(RwLock::new(ServerState { docs, parser }));
+    let lsp_state = Arc::clone(&state);
+    let mut dias: HashMap<Uri, Vec<Diagnostic>> = HashMap::default();
 
     let caps = ServerCapabilities {
         text_document_sync: Some(TextDocumentSync::Kind(
@@ -35,7 +37,6 @@ pub fn spawn_lsp(lsp_connection: Connection, tui_sender: Sender<NotifyTUI>) -> R
         ..Default::default()
     };
 
-    let lsp_state = Arc::clone(&state);
     let lsp_main_loop_handler = thread::spawn(move || {
         let _ = tui_sender.send(NotifyTUI::Log(Module::LSP, "lsp spawned".to_owned()));
         let init_params = lsp_connection.initialize(serde_json::json!(caps)).unwrap();
@@ -46,7 +47,7 @@ pub fn spawn_lsp(lsp_connection: Connection, tui_sender: Sender<NotifyTUI>) -> R
                     let mut state = lsp_state.write().unwrap();
                     match msg.unwrap() {
                         Message::Notification(note) => {
-                            handle_notification(&lsp_connection, &note, &mut state).unwrap()
+                            handle_notification(&lsp_connection, &note, &mut state, &mut dias).unwrap()
                         }
                         Message::Request(req) => {
                             if lsp_connection.handle_shutdown(&req).unwrap() {
@@ -59,11 +60,10 @@ pub fn spawn_lsp(lsp_connection: Connection, tui_sender: Sender<NotifyTUI>) -> R
                     }
                 }
                 recv(r) -> msg => match msg.unwrap() {
-                    NotifyLSP::Diagnostics(uri, mut dias) => {
-                        let state = lsp_state.read().unwrap();
-                        if let Some(doc) = state.docs.get(&uri) { // TODO: diagnostics not need to be kept in global (cross thread) state but in map<uri, dias>
-                            dias.append(&mut doc.diagnostics.clone());
-                            let _ = publish_diagnostics(&uri, dias, &lsp_connection.sender);
+                    NotifyLSP::Diagnostics(uri, mut msg_dias) => {
+                        if let Some(doc_dias) = dias.get(&uri) {
+                            msg_dias.append(&mut doc_dias.clone());
+                            let _ = publish_diagnostics(&uri, msg_dias, &lsp_connection.sender);
                         }
                     },
                 }
