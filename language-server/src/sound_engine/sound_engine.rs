@@ -78,68 +78,71 @@ fn play_loop(
     let mut g_beat = 0;
     let millis_per_beat = Duration::from_micros((60 * 1_000_002) / 158); // BPM 158
     let wait_threshold = millis_per_beat - Duration::from_millis(20);
-    let mut highlighted_ranges = vec![];
+    let mut highlighted_ranges = HashMap::new();
     loop {
         let beat_starts = millis_per_beat * g_beat;
         if player.get_pos() + wait_threshold > beat_starts {
-            let uri = {
-                // check if sounds to play
-                let state = state.read().unwrap();
-                if let Some((uri, doc)) = state.active_doc()
-                    && let Some(root) = doc.tree.root_node().named_child(0)
-                {
-                    // schedule sound
-                    match eval(root, &doc.body, &g_beat, &buffered_file_source_cache) {
-                        Ok(Value::Play(inst, key_hits)) => {
-                            for h in key_hits {
-                                let player_pos = player.get_pos();
-                                if player_pos < beat_starts {
-                                    controller.add(
-                                        inst.play_key(&h.key)
-                                            .take_duration(millis_per_beat * h.duration.get())
-                                            .delay(beat_starts - player_pos),
-                                    );
-                                } else if (player_pos - beat_starts) > millis_per_beat {
-                                    g_beat += 1;
-                                    continue;
-                                } else {
-                                    controller.add(inst.play_key(&h.key).take_duration(
-                                        millis_per_beat * h.duration.get()
-                                            - (player_pos - beat_starts),
-                                    ));
-                                }
-                                highlighted_ranges
-                                    .push((g_beat + h.duration.get() - 1, h.document_range));
-                            }
-                        }
-                        Err(err) => {
-                            error_diagnostics(uri, &vec![(root, format! {"{}", err})], lsp_sender)
-                        }
-                        _ => error_diagnostics(
-                            uri,
-                            &vec![(root, "this term can not be played".to_owned())],
-                            lsp_sender,
-                        ),
+            // check if sounds to play
+            let state = state.read().unwrap();
+            if let Some((uri, doc)) = state.active_doc()
+                && let Some(root) = doc.tree.root_node().named_child(0)
+            {
+                let highlights = match highlighted_ranges.get_mut(uri) {
+                    Some(hs) => hs,
+                    None => {
+                        let hs = vec![];
+                        highlighted_ranges.insert(uri.clone(), hs);
+                        highlighted_ranges.get_mut(uri).unwrap()
                     }
-                    Some(uri.clone())
-                } else {
-                    None
+                };
+                // TODO: check if it is well typed as playable first?
+                match eval(root, &doc.body, &g_beat, &buffered_file_source_cache) {
+                    Ok(Value::Play(inst, key_hits)) => {
+                        for h in key_hits {
+                            // schedule sound
+                            let player_pos = player.get_pos();
+                            if player_pos < beat_starts {
+                                controller.add(
+                                    inst.play_key(&h.key)
+                                        .take_duration(millis_per_beat * h.duration.get())
+                                        .delay(beat_starts - player_pos),
+                                );
+                            } else if (player_pos - beat_starts) > millis_per_beat {
+                                g_beat += 1;
+                                continue;
+                            } else {
+                                controller.add(inst.play_key(&h.key).take_duration(
+                                    millis_per_beat * h.duration.get() - (player_pos - beat_starts),
+                                ));
+                            }
+                            highlights.push((g_beat + h.duration.get() - 1, h.document_range));
+                        }
+                    }
+                    Err(err) => {
+                        error_diagnostics(uri, &vec![(root, format! {"{}", err})], lsp_sender)
+                    }
+                    _ => error_diagnostics(
+                        uri,
+                        &vec![(root, "this term can not be played".to_owned())],
+                        lsp_sender,
+                    ),
                 }
-            };
+            }
 
             // highlight played ranges in document
-            highlighted_ranges.sort_unstable_by_key(|(last_beat, _)| *last_beat);
-            highlighted_ranges.reverse();
-            while highlighted_ranges.pop_if(|(lb, _)| *lb < g_beat).is_some() {}
+            for (_, highlights) in highlighted_ranges.iter_mut() {
+                highlights.sort_unstable_by_key(|(last_beat, _)| *last_beat);
+                highlights.reverse();
+                while highlights.pop_if(|(lb, _)| *lb < g_beat).is_some() {}
+            }
             let player_pos = player.get_pos();
             if player_pos < beat_starts {
                 thread::sleep(beat_starts - player_pos)
             };
-            if let Some(uri) = uri {
-                // TODO: this is wrong the uri should be saved in the higlihted_ranges instead (maybe it should be a map)
+            for (uri, highlights) in highlighted_ranges.iter_mut() {
                 play_diagnostics(
                     &uri,
-                    highlighted_ranges.iter().map(|(_, r)| *r).collect(),
+                    highlights.iter().map(|(_, r)| *r).collect(),
                     lsp_sender,
                 );
             }
