@@ -8,7 +8,6 @@ use tree_sitter::{Parser, Tree};
 pub struct Doc {
     pub body: String,
     pub tree: Tree,
-    // TODO: type?
 }
 pub struct ServerState {
     pub docs: HashMap<Uri, Doc>,

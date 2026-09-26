@@ -1,6 +1,5 @@
 use crate::{
-    common::{state::Doc, util::point_to_position},
-    language::type_system::types,
+    common::{state::Doc, util::point_to_position}, language::{parses::parses, type_system::types},
 };
 use anyhow::Result;
 use crossbeam_channel::Sender;
@@ -8,21 +7,6 @@ use lsp_server::Message;
 use lsp_types::{
     Diagnostic, Notification, PublishDiagnosticsNotification, PublishDiagnosticsParams, Range, Uri,
 };
-use tree_sitter::Node;
-
-// TODO: should be in language.rs?
-pub fn parses<'a>(root: Node<'a>, errors: &mut Vec<(Node<'a>, String)>) -> bool {
-    if root.is_error() || root.is_missing() {
-        errors.push((root, root.to_string()));
-        return false;
-    }
-    let mut p = true;
-    let cursor = &mut root.walk();
-    for child in root.children(cursor) {
-        p = parses(child, errors) && p;
-    }
-    return p;
-}
 
 pub fn compute_diagnostics(doc: &mut Doc) -> Vec<Diagnostic> {
     let root = doc.tree.root_node();

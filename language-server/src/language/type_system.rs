@@ -35,7 +35,7 @@ pub fn types<'a>(
     node: Node<'a>,
     errors: &mut Vec<(Node<'a>, String)>,
     doc_body: &str,
-) -> Option<Type> {
+) -> Option<Type> { // TODO: in most cases only one error is added to the array and we return immediatly, why not just return a Result instead of Option?
     match Term::from(node) {
         Term::Sequence(seq) => {
             let bars = seq.bars();

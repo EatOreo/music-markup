@@ -119,7 +119,7 @@ fn play_loop(
                         }
                     }
                     Err(err) => {
-                        error_diagnostics(uri, &vec![(root, format! {"{}", err})], lsp_sender)
+                        error_diagnostics(uri, &vec![(root, format! {"Playtime Error: {}", err})], lsp_sender)
                     }
                     _ => error_diagnostics(
                         uri,
