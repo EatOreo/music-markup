@@ -11,8 +11,8 @@ macro_rules! node_err {
 }
 #[derive(Debug)]
 pub struct NodeError<'a> {
-    pub node: Node<'a>,
-    pub msg: String,
+    node: Node<'a>,
+    msg: String,
     next: Option<Box<NodeError<'a>>>,
 }
 impl<'a> NodeError<'a> {

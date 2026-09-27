@@ -22,6 +22,7 @@ impl<'a> From<Node<'a>> for Term<'a> {
     }
 }
 
+// TODO: replace unwraps with returning results, then we can eval programs that don't parse safely
 pub struct Sequence;
 impl<'a> NodeWrap<'a, Sequence> {
     pub fn bar(&self, i: u32) -> Option<NodeWrap<'a, Bar>> {
