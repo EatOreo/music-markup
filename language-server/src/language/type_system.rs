@@ -1,5 +1,7 @@
+use crate::common::node_error::NodeError;
 use crate::language::language::{self, NodeWrap, Term};
 use crate::language::type_system::Type::Sequence;
+use crate::node_err;
 use rpds::HashTrieSet;
 use tree_sitter::Node;
 
@@ -31,19 +33,19 @@ impl ToString for Type {
     }
 }
 
-pub fn types<'a>(
-    node: Node<'a>,
-    errors: &mut Vec<(Node<'a>, String)>,
-    doc_body: &str,
-) -> Option<Type> { // TODO: in most cases only one error is added to the array and we return immediatly, why not just return a Result instead of Option?
+pub fn types<'a>(node: Node<'a>, doc_body: &str) -> Result<Type, NodeError<'a>> {
     match Term::from(node) {
         Term::Sequence(seq) => {
-            let bars = seq.bars();
-            let sig: u32 = bars.get(0)?.beats().len().try_into().ok()?;
+            let bar = seq
+                .bar(0)
+                .ok_or_else(|| node_err!(node, "sequence has no bars"))?;
+            let sig = u32::try_from(bar.beats().len())
+                .map_err(|e| NodeError::new(node, e.to_string()))?;
             let mut keys = HashTrieSet::new();
-            for bar in bars {
+            for bar in seq.bars() {
                 let beats = bar.beats();
-                let _sig: u32 = beats.len().try_into().ok()?;
+                let _sig =
+                    u32::try_from(beats.len()).map_err(|e| NodeError::new(node, e.to_string()))?;
                 if _sig == sig {
                     for beat in beats {
                         if let Some(key) = beat.hit(&doc_body) {
@@ -51,104 +53,113 @@ pub fn types<'a>(
                         }
                     }
                 } else {
-                    errors.push((
+                    return Err(node_err!(
                         bar.node,
-                        format!("should have time signature {sig}/4, has {_sig}/4"),
+                        "should have time signature {sig}/4, has {_sig}/4",
                     ));
-                    return None;
                 }
             }
-            Some(Type::Sequence(sig, keys))
+            Ok(Type::Sequence(sig, keys))
         }
         Term::Instrument(inst) => {
             let mut keys = HashTrieSet::new();
             for k in inst.keys() {
                 let key = k.key(doc_body);
                 if keys.contains(&key) {
-                    errors.push((k.key_node(), "key can only be defined once".to_owned()));
-                    return None;
+                    return Err(node_err!(k.key_node(), "key can only be defined once"));
                 }
                 keys.insert_mut(k.key(doc_body));
             }
-            Some(Type::Instrument(keys))
+            Ok(Type::Instrument(keys))
         }
         Term::SeqApp(seq_app) => {
             let inst = seq_app.left();
-            if let Type::Instrument(inst_keys) = types(inst, errors, doc_body)? {
+            if let Type::Instrument(inst_keys) = types(inst, doc_body)? {
                 let seq = seq_app.right();
-                if let Type::Sequence(_, seq_keys) = types(seq, errors, doc_body)? {
+                if let Type::Sequence(_, seq_keys) = types(seq, doc_body)? {
                     if seq_keys.is_subset(&inst_keys) {
-                        return Some(Type::Playable);
+                        return Ok(Type::Playable);
                     } else {
-                        let mut sequence_key_error_search =
-                            |seq: NodeWrap<'a, language::Sequence>| {
+                        let sequence_key_error_search =
+                            |seq: &NodeWrap<'a, language::Sequence>,
+                             errors: &mut Vec<NodeError<'a>>| {
                                 for b in seq.bars().iter().flat_map(|b| b.beats()) {
                                     if let Some(hit) = b.hit(doc_body)
                                         && !inst_keys.contains(&hit)
                                     {
-                                        errors.push((
+                                        errors.push(node_err!(
                                             b.node,
-                                            "the instrument does not have this key".to_owned(),
+                                            "the instrument does not have this key",
                                         ));
                                     }
                                 }
                             };
                         match Term::from(seq) {
-                            Term::Sequence(seq) => sequence_key_error_search(seq),
+                            Term::Sequence(seq) => {
+                                let mut errors = vec![];
+                                sequence_key_error_search(&seq, &mut errors);
+                                return Err(NodeError::try_from(errors).unwrap_or_else(|e| {
+                                    node_err!(
+                                        seq.node,
+                                        "SHOULD NEVER HAPPEN because subset check earlier, {}",
+                                        e
+                                    )
+                                }));
+                            }
                             Term::SeqMix(seq_mix) => {
+                                let mut errors = vec![];
                                 for seq in seq_mix.seqs() {
                                     if let Term::Sequence(seq) = Term::from(seq) {
-                                        sequence_key_error_search(seq)
+                                        sequence_key_error_search(&seq, &mut errors)
                                     }
                                 }
+                                return Err(NodeError::try_from(errors).unwrap_or_else(|e| {
+                                    node_err!(
+                                        seq_mix.node,
+                                        "SHOULD NEVER HAPPEN because subset check earlier, {}",
+                                        e
+                                    )
+                                }));
                             }
                             _ => {
-                                errors.push((
+                                return Err(node_err!(
                                     seq,
                                     "sequence uses keys that are not defined in the instrument"
-                                        .to_owned(),
                                 ));
                             }
                         }
                     }
                 } else {
-                    errors.push((
+                    return Err(node_err!(
                         seq,
-                        "only type Sequence can be played on instrument".to_owned(),
+                        "only type Sequence can be played on instrument",
                     ));
                 }
             } else {
-                errors.push((
+                return Err(node_err!(
                     inst,
-                    "sequence can only be applied to type Instrument".to_owned(),
+                    "sequence can only be applied to type Instrument"
                 ));
             }
-            None
         }
         Term::SeqMix(seq_mix) => {
             let seqs = seq_mix.seqs();
-            if let Type::Sequence(sig, mut keys) = types(*seqs.get(0)?, errors, doc_body)? {
+            let first_seq = *seqs.get(0).ok_or_else(|| node_err!(seq_mix.node, "sequence mix is empty"))?;
+            if let Type::Sequence(sig, mut keys) = types(first_seq, doc_body)? {
                 for s in seqs.iter().skip(1) {
-                    if let Type::Sequence(_sig, _keys) = types(*s, errors, doc_body)? {
+                    if let Type::Sequence(_sig, _keys) = types(*s, doc_body)? {
                         if _sig != sig {
-                            errors.push((*s, format!("time signature should be {sig}/4")));
-                            return None;
+                            return Err(node_err!(*s, "time signature should be {sig}/4"));
                         }
                         keys = _keys.iter().fold(keys, |keys, k| keys.insert(*k));
                     } else {
-                        errors.push((*s, "should by type Sequence".to_owned()));
-                        return None;
+                        return Err(node_err!(*s, "should by type Sequence"));
                     }
                 }
-                return Some(Sequence(sig, keys));
-            } else {
-                errors.push((*seqs.get(0)?, "should by type Sequence".to_owned()));
+                return Ok(Sequence(sig, keys));
             }
-            None
+            Err(node_err!(first_seq, "should by type Sequence"))
         }
-        Term::Unimplemented(err) => {
-            errors.push((node, format!("{err}")));
-            None
-        }
+        Term::Unimplemented(err) => Err(err),
     }
 }

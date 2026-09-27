@@ -28,7 +28,7 @@ pub fn eval<'a>(
 ) -> Result<Value, NodeError<'a>> {
     match Term::from(node) {
         Term::Sequence(seq) => {
-            let bar = seq.bar(0).ok_or(node_err!(node, "sequence has no bars"))?;
+            let bar = seq.bar(0).ok_or_else(|| node_err!(node, "sequence has no bars"))?;
             let sig = u32::try_from(bar.beats().len()).map_err(|e| NodeError::new(node, e.to_string()))?;
             let bars = seq.bars();
             let len = u32::try_from(bars.len()).map_err(|e| NodeError::new(node, e.to_string()))?;
@@ -37,7 +37,7 @@ pub fn eval<'a>(
             let beat = seq
                 .bar(bar)
                 .and_then(|b| b.beat(beat))
-                .ok_or(node_err!(node, "error getting beat at bar {bar} beat {beat}"))?;
+                .ok_or_else(|| node_err!(node, "error getting beat at bar {bar} beat {beat}"))?;
 
             if let Some(key) = beat.hit(doc_body) {
                 let key_hit = KeyHit {

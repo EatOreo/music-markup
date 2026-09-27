@@ -12,9 +12,14 @@ pub fn compute_diagnostics(doc: &mut Doc) -> Vec<Diagnostic> {
     let root = doc.tree.root_node();
     let mut errors = vec![];
     parses(root, &mut errors);
-    let _typ = root
+    let typ = root
         .named_child(0)
-        .map(|n| types(n, &mut errors, &doc.body));
+        .map(|n| types(n, &doc.body));
+    if let Some(Err(node_err)) = typ {
+        for (node, msg) in node_err.into_iter() {
+            errors.push((node, msg));
+        }
+    }
     errors
         .iter()
         .map(|err| Diagnostic {
