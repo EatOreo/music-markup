@@ -34,7 +34,7 @@ impl ToString for Type {
 }
 
 pub fn types<'a>(node: Node<'a>, doc_body: &str) -> Result<Type, NodeError<'a>> {
-    match Term::from(node) {
+    match Term::try_from(node)? {
         Term::Sequence(seq) => {
             let bar = seq
                 .bar(0)
@@ -60,6 +60,24 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str) -> Result<Type, NodeError<'a>> 
                 }
             }
             Ok(Type::Sequence(sig, keys))
+        }
+        Term::SeqMix(seq_mix) => {
+            let seqs = seq_mix.seqs();
+            let first_seq = *seqs.get(0).ok_or_else(|| node_err!(seq_mix.node, "sequence mix is empty"))?;
+            if let Type::Sequence(sig, mut keys) = types(first_seq, doc_body)? {
+                for s in seqs.iter().skip(1) {
+                    if let Type::Sequence(_sig, _keys) = types(*s, doc_body)? {
+                        if _sig != sig {
+                            return Err(node_err!(*s, "time signature should be {sig}/4"));
+                        }
+                        keys = _keys.iter().fold(keys, |keys, k| keys.insert(*k));
+                    } else {
+                        return Err(node_err!(*s, "should by type Sequence"));
+                    }
+                }
+                return Ok(Sequence(sig, keys));
+            }
+            Err(node_err!(first_seq, "should by type Sequence"))
         }
         Term::Instrument(inst) => {
             let mut keys = HashTrieSet::new();
@@ -94,7 +112,7 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str) -> Result<Type, NodeError<'a>> 
                                     }
                                 }
                             };
-                        match Term::from(seq) {
+                        match Term::try_from(seq)? {
                             Term::Sequence(seq) => {
                                 let mut errors = vec![];
                                 sequence_key_error_search(&seq, &mut errors);
@@ -109,7 +127,7 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str) -> Result<Type, NodeError<'a>> 
                             Term::SeqMix(seq_mix) => {
                                 let mut errors = vec![];
                                 for seq in seq_mix.seqs() {
-                                    if let Term::Sequence(seq) = Term::from(seq) {
+                                    if let Term::Sequence(seq) = Term::try_from(seq)? {
                                         sequence_key_error_search(&seq, &mut errors)
                                     }
                                 }
@@ -142,24 +160,5 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str) -> Result<Type, NodeError<'a>> 
                 ));
             }
         }
-        Term::SeqMix(seq_mix) => {
-            let seqs = seq_mix.seqs();
-            let first_seq = *seqs.get(0).ok_or_else(|| node_err!(seq_mix.node, "sequence mix is empty"))?;
-            if let Type::Sequence(sig, mut keys) = types(first_seq, doc_body)? {
-                for s in seqs.iter().skip(1) {
-                    if let Type::Sequence(_sig, _keys) = types(*s, doc_body)? {
-                        if _sig != sig {
-                            return Err(node_err!(*s, "time signature should be {sig}/4"));
-                        }
-                        keys = _keys.iter().fold(keys, |keys, k| keys.insert(*k));
-                    } else {
-                        return Err(node_err!(*s, "should by type Sequence"));
-                    }
-                }
-                return Ok(Sequence(sig, keys));
-            }
-            Err(node_err!(first_seq, "should by type Sequence"))
-        }
-        Term::Unimplemented(err) => Err(err),
     }
 }

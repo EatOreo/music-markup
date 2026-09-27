@@ -17,11 +17,11 @@ pub fn compute_diagnostics(doc: &mut Doc) -> Vec<Diagnostic> {
         .map(|n| types(n, &doc.body));
     if let Some(Err(node_err)) = typ {
         for (node, msg) in node_err.into_iter() {
-            errors.push((node, msg));
+            errors.push((node, format!("Type Error: {}", msg)));
         }
     }
     errors
-        .iter()
+        .into_iter()
         .map(|err| Diagnostic {
             range: Range::new(
                 point_to_position(err.0.start_position()).unwrap(),
@@ -31,7 +31,7 @@ pub fn compute_diagnostics(doc: &mut Doc) -> Vec<Diagnostic> {
             code: None,
             code_description: None,
             source: None,
-            message: err.1.clone(),
+            message: err.1,
             tags: None,
             related_information: None,
             data: None,

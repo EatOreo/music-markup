@@ -7,17 +7,18 @@ pub enum Term<'a> {
     SeqMix(NodeWrap<'a, SeqMix>),
     Instrument(NodeWrap<'a, Instrument>),
     SeqApp(NodeWrap<'a, SequenceApplication>),
-    Unimplemented(NodeError<'a>),
 }
 
-impl<'a> From<Node<'a>> for Term<'a> {
-    fn from(node: Node<'a>) -> Self {
+impl<'a> TryFrom<Node<'a>> for Term<'a> {
+    type Error = NodeError<'a>;
+    
+    fn try_from(node: Node<'a>) -> Result<Self, Self::Error> {
         match node.kind() {
-            "sequence" => Term::Sequence(NodeWrap::<'a, Sequence>::new(node)),
-            "seq_mix" => Term::SeqMix(NodeWrap::<'a, SeqMix>::new(node)),
-            "instrument" => Term::Instrument(NodeWrap::<'a, Instrument>::new(node)),
-            "sequence_application" => Term::SeqApp(NodeWrap::<'a, SequenceApplication>::new(node)),
-            unimplemented => Term::Unimplemented(node_err!(node, "{unimplemented} node is unimplemented!")),
+            "sequence" => Ok(Term::Sequence(NodeWrap::<'a, Sequence>::new(node))),
+            "seq_mix" => Ok(Term::SeqMix(NodeWrap::<'a, SeqMix>::new(node))),
+            "instrument" => Ok(Term::Instrument(NodeWrap::<'a, Instrument>::new(node))),
+            "sequence_application" => Ok(Term::SeqApp(NodeWrap::<'a, SequenceApplication>::new(node))),
+            unimplemented => Err(node_err!(node, "{unimplemented} node is unimplemented!")),
         }
     }
 }

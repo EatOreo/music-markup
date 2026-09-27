@@ -26,7 +26,7 @@ pub fn eval<'a>(
     g_beat: &u32,
     source_cache: &BufferedFileCache,
 ) -> Result<Value, NodeError<'a>> {
-    match Term::from(node) {
+    match Term::try_from(node)? {
         Term::Sequence(seq) => {
             let bar = seq.bar(0).ok_or_else(|| node_err!(node, "sequence has no bars"))?;
             let sig = u32::try_from(bar.beats().len()).map_err(|e| NodeError::new(node, e.to_string()))?;
@@ -77,6 +77,5 @@ pub fn eval<'a>(
                 _ => Err(node_err!(node, "not a valid sequence application")),
             }
         }
-        Term::Unimplemented(err) => Err(err),
     }
 }

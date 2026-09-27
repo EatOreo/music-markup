@@ -7,7 +7,7 @@ fn test_sequence() {
     let doc_body = "|ks k| hs |";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let term: Term = node.into();
+    let term: Term = node.try_into().unwrap();
 
     match term {
         Term::Sequence(seq) => {
@@ -43,11 +43,11 @@ fn test_seq_mix() {
             }";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let term: Term = node.into();
+    let term: Term = node.try_into().unwrap();
 
     match term {
         Term::SeqMix(seq_mix) => {
-            let seq1: Term = seq_mix.seqs()[0].into();
+            let seq1: Term = seq_mix.seqs()[0].try_into().unwrap();
             match seq1 {
                 Term::Sequence(seq1) => {
                     let bars: Vec<Option<char>> = seq1
@@ -72,7 +72,7 @@ fn test_seq_mix() {
                 }
                 _ => assert!(matches!(seq1, Term::Sequence(_))),
             }
-            let seq2: Term = seq_mix.seqs()[1].into();
+            let seq2: Term = seq_mix.seqs()[1].try_into().unwrap();
             match seq2 {
                 Term::Sequence(seq2) => {
                     let bars: Vec<Option<char>> = seq2
@@ -102,7 +102,7 @@ fn test_inst() {
             }";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let term: Term = node.into();
+    let term: Term = node.try_into().unwrap();
 
     match term {
         Term::Instrument(inst) => {
@@ -132,12 +132,12 @@ fn test_seq_app_1() {
     let doc_body = "Inst { k => file(kick.mp3), } ! |k   |";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let term: Term = node.into();
+    let term: Term = node.try_into().unwrap();
 
     match term {
         Term::SeqApp(seq_app) => {
-            assert!(matches!(seq_app.left().into(), Term::Instrument(_)));
-            assert!(matches!(seq_app.right().into(), Term::Sequence(_)));
+            assert!(matches!(seq_app.left().try_into().unwrap(), Term::Instrument(_)));
+            assert!(matches!(seq_app.right().try_into().unwrap(), Term::Sequence(_)));
         }
         _ => assert!(matches!(term, Term::SeqApp(_))),
     }
@@ -155,12 +155,12 @@ fn test_seq_app_2() {
             }";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let term: Term = node.into();
+    let term: Term = node.try_into().unwrap();
 
     match term {
         Term::SeqApp(seq_app) => {
-            assert!(matches!(seq_app.left().into(), Term::Instrument(_)));
-            assert!(matches!(seq_app.right().into(), Term::SeqMix(_)));
+            assert!(matches!(seq_app.left().try_into().unwrap(), Term::Instrument(_)));
+            assert!(matches!(seq_app.right().try_into().unwrap(), Term::SeqMix(_)));
         }
         _ => assert!(matches!(term, Term::SeqApp(_))),
     }
