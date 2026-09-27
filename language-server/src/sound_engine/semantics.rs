@@ -39,7 +39,7 @@ pub fn eval<'a>(
                 .and_then(|b| b.beat(beat))
                 .ok_or_else(|| node_err!(node, "error getting beat at bar {bar} beat {beat}"))?;
 
-            if let Some(key) = beat.hit(doc_body) {
+            if let Some(key) = beat.hit(doc_body)? {
                 let key_hit = KeyHit {
                     key,
                     duration: NonZero::new(1).unwrap(),
@@ -68,8 +68,8 @@ pub fn eval<'a>(
         )?)),
         Term::SeqApp(seq_app) => {
             match (
-                eval(seq_app.left(), doc_body, g_beat, source_cache)?,
-                eval(seq_app.right(), doc_body, g_beat, source_cache)?,
+                eval(seq_app.left()?, doc_body, g_beat, source_cache)?,
+                eval(seq_app.right()?, doc_body, g_beat, source_cache)?,
             ) {
                 (Value::Instrument(inst), Value::SeqSlice(key_hits)) => {
                     Ok(Value::Play(inst, key_hits))

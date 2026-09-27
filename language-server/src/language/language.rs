@@ -1,6 +1,6 @@
+use crate::{common::node_error::NodeError, node_err};
 use std::{marker::PhantomData, num::ParseFloatError};
 use tree_sitter::Node;
-use crate::{common::node_error::NodeError, node_err};
 
 pub enum Term<'a> {
     Sequence(NodeWrap<'a, Sequence>),
@@ -11,19 +11,20 @@ pub enum Term<'a> {
 
 impl<'a> TryFrom<Node<'a>> for Term<'a> {
     type Error = NodeError<'a>;
-    
+
     fn try_from(node: Node<'a>) -> Result<Self, Self::Error> {
         match node.kind() {
             "sequence" => Ok(Term::Sequence(NodeWrap::<'a, Sequence>::new(node))),
             "seq_mix" => Ok(Term::SeqMix(NodeWrap::<'a, SeqMix>::new(node))),
             "instrument" => Ok(Term::Instrument(NodeWrap::<'a, Instrument>::new(node))),
-            "sequence_application" => Ok(Term::SeqApp(NodeWrap::<'a, SequenceApplication>::new(node))),
-            unimplemented => Err(node_err!(node, "{unimplemented} node is unimplemented!")),
+            "sequence_application" => {
+                Ok(Term::SeqApp(NodeWrap::<'a, SequenceApplication>::new(node)))
+            }
+            unimplemented => Err(node_err!(node, "Parse Error: {unimplemented} node is unimplemented!")),
         }
     }
 }
 
-// TODO: replace unwraps with returning results, then we can eval programs that don't parse safely
 pub struct Sequence;
 impl<'a> NodeWrap<'a, Sequence> {
     pub fn bar(&self, i: u32) -> Option<NodeWrap<'a, Bar>> {
@@ -54,18 +55,26 @@ impl<'a> NodeWrap<'a, Bar> {
 }
 pub struct Beat;
 impl<'a> NodeWrap<'a, Beat> {
-    pub fn hit(&self, doc_body: &str) -> Option<char> {
+    pub fn hit(&self, doc_body: &str) -> Result<Option<char>, NodeError<'a>> {
         (self.node.kind() == "hit")
-            .then(|| doc_body[self.node.byte_range()].chars().next().unwrap())
+            .then(|| {
+                doc_body[self.node.byte_range()]
+                    .chars()
+                    .next()
+                    .ok_or_else(|| {
+                        node_err!(self.node, "Parse Error: failed to get the char of hit")
+                    })
+            })
+            .transpose()
     }
 }
 pub struct SequenceApplication;
 impl<'a> NodeWrap<'a, SequenceApplication> {
-    pub fn left(&self) -> Node<'a> {
-        self.node.named_child(0).unwrap()
+    pub fn left(&self) -> Result<Node<'a>, NodeError<'a>> {
+        self.node.named_child(0).ok_or_else(|| node_err!(self.node, "Parse Error: sequence application has no left term!"))
     }
-    pub fn right(&self) -> Node<'a> {
-        self.node.named_child(1).unwrap()
+    pub fn right(&self) -> Result<Node<'a>, NodeError<'a>> {
+        self.node.named_child(1).ok_or_else(|| node_err!(self.node, "Parse Error: sequence application has no right term!"))
     }
 }
 pub struct SeqMix;
@@ -79,12 +88,6 @@ impl<'a> NodeWrap<'a, SeqMix> {
 }
 pub struct Instrument;
 impl<'a> NodeWrap<'a, Instrument> {
-    pub fn _key(&self, doc_body: &str, key: char) -> Option<NodeWrap<'a, InstrumentKey>> {
-        self.node
-            .named_children(&mut self.node.walk())
-            .map(|b| NodeWrap::<'a, InstrumentKey>::new(b))
-            .find(|k| k.key(doc_body) == key)
-    }
     pub fn keys(&self) -> Vec<NodeWrap<'a, InstrumentKey>> {
         self.node
             .named_children(&mut self.node.walk())
@@ -94,32 +97,32 @@ impl<'a> NodeWrap<'a, Instrument> {
 }
 pub struct InstrumentKey;
 impl<'a> NodeWrap<'a, InstrumentKey> {
-    pub fn key_node(&self) -> Node<'a> {
-        self.node.named_child(0).unwrap()
+    pub fn key_node(&self) -> Result<Node<'a>, NodeError<'a>> {
+        self.node.named_child(0).ok_or_else(|| node_err!(self.node, "Parse Error: instrument key has no key term!"))
     }
-    pub fn source_node(&self) -> Node<'a> {
+    pub fn source_node(&self) -> Result<Node<'a>, NodeError<'a>> {
         // TODO: this should have a WodeWrap that is either a File or Sine with function for getting inside of file(...) (named_child(0))
-        self.node.named_child(1).unwrap()
+        self.node.named_child(1).ok_or_else(|| node_err!(self.node, "Parse Error: instrument key has no source!"))
     }
-    pub fn key(&self, doc_body: &str) -> char {
-        doc_body[self.key_node().byte_range()]
+    pub fn key(&self, doc_body: &str) -> Result<char, NodeError<'a>> {
+        let key_node = self.key_node()?;
+        doc_body[key_node.byte_range()]
             .chars()
-            .next()
-            .unwrap()
+            .next().ok_or_else(|| node_err!(key_node, "Parse Error: failed to read key char of instrument key"))
     }
     pub fn source(&self, doc_body: &str) -> Result<InstrumentKeySource, NodeError<'a>> {
-        let node = self.source_node();
+        let node = self.source_node()?;
         match node.kind() {
             "file" => Ok(InstrumentKeySource::File(
-                doc_body[node.named_child(0).unwrap().byte_range()].to_owned(),
+                doc_body[node.named_child(0).unwrap().byte_range()].to_owned(), // temporary unwrap
             )),
             "sine" => Ok(InstrumentKeySource::Sine(
-                doc_body[node.named_child(0).unwrap().byte_range()]
+                doc_body[node.named_child(0).unwrap().byte_range()] // temporary unwrap
                     .to_owned()
-                    .parse().map_err(|e: ParseFloatError| NodeError::new(node, e.to_string()))?
-                    
+                    .parse()
+                    .map_err(|e: ParseFloatError| NodeError::new(node, e.to_string()))?,
             )),
-            constr => Err(node_err!(node, "{constr} is not valid source constructor"))
+            constr => Err(node_err!(node, "{constr} is not valid source constructor")),
         }
     }
 }

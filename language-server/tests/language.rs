@@ -15,7 +15,7 @@ fn test_sequence() {
                 .bars()
                 .iter()
                 .flat_map(|b| b.beats())
-                .map(|b| b.hit(doc_body))
+                .map(|b| b.hit(doc_body).unwrap())
                 .collect();
             assert!(matches!(
                 bars[..],
@@ -54,7 +54,7 @@ fn test_seq_mix() {
                         .bars()
                         .iter()
                         .flat_map(|b| b.beats())
-                        .map(|b| b.hit(doc_body))
+                        .map(|b| b.hit(doc_body).unwrap())
                         .collect();
                     assert!(matches!(
                         bars[..],
@@ -79,7 +79,7 @@ fn test_seq_mix() {
                         .bars()
                         .iter()
                         .flat_map(|b| b.beats())
-                        .map(|b| b.hit(doc_body))
+                        .map(|b| b.hit(doc_body).unwrap())
                         .collect();
                     assert!(matches!(
                         bars[..],
@@ -106,8 +106,8 @@ fn test_inst() {
 
     match term {
         Term::Instrument(inst) => {
-            let kick = inst._key(doc_body, 'k').unwrap();
-            assert_eq!(kick.key(doc_body), 'k');
+            let kick = inst.keys().into_iter().find(|k| k.key(doc_body).unwrap() == 'k').unwrap();
+            assert_eq!(kick.key(doc_body).unwrap(), 'k');
             match kick.source(doc_body) {
                 Ok(InstrumentKeySource::File(path)) => {
                     assert_eq!(path, "../samples/kick.wav")
@@ -117,8 +117,8 @@ fn test_inst() {
                     Ok(InstrumentKeySource::File(_))
                 )),
             }
-            let snare = inst._key(doc_body, 's').unwrap();
-            assert_eq!(snare.key(doc_body), 's');
+            let snare = inst.keys().into_iter().find(|k| k.key(doc_body).unwrap() == 's').unwrap();
+            assert_eq!(snare.key(doc_body).unwrap(), 's');
             assert!(matches!(
                 snare.source(doc_body),
                 Ok(InstrumentKeySource::Sine(440.0))
@@ -136,8 +136,8 @@ fn test_seq_app_1() {
 
     match term {
         Term::SeqApp(seq_app) => {
-            assert!(matches!(seq_app.left().try_into().unwrap(), Term::Instrument(_)));
-            assert!(matches!(seq_app.right().try_into().unwrap(), Term::Sequence(_)));
+            assert!(matches!(seq_app.left().unwrap().try_into().unwrap(), Term::Instrument(_)));
+            assert!(matches!(seq_app.right().unwrap().try_into().unwrap(), Term::Sequence(_)));
         }
         _ => assert!(matches!(term, Term::SeqApp(_))),
     }
@@ -159,8 +159,8 @@ fn test_seq_app_2() {
 
     match term {
         Term::SeqApp(seq_app) => {
-            assert!(matches!(seq_app.left().try_into().unwrap(), Term::Instrument(_)));
-            assert!(matches!(seq_app.right().try_into().unwrap(), Term::SeqMix(_)));
+            assert!(matches!(seq_app.left().unwrap().try_into().unwrap(), Term::Instrument(_)));
+            assert!(matches!(seq_app.right().unwrap().try_into().unwrap(), Term::SeqMix(_)));
         }
         _ => assert!(matches!(term, Term::SeqApp(_))),
     }

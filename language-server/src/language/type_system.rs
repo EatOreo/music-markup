@@ -48,7 +48,7 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str) -> Result<Type, NodeError<'a>> 
                     u32::try_from(beats.len()).map_err(|e| NodeError::new(node, e.to_string()))?;
                 if _sig == sig {
                     for beat in beats {
-                        if let Some(key) = beat.hit(&doc_body) {
+                        if let Some(key) = beat.hit(&doc_body)? {
                             keys = keys.insert(key);
                         }
                     }
@@ -82,18 +82,19 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str) -> Result<Type, NodeError<'a>> 
         Term::Instrument(inst) => {
             let mut keys = HashTrieSet::new();
             for k in inst.keys() {
-                let key = k.key(doc_body);
+                let key = k.key(doc_body)?;
                 if keys.contains(&key) {
-                    return Err(node_err!(k.key_node(), "key can only be defined once"));
+                    let key_node = k.key_node()?;
+                    return Err(node_err!(key_node, "key can only be defined once"));
                 }
-                keys.insert_mut(k.key(doc_body));
+                keys.insert_mut(key);
             }
             Ok(Type::Instrument(keys))
         }
         Term::SeqApp(seq_app) => {
-            let inst = seq_app.left();
+            let inst = seq_app.left()?;
             if let Type::Instrument(inst_keys) = types(inst, doc_body)? {
-                let seq = seq_app.right();
+                let seq = seq_app.right()?;
                 if let Type::Sequence(_, seq_keys) = types(seq, doc_body)? {
                     if seq_keys.is_subset(&inst_keys) {
                         return Ok(Type::Playable);
@@ -102,7 +103,7 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str) -> Result<Type, NodeError<'a>> 
                             |seq: &NodeWrap<'a, language::Sequence>,
                              errors: &mut Vec<NodeError<'a>>| {
                                 for b in seq.bars().iter().flat_map(|b| b.beats()) {
-                                    if let Some(hit) = b.hit(doc_body)
+                                    if let Ok(Some(hit)) = b.hit(doc_body)
                                         && !inst_keys.contains(&hit)
                                     {
                                         errors.push(node_err!(

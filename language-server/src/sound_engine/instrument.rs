@@ -64,7 +64,7 @@ impl<'a> NodeInstrument {
                         let file = match File::open(&path) {
                             // TODO: this should check relative to the source file not where the server is running!?!
                             Ok(file) => file,
-                            Err(err) => return Err(node_err!(k.source_node(), "{},\n    for path {}", err, path))
+                            Err(err) => return Err(node_err!(k.source_node()?, "{},\n    for path {}", err, path))
                         };
                         let source = match Decoder::try_from(file) {
                             Ok(source) => source.buffered(),
@@ -74,10 +74,10 @@ impl<'a> NodeInstrument {
                             .borrow_mut()
                             .insert(path.clone(), source);
                     }
-                    let _ = key_file_map.insert(k.key(doc_body), path);
+                    let _ = key_file_map.insert(k.key(doc_body)?, path);
                 }
                 InstrumentKeySource::Sine(freq) => {
-                    key_sine_map.insert(k.key(doc_body), freq);
+                    key_sine_map.insert(k.key(doc_body)?, freq);
                 }
             }
         }
