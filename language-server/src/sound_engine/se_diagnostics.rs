@@ -1,8 +1,7 @@
 use crossbeam_channel::Sender;
 use lsp_types::{Diagnostic, Range, Uri};
-use tree_sitter::Node;
 
-use crate::{lsp::lsp::NotifyLSP, common::util::range_of_node};
+use crate::{common::util::range_convert, lsp::lsp::NotifyLSP};
 
 pub fn play_diagnostics(uri: &Uri, ranges: Vec<Range>, lsp_sender: &Sender<NotifyLSP>) {
     let dias = ranges.iter().map(|range| Diagnostic {
@@ -21,11 +20,11 @@ pub fn play_diagnostics(uri: &Uri, ranges: Vec<Range>, lsp_sender: &Sender<Notif
 
 pub fn error_diagnostics<'a>(
     uri: &Uri,
-    errors: &Vec<(Node<'a>, String)>,
+    errors: &Vec<(tree_sitter::Range, String)>,
     lsp_sender: &Sender<NotifyLSP>,
 ) {
     let dias = errors.iter().filter_map(|err| Some(Diagnostic {
-        range: range_of_node(err.0).ok()?,
+        range: range_convert(err.0).ok()?,
         severity: Some(lsp_types::DiagnosticSeverity::Error),
         code: None,
         code_description: None,

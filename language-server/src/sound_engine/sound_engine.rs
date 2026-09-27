@@ -1,11 +1,6 @@
 use crate::{
-    Module, NotifyTUI,
-    common::state::SyncState,
-    lsp::lsp::NotifyLSP,
-    sound_engine::{
-        instrument::{BufferedFileCache, Instrument},
-        se_diagnostics::{error_diagnostics, play_diagnostics},
-        semantics::{Value, eval},
+    Module, NotifyTUI, common::{state::SyncState, util::range_convert}, lsp::lsp::NotifyLSP, sound_engine::{
+        instrument::{BufferedFileCache, Instrument}, se_diagnostics::{error_diagnostics, play_diagnostics}, semantics::{RangeCtx, Value, eval},
     },
 };
 use crossbeam_channel::{Receiver, Sender};
@@ -119,11 +114,16 @@ fn play_loop(
                         }
                     }
                     Err(err) => {
-                        error_diagnostics(uri, &vec![(root, format! {"Playtime Error: {}", err})], lsp_sender)
+                        if let Some(range) = err.downcast_ref::<RangeCtx>() {
+                            error_diagnostics(uri, &vec![(range.range, format! {"Playtime Error: {:#}", err})], lsp_sender)
+                        }
+                        else {
+                            error_diagnostics(uri, &vec![(root.range(), format! {"Playtime Error: {:#}", err})], lsp_sender)
+                        }
                     }
                     _ => error_diagnostics(
                         uri,
-                        &vec![(root, "this term can not be played".to_owned())],
+                        &vec![(root.range(), "this term can not be played".to_owned())],
                         lsp_sender,
                     ),
                 }
@@ -142,7 +142,7 @@ fn play_loop(
             for (uri, highlights) in highlighted_ranges.iter_mut() {
                 play_diagnostics(
                     &uri,
-                    highlights.iter().map(|(_, r)| *r).collect(),
+                    highlights.iter().filter_map(|(_, r)| range_convert(*r).ok()).collect(),
                     lsp_sender,
                 );
             }

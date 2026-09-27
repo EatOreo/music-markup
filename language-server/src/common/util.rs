@@ -29,9 +29,13 @@ pub fn position_to_point(position: Position) -> Result<Point> {
     ))
 }
 
-pub fn range_of_node<'a>(node: Node<'a>) -> Result<Range> {
+pub fn range_convert<'a>(range: tree_sitter::Range) -> Result<Range> {
     Ok(Range::new(
-        point_to_position(node.start_position())?,
-        point_to_position(node.end_position())?,
+        point_to_position(range.start_point)?,
+        point_to_position(range.end_point)?,
     ))
+}
+
+pub fn range_of_node<'a>(node: Node<'a>) -> Result<Range> {
+    range_convert(node.range())
 }

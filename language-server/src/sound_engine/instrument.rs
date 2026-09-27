@@ -1,10 +1,10 @@
-use anyhow::{Result, anyhow};
+use anyhow::{Context, Result, anyhow};
 use rodio::{
     Decoder, Source,
     source::{Buffered, SineWave},
 };
 use std::{cell::RefCell, collections::HashMap, fs::File, io::BufReader, rc::Rc};
-use crate::language::language::{self, InstrumentKeySource, NodeWrap};
+use crate::{language::language::{self, InstrumentKeySource, NodeWrap}, sound_engine::semantics::RangeCtx};
 
 pub type BufferedFile = Buffered<Decoder<BufReader<File>>>;
 pub type BufferedFileCache = Rc<RefCell<HashMap<String, BufferedFile>>>;
@@ -65,11 +65,11 @@ impl<'a> NodeInstrument {
                         let file = match File::open(&path) {
                             // TODO: this should check relative to the source file not where the server is running!?!
                             Ok(file) => file,
-                            Err(err) => return Err(err.into())
+                            Err(err) => return Err(err).with_context(|| RangeCtx::from(k.source_node().unwrap()))
                         };
                         let source = match Decoder::try_from(file) {
                             Ok(source) => source.buffered(),
-                            Err(err) => return Err(err.into())
+                            Err(err) => return Err(err).with_context(|| RangeCtx::from(k.node))
                         };
                         source_cache
                             .borrow_mut()

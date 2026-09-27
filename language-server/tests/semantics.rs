@@ -33,7 +33,7 @@ fn test_eval_seq_application() {
             &buffered_file_source_cache,
         ) else {panic!{"should evaluate to Play value"}};
         let hit = key_hits.front()
-            .map(|h| (h.key, h.duration.get(), h.document_range.start.character));
+            .map(|h| (h.key, h.duration.get(), h.document_range.start_point.column));
         actual.push(hit);
         g_beat += 1;
     }
@@ -82,9 +82,9 @@ fn test_eval_seq_mix_application() {
             &buffered_file_source_cache,
         ) else {panic!{"should evaluate to Play value"}};
         let hit1 = key_hits.front()
-            .map(|h| (h.key, h.duration.get(), h.document_range.start.character));
+            .map(|h| (h.key, h.duration.get(), h.document_range.start_point.column));
         let hit2 = key_hits.iter().nth(1)
-            .map(|h| (h.key, h.duration.get(), h.document_range.start.character));
+            .map(|h| (h.key, h.duration.get(), h.document_range.start_point.column));
         if let Some((key1, _, _)) = hit1
             && hit2.map_or(true, |(key2, _, _)| key1 < key2)
         {
