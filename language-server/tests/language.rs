@@ -109,19 +109,19 @@ fn test_inst() {
             let kick = inst._key(doc_body, 'k').unwrap();
             assert_eq!(kick.key(doc_body), 'k');
             match kick.source(doc_body) {
-                Some(InstrumentKeySource::File(path)) => {
+                Ok(InstrumentKeySource::File(path)) => {
                     assert_eq!(path, "../samples/kick.wav")
                 }
                 _ => assert!(matches!(
                     kick.source(doc_body),
-                    Some(InstrumentKeySource::File(_))
+                    Ok(InstrumentKeySource::File(_))
                 )),
             }
             let snare = inst._key(doc_body, 's').unwrap();
             assert_eq!(snare.key(doc_body), 's');
             assert!(matches!(
                 snare.source(doc_body),
-                Some(InstrumentKeySource::Sine(440.0))
+                Ok(InstrumentKeySource::Sine(440.0))
             ));
         }
         _ => assert!(matches!(term, Term::Sequence(_))),

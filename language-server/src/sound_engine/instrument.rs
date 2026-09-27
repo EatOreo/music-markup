@@ -1,10 +1,9 @@
-use anyhow::{Context, Result, anyhow};
 use rodio::{
     Decoder, Source,
     source::{Buffered, SineWave},
 };
 use std::{cell::RefCell, collections::HashMap, fs::File, io::BufReader, rc::Rc};
-use crate::{language::language::{self, InstrumentKeySource, NodeWrap}, sound_engine::semantics::RangeCtx};
+use crate::{common::node_error::NodeError, language::language::{self, InstrumentKeySource, NodeWrap}, node_err};
 
 pub type BufferedFile = Buffered<Decoder<BufReader<File>>>;
 pub type BufferedFileCache = Rc<RefCell<HashMap<String, BufferedFile>>>;
@@ -55,21 +54,21 @@ impl<'a> NodeInstrument {
         inst: NodeWrap<'a, language::Instrument>,
         doc_body: &str,
         source_cache: BufferedFileCache,
-    ) -> Result<NodeInstrument> {
+    ) -> Result<NodeInstrument, NodeError<'a>> {
         let mut key_file_map = HashMap::new();
         let mut key_sine_map = HashMap::new();
         for k in inst.keys() {
-            match k.source(doc_body).ok_or(anyhow!("failed to get source constructor from instrument key"))? {
+            match k.source(doc_body)? {
                 InstrumentKeySource::File(path) => {
                     if !source_cache.borrow().contains_key(&path) {
                         let file = match File::open(&path) {
                             // TODO: this should check relative to the source file not where the server is running!?!
                             Ok(file) => file,
-                            Err(err) => return Err(err).with_context(|| RangeCtx::from(k.source_node().unwrap()))
+                            Err(err) => return Err(node_err!(k.source_node(), "{},\n    for path {}", err, path))
                         };
                         let source = match Decoder::try_from(file) {
                             Ok(source) => source.buffered(),
-                            Err(err) => return Err(err).with_context(|| RangeCtx::from(k.node))
+                            Err(err) => return Err(NodeError::new(k.node, err.to_string()))
                         };
                         source_cache
                             .borrow_mut()

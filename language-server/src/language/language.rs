@@ -1,13 +1,13 @@
-use anyhow::{Error, anyhow};
-use std::marker::PhantomData;
+use std::{marker::PhantomData, num::ParseFloatError};
 use tree_sitter::Node;
+use crate::{common::node_error::NodeError, node_err};
 
 pub enum Term<'a> {
     Sequence(NodeWrap<'a, Sequence>),
     SeqMix(NodeWrap<'a, SeqMix>),
     Instrument(NodeWrap<'a, Instrument>),
     SeqApp(NodeWrap<'a, SequenceApplication>),
-    Unimplemented(Error),
+    Unimplemented(NodeError<'a>),
 }
 
 impl<'a> From<Node<'a>> for Term<'a> {
@@ -17,7 +17,7 @@ impl<'a> From<Node<'a>> for Term<'a> {
             "seq_mix" => Term::SeqMix(NodeWrap::<'a, SeqMix>::new(node)),
             "instrument" => Term::Instrument(NodeWrap::<'a, Instrument>::new(node)),
             "sequence_application" => Term::SeqApp(NodeWrap::<'a, SequenceApplication>::new(node)),
-            unimplemented => Term::Unimplemented(anyhow!("{unimplemented} node is unimplemented!")),
+            unimplemented => Term::Unimplemented(node_err!(node, "{unimplemented} node is unimplemented!")),
         }
     }
 }
@@ -95,9 +95,9 @@ impl<'a> NodeWrap<'a, InstrumentKey> {
     pub fn key_node(&self) -> Node<'a> {
         self.node.named_child(0).unwrap()
     }
-    pub fn source_node(&self) -> Option<Node<'a>> {
+    pub fn source_node(&self) -> Node<'a> {
         // TODO: this should have a WodeWrap that is either a File or Sine with function for getting inside of file(...) (named_child(0))
-        self.node.named_child(1)
+        self.node.named_child(1).unwrap()
     }
     pub fn key(&self, doc_body: &str) -> char {
         doc_body[self.key_node().byte_range()]
@@ -105,19 +105,19 @@ impl<'a> NodeWrap<'a, InstrumentKey> {
             .next()
             .unwrap()
     }
-    pub fn source(&self, doc_body: &str) -> Option<InstrumentKeySource> {
-        let node = self.source_node()?;
+    pub fn source(&self, doc_body: &str) -> Result<InstrumentKeySource, NodeError<'a>> {
+        let node = self.source_node();
         match node.kind() {
-            "file" => Some(InstrumentKeySource::File(
-                doc_body[node.named_child(0)?.byte_range()].to_owned(),
+            "file" => Ok(InstrumentKeySource::File(
+                doc_body[node.named_child(0).unwrap().byte_range()].to_owned(),
             )),
-            "sine" => Some(InstrumentKeySource::Sine(
-                doc_body[node.named_child(0)?.byte_range()]
+            "sine" => Ok(InstrumentKeySource::Sine(
+                doc_body[node.named_child(0).unwrap().byte_range()]
                     .to_owned()
-                    .parse()
-                    .ok()?,
+                    .parse().map_err(|e: ParseFloatError| NodeError::new(node, e.to_string()))?
+                    
             )),
-            _ => None,
+            constr => Err(node_err!(node, "{constr} is not valid source constructor"))
         }
     }
 }

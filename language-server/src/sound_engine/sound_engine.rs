@@ -1,18 +1,17 @@
 use crate::{
-    Module, NotifyTUI, common::{state::SyncState, util::range_convert}, lsp::lsp::NotifyLSP, sound_engine::{
-        instrument::{BufferedFileCache, Instrument}, se_diagnostics::{error_diagnostics, play_diagnostics}, semantics::{RangeCtx, Value, eval},
+    Module, NotifyTUI,
+    common::{state::SyncState, util::range_convert},
+    lsp::lsp::NotifyLSP,
+    sound_engine::{
+        instrument::{BufferedFileCache, Instrument},
+        se_diagnostics::{error_diagnostics, play_diagnostics},
+        semantics::{Value, eval},
     },
 };
 use crossbeam_channel::{Receiver, Sender};
 use rodio::{MixerDeviceSink, Source, source::Zero};
 use std::{
-    cell::RefCell,
-    collections::HashMap,
-    num::NonZero,
-    rc::Rc,
-    thread::{self, JoinHandle},
-    time::Duration,
-    vec,
+    cell::RefCell, collections::HashMap, num::NonZero, rc::Rc, thread::{self, JoinHandle}, time::Duration, vec,
 };
 
 pub enum NotifyEngine {
@@ -46,7 +45,7 @@ pub fn spawn_sound_engine(
                 Ok(NotifyEngine::Stop) => continue,
                 Ok(NotifyEngine::Shutdown) => break,
                 Err(err) => {
-                    let _ = tui_sender.send(NotifyTUI::Log(Module::SE, format!("{}", err)));
+                    let _ = tui_sender.send(NotifyTUI::Log(Module::SE, err.to_string()));
                 }
             }
         }
@@ -114,12 +113,12 @@ fn play_loop(
                         }
                     }
                     Err(err) => {
-                        if let Some(range) = err.downcast_ref::<RangeCtx>() {
-                            error_diagnostics(uri, &vec![(range.range, format! {"Playtime Error: {:#}", err})], lsp_sender)
-                        }
-                        else {
-                            error_diagnostics(uri, &vec![(root.range(), format! {"Playtime Error: {:#}", err})], lsp_sender)
-                        }
+                        let _ = tui_sender.send(NotifyTUI::Log(Module::SE, format!("{:#}", err)));
+                        let mut errors = vec![];
+                        for (node, msg) in err.iter() {
+                            errors.push((node.range(), format! {"Playtime Error: {}", msg}))
+                        };
+                        error_diagnostics(uri, &errors, lsp_sender);
                     }
                     _ => error_diagnostics(
                         uri,
@@ -142,7 +141,10 @@ fn play_loop(
             for (uri, highlights) in highlighted_ranges.iter_mut() {
                 play_diagnostics(
                     &uri,
-                    highlights.iter().filter_map(|(_, r)| range_convert(*r).ok()).collect(),
+                    highlights
+                        .iter()
+                        .filter_map(|(_, r)| range_convert(*r).ok())
+                        .collect(),
                     lsp_sender,
                 );
             }
