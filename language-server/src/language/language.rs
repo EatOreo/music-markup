@@ -20,7 +20,10 @@ impl<'a> TryFrom<Node<'a>> for Term<'a> {
             "sequence_application" => {
                 Ok(Term::SeqApp(NodeWrap::<'a, SequenceApplication>::new(node)))
             }
-            unimplemented => Err(node_err!(node, "Parse Error: {unimplemented} node is unimplemented!")),
+            unimplemented => Err(node_err!(
+                node,
+                "Parse Error: {unimplemented} node is unimplemented!"
+            )),
         }
     }
 }
@@ -56,25 +59,40 @@ impl<'a> NodeWrap<'a, Bar> {
 pub struct Beat;
 impl<'a> NodeWrap<'a, Beat> {
     pub fn hit(&self, doc_body: &str) -> Result<Option<char>, NodeError<'a>> {
-        (self.node.kind() == "hit")
-            .then(|| {
+        if self.node.kind() == "pause" {
+            Ok(None)
+        } else if self.node.kind() == "hit" {
+            Some(
                 doc_body[self.node.byte_range()]
                     .chars()
                     .next()
                     .ok_or_else(|| {
                         node_err!(self.node, "Parse Error: failed to get the char of hit")
-                    })
-            })
+                    }),
+            )
             .transpose()
+        } else {
+            Err(node_err!(self.node, "Parse Error: beat of kind {} is neither of kind hit or pause", self.node.kind()))
+        }
     }
 }
 pub struct SequenceApplication;
 impl<'a> NodeWrap<'a, SequenceApplication> {
     pub fn left(&self) -> Result<Node<'a>, NodeError<'a>> {
-        self.node.named_child(0).ok_or_else(|| node_err!(self.node, "Parse Error: sequence application has no left term!"))
+        self.node.named_child(0).ok_or_else(|| {
+            node_err!(
+                self.node,
+                "Parse Error: sequence application has no left term!"
+            )
+        })
     }
     pub fn right(&self) -> Result<Node<'a>, NodeError<'a>> {
-        self.node.named_child(1).ok_or_else(|| node_err!(self.node, "Parse Error: sequence application has no right term!"))
+        self.node.named_child(1).ok_or_else(|| {
+            node_err!(
+                self.node,
+                "Parse Error: sequence application has no right term!"
+            )
+        })
     }
 }
 pub struct SeqMix;
@@ -98,17 +116,27 @@ impl<'a> NodeWrap<'a, Instrument> {
 pub struct InstrumentKey;
 impl<'a> NodeWrap<'a, InstrumentKey> {
     pub fn key_node(&self) -> Result<Node<'a>, NodeError<'a>> {
-        self.node.named_child(0).ok_or_else(|| node_err!(self.node, "Parse Error: instrument key has no key term!"))
+        self.node
+            .named_child(0)
+            .ok_or_else(|| node_err!(self.node, "Parse Error: instrument key has no key term!"))
     }
     pub fn source_node(&self) -> Result<Node<'a>, NodeError<'a>> {
         // TODO: this should have a WodeWrap that is either a File or Sine with function for getting inside of file(...) (named_child(0))
-        self.node.named_child(1).ok_or_else(|| node_err!(self.node, "Parse Error: instrument key has no source!"))
+        self.node
+            .named_child(1)
+            .ok_or_else(|| node_err!(self.node, "Parse Error: instrument key has no source!"))
     }
     pub fn key(&self, doc_body: &str) -> Result<char, NodeError<'a>> {
         let key_node = self.key_node()?;
         doc_body[key_node.byte_range()]
             .chars()
-            .next().ok_or_else(|| node_err!(key_node, "Parse Error: failed to read key char of instrument key"))
+            .next()
+            .ok_or_else(|| {
+                node_err!(
+                    key_node,
+                    "Parse Error: failed to read key char of instrument key"
+                )
+            })
     }
     pub fn source(&self, doc_body: &str) -> Result<InstrumentKeySource, NodeError<'a>> {
         let node = self.source_node()?;

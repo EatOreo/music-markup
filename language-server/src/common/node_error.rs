@@ -22,9 +22,9 @@ impl<'a> fmt::Display for NodeError<'a> {
         for (node, msg) in self.iter() {
             write!(
                 f,
-                "row {}, col {}: {}\n",
-                node.range().start_point.row,
-                node.range().start_point.column,
+                "[{},{}]: {}\n",
+                node.range().start_point.row + 1,
+                node.range().start_point.column + 1,
                 msg,
             )?;
         }
