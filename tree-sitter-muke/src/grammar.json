@@ -96,6 +96,10 @@
         {
           "type": "SYMBOL",
           "name": "pause"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "sustain"
         }
       ]
     },
@@ -112,6 +116,13 @@
       "content": {
         "type": "STRING",
         "value": " "
+      }
+    },
+    "sustain": {
+      "type": "IMMEDIATE_TOKEN",
+      "content": {
+        "type": "STRING",
+        "value": "_"
       }
     },
     "seq_mix": {

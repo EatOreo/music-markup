@@ -34,7 +34,6 @@ Seq 3
     (bar (pause) (pause) (pause) (hit))
   )
 )
-
 ==================
 Seq error 1
 ==================
@@ -44,5 +43,18 @@ Seq error 1
   (sequence
     (bar (hit) (hit) (hit) (hit))
       (MISSING "|")
+  )
+)
+==================
+Seq with sustain
+==================
+  |k__ | k  |_ k_|
+
+---
+(source_file
+  (sequence 
+    (bar (hit) (sustain) (sustain) (pause))
+    (bar (pause) (hit) (pause) (pause))
+    (bar (sustain) (pause) (hit) (sustain))
   )
 )

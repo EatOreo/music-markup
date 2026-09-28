@@ -5,7 +5,7 @@ use std::matches;
 
 #[test]
 fn test_sequence() {
-    let doc_body = "|ks k| hs |";
+    let doc_body = "|ks k| hs_|";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
 
@@ -21,12 +21,27 @@ fn test_sequence() {
 }
 
 #[test]
-fn test_sequence_error() {
+fn test_sequence_time_signature_error() {
     let doc_body = "|ks k| hs|";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    assert!(matches!(types(node, doc_body), Err(_)));
-    // TODO: check error node is right
+    if let Err(err) = types(node, doc_body) {
+        assert!(err.iter().any(|(n, _)| n.start_position().column == 6));
+    } else {
+        assert!(false);
+    }
+}
+
+#[test]
+fn test_sequence_floating_sustain_error() {
+    let doc_body = "|x___| __ |";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    if let Err(err) = types(node, doc_body) {
+        assert!(err.iter().any(|(n, _)| n.start_position().column == 7));
+    } else {
+        assert!(false);
+    }
 }
 
 #[test]
@@ -48,11 +63,15 @@ fn test_seq_mix() {
 }
 
 #[test]
-fn test_seq_mix_error() {
-    let doc_body = "Seq {|ks kx|sx|, |xxxxx|,}";
+fn test_seq_mix_error_time_signature_error() {
+    let doc_body = "Seq {|ks kx|sx___|, |xxxx|,}";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    assert!(matches!(types(node, doc_body), Err(_)));
+    if let Err(err) = types(node, doc_body) {
+        assert!(err.iter().any(|(n, _)| n.start_position().column == 20));
+    } else {
+        assert!(false);
+    }
 }
 
 #[test]
@@ -75,7 +94,11 @@ fn test_instrument_error() {
     let doc_body = "Inst { x => sine(100), x => sine(200), }";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    assert!(matches!(types(node, doc_body), Err(_)));
+    if let Err(err) = types(node, doc_body) {
+        assert!(err.iter().any(|(n, _)| n.start_position().column == 23));
+    } else {
+        assert!(false);
+    }
 }
 
 #[test]
@@ -94,5 +117,21 @@ fn test_playable_error() {
     let doc_body = "|xxxx| ! |yyyy|";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    assert!(matches!(types(node, doc_body), Err(_)));
+    if let Err(err) = types(node, doc_body) {
+        assert!(err.iter().any(|(n, _)| n.start_position().column == 0));
+    } else {
+        assert!(false);
+    }
+}
+
+#[test]
+fn test_playable_hit_key_not_in_inst_error() {
+    let doc_body = "Inst { x => sine(100), } ! |x y |";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    if let Err(err) = types(node, doc_body) {
+        assert!(err.iter().any(|(n, _)| n.start_position().column == 30));
+    } else {
+        assert!(false);
+    }
 }

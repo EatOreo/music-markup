@@ -14,6 +14,10 @@
         {
           "type": "pause",
           "named": true
+        },
+        {
+          "type": "sustain",
+          "named": true
         }
       ]
     }
@@ -234,6 +238,10 @@
   {
     "type": "sine(",
     "named": false
+  },
+  {
+    "type": "sustain",
+    "named": true
   },
   {
     "type": "{",

@@ -1,5 +1,5 @@
 use crate::common::node_error::NodeError;
-use crate::language::language::{self, NodeWrap, Term};
+use crate::language::language::{self, Beat, NodeWrap, Term};
 use crate::language::type_system::Type::Sequence;
 use crate::node_err;
 use rpds::HashTrieSet;
@@ -48,8 +48,28 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str) -> Result<Type, NodeError<'a>> 
                     u32::try_from(beats.len()).map_err(|e| NodeError::new(node, e.to_string()))?;
                 if _sig == sig {
                     for beat in beats {
-                        if let Some(key) = beat.hit(&doc_body)? {
-                            keys = keys.insert(key);
+                        match beat.hit(&doc_body)? {
+                            Beat::Hit(key) => keys = keys.insert(key),
+                            Beat::Pause => (),
+                            Beat::Sustain => {
+                                if beat
+                                    .node
+                                    .prev_sibling()
+                                    .map(NodeWrap::<'a, Beat>::new)
+                                    .take_if(|s| {
+                                        matches!(
+                                            s.hit(doc_body),
+                                            Ok(Beat::Hit(_)) | Ok(Beat::Sustain)
+                                        )
+                                    })
+                                    .is_none()
+                                {
+                                    return Err(node_err!(
+                                        beat.node,
+                                        "sustain key can only be immediatly after key hit or other sustain",
+                                    ));
+                                }
+                            }
                         }
                     }
                 } else {
@@ -63,7 +83,9 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str) -> Result<Type, NodeError<'a>> 
         }
         Term::SeqMix(seq_mix) => {
             let seqs = seq_mix.seqs();
-            let first_seq = *seqs.get(0).ok_or_else(|| node_err!(seq_mix.node, "sequence mix is empty"))?;
+            let first_seq = *seqs
+                .get(0)
+                .ok_or_else(|| node_err!(seq_mix.node, "sequence mix is empty"))?;
             if let Type::Sequence(sig, mut keys) = types(first_seq, doc_body)? {
                 for s in seqs.iter().skip(1) {
                     if let Type::Sequence(_sig, _keys) = types(*s, doc_body)? {
@@ -103,7 +125,7 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str) -> Result<Type, NodeError<'a>> 
                             |seq: &NodeWrap<'a, language::Sequence>,
                              errors: &mut Vec<NodeError<'a>>| {
                                 for b in seq.bars().iter().flat_map(|b| b.beats()) {
-                                    if let Ok(Some(hit)) = b.hit(doc_body)
+                                    if let Ok(Beat::Hit(hit)) = b.hit(doc_body)
                                         && !inst_keys.contains(&hit)
                                     {
                                         errors.push(node_err!(

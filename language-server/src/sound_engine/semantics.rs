@@ -1,5 +1,5 @@
 use crate::common::node_error::NodeError;
-use crate::language::language::Term;
+use crate::language::language::{Beat, NodeWrap, Term};
 use crate::node_err;
 use crate::sound_engine::instrument::{BufferedFileCache, NodeInstrument};
 use std::{collections::LinkedList, num::NonZero};
@@ -28,22 +28,45 @@ pub fn eval<'a>(
 ) -> Result<Value, NodeError<'a>> {
     match Term::try_from(node)? {
         Term::Sequence(seq) => {
-            let bar = seq.bar(0).ok_or_else(|| node_err!(node, "sequence has no bars"))?;
-            let sig = u32::try_from(bar.beats().len()).map_err(|e| NodeError::new(node, e.to_string()))?;
+            let bar = seq
+                .bar(0)
+                .ok_or_else(|| node_err!(node, "sequence has no bars"))?;
+            let sig = u32::try_from(bar.beats().len())
+                .map_err(|e| NodeError::new(node, e.to_string()))?;
+            if sig == 0 {return Err(node_err!(bar.node, "first bar is empty, time signature can not be 0"))}
             let bars = seq.bars();
             let len = u32::try_from(bars.len()).map_err(|e| NodeError::new(node, e.to_string()))?;
             let bar = g_beat % (len * sig) / sig;
-            let beat = g_beat % sig;
+            let _beat = g_beat % sig;
             let beat = seq
                 .bar(bar)
-                .and_then(|b| b.beat(beat))
-                .ok_or_else(|| node_err!(node, "error getting beat at bar {bar} beat {beat}"))?;
+                .and_then(|b| b.beat(_beat))
+                .ok_or_else(|| node_err!(node, "error getting beat at bar {bar} beat {_beat}"))?;
 
-            if let Some(key) = beat.hit(doc_body)? {
+            if let Beat::Hit(key) = beat.hit(doc_body)? {
+                let mut sust = 1;
+                let mut at = beat.node;
+                loop {
+                    if sust + _beat > sig {
+                        break;
+                    }
+                    let Some(next) = at.next_sibling() else { break };
+                    let sust_sib = NodeWrap::<'a, Beat>::new(next);
+                    let Ok(Beat::Sustain) = sust_sib.hit(doc_body) else {
+                        break;
+                    };
+                    sust += 1;
+                    at = next;
+                }
                 let key_hit = KeyHit {
                     key,
-                    duration: NonZero::new(1).unwrap(),
-                    document_range: beat.node.range(),
+                    duration: NonZero::new(sust).unwrap(),
+                    document_range: Range {
+                        start_byte: beat.node.start_byte(),
+                        end_byte: at.end_byte(),
+                        start_point: beat.node.start_position(),
+                        end_point: at.end_position(),
+                    },
                 };
                 Ok(Value::SeqSlice(LinkedList::from([key_hit])))
             } else {
@@ -55,7 +78,10 @@ pub fn eval<'a>(
             for s in seq_mix.seqs() {
                 let Value::SeqSlice(mut _key_hits) = eval(s, doc_body, g_beat, source_cache)?
                 else {
-                    return Err(node_err!(s, "seq mix contains something that is not a sequence"))
+                    return Err(node_err!(
+                        s,
+                        "seq mix contains something that is not a sequence"
+                    ));
                 };
                 key_hits.append(&mut _key_hits);
             }

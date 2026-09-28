@@ -56,23 +56,26 @@ impl<'a> NodeWrap<'a, Bar> {
             .collect()
     }
 }
-pub struct Beat;
+pub enum Beat {
+    Hit(char),
+    Pause,
+    Sustain,
+}
 impl<'a> NodeWrap<'a, Beat> {
-    pub fn hit(&self, doc_body: &str) -> Result<Option<char>, NodeError<'a>> {
-        if self.node.kind() == "pause" {
-            Ok(None)
-        } else if self.node.kind() == "hit" {
-            Some(
-                doc_body[self.node.byte_range()]
-                    .chars()
-                    .next()
-                    .ok_or_else(|| {
-                        node_err!(self.node, "Parse Error: failed to get the char of hit")
-                    }),
-            )
-            .transpose()
-        } else {
-            Err(node_err!(self.node, "Parse Error: beat of kind {} is neither of kind hit or pause", self.node.kind()))
+    pub fn hit(&self, doc_body: &str) -> Result<Beat, NodeError<'a>> {
+        match self.node.kind() {
+            "hit" => doc_body[self.node.byte_range()]
+                .chars()
+                .next()
+                .ok_or_else(|| node_err!(self.node, "Parse Error: failed to get the char of hit"))
+                .map(Beat::Hit),
+            "pause" => Ok(Beat::Pause),
+            "sustain" => Ok(Beat::Sustain),
+            unimplemented => Err(node_err!(
+                self.node,
+                "Parse Error: beat of kind {} is neither of kind hit, pause or sustain",
+                unimplemented
+            )),
         }
     }
 }

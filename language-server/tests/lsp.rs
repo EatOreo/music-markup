@@ -142,7 +142,7 @@ fn test_lsp() {
 
         // change document to well typed
         let edit = TextDocumentContentChangeEvent::TextDocumentContentChangeWholeDocument(
-            TextDocumentContentChangeWholeDocument::new("|xx|xx|".to_owned()),
+            TextDocumentContentChangeWholeDocument::new("|x_|xx|".to_owned()),
         );
         client_conn
             .sender

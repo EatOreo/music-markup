@@ -26,9 +26,10 @@ export default grammar({
 
     sequence: $ => seq('|', repeat(seq($.bar, token.immediate('|')))),
     bar: $ => repeat1($._beat),
-    _beat: $ => choice($.hit, $.pause),
+    _beat: $ => choice($.hit, $.pause, $.sustain),
     hit: _ => token.immediate(/[\p{Ll}\p{Nd}]/u),
     pause: _ => token.immediate(' '),
+    sustain: _ => token.immediate('_'),
     seq_mix: $ => seq('Seq', '{', repeat(seq($._term, ',')), '}'),
 
     instrument: $ => seq('Inst', '{', repeat(seq($.instrument_key, ',')), '}'),

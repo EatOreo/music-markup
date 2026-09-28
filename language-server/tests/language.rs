@@ -1,17 +1,17 @@
 mod common;
 use crate::common::parse_tree;
-use language_server::language::language::{InstrumentKeySource, Term};
+use language_server::language::language::{Beat, InstrumentKeySource, Term};
 
 #[test]
 fn test_sequence() {
-    let doc_body = "|ks k| hs |";
+    let doc_body = "|ks k| h__|";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let term: Term = node.try_into().unwrap();
 
     match term {
         Term::Sequence(seq) => {
-            let bars: Vec<Option<char>> = seq
+            let bars: Vec<Beat> = seq
                 .bars()
                 .iter()
                 .flat_map(|b| b.beats())
@@ -20,14 +20,14 @@ fn test_sequence() {
             assert!(matches!(
                 bars[..],
                 [
-                    Some('k'),
-                    Some('s'),
-                    None,
-                    Some('k'),
-                    None,
-                    Some('h'),
-                    Some('s'),
-                    None
+                    Beat::Hit('k'),
+                    Beat::Hit('s'),
+                    Beat::Pause,
+                    Beat::Hit('k'),
+                    Beat::Pause,
+                    Beat::Hit('h'),
+                    Beat::Sustain,
+                    Beat::Sustain
                 ]
             ))
         }
@@ -38,7 +38,7 @@ fn test_sequence() {
 fn test_seq_mix() {
     let doc_body = "Seq { 
                 // |ssss|,
-                |ks k| hs |,
+                |ks k| hs |  __|,
                 |hhhh|,
             }";
     let tree = parse_tree(doc_body);
@@ -50,7 +50,7 @@ fn test_seq_mix() {
             let seq1: Term = seq_mix.seqs()[0].try_into().unwrap();
             match seq1 {
                 Term::Sequence(seq1) => {
-                    let bars: Vec<Option<char>> = seq1
+                    let bars: Vec<Beat> = seq1
                         .bars()
                         .iter()
                         .flat_map(|b| b.beats())
@@ -59,14 +59,18 @@ fn test_seq_mix() {
                     assert!(matches!(
                         bars[..],
                         [
-                            Some('k'),
-                            Some('s'),
-                            None,
-                            Some('k'),
-                            None,
-                            Some('h'),
-                            Some('s'),
-                            None
+                            Beat::Hit('k'),
+                            Beat::Hit('s'),
+                            Beat::Pause,
+                            Beat::Hit('k'),
+                            Beat::Pause,
+                            Beat::Hit('h'),
+                            Beat::Hit('s'),
+                            Beat::Pause,
+                            Beat::Pause,
+                            Beat::Pause,
+                            Beat::Sustain,
+                            Beat::Sustain,
                         ]
                     ))
                 }
@@ -75,7 +79,7 @@ fn test_seq_mix() {
             let seq2: Term = seq_mix.seqs()[1].try_into().unwrap();
             match seq2 {
                 Term::Sequence(seq2) => {
-                    let bars: Vec<Option<char>> = seq2
+                    let bars: Vec<Beat> = seq2
                         .bars()
                         .iter()
                         .flat_map(|b| b.beats())
@@ -83,7 +87,7 @@ fn test_seq_mix() {
                         .collect();
                     assert!(matches!(
                         bars[..],
-                        [Some('h'), Some('h'), Some('h'), Some('h'),]
+                        [Beat::Hit('h'), Beat::Hit('h'), Beat::Hit('h'), Beat::Hit('h'),]
                     ))
                 }
                 _ => assert!(matches!(seq2, Term::Sequence(_))),
