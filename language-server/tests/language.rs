@@ -1,6 +1,6 @@
 mod common;
 use crate::common::parse_tree;
-use language_server::language::language::{Beat, InstrumentKeySource, Term};
+use language_server::language::language::{Beat, Term};
 
 #[test]
 fn test_sequence() {
@@ -87,7 +87,12 @@ fn test_seq_mix() {
                         .collect();
                     assert!(matches!(
                         bars[..],
-                        [Beat::Hit('h'), Beat::Hit('h'), Beat::Hit('h'), Beat::Hit('h'),]
+                        [
+                            Beat::Hit('h'),
+                            Beat::Hit('h'),
+                            Beat::Hit('h'),
+                            Beat::Hit('h'),
+                        ]
                     ))
                 }
                 _ => assert!(matches!(seq2, Term::Sequence(_))),
@@ -110,23 +115,30 @@ fn test_inst() {
 
     match term {
         Term::Instrument(inst) => {
-            let kick = inst.keys().into_iter().find(|k| k.key(doc_body).unwrap() == 'k').unwrap();
+            let kick = inst
+                .keys()
+                .into_iter()
+                .find(|k| k.key(doc_body).unwrap() == 'k')
+                .unwrap();
             assert_eq!(kick.key(doc_body).unwrap(), 'k');
-            match kick.source(doc_body) {
-                Ok(InstrumentKeySource::File(path)) => {
-                    assert_eq!(path, "../samples/kick.wav")
+            match Term::try_from(kick.source().unwrap()) {
+                Ok(Term::File(file)) => {
+                    assert_eq!(file.path().unwrap().value(doc_body), "../samples/kick.wav")
                 }
-                _ => assert!(matches!(
-                    kick.source(doc_body),
-                    Ok(InstrumentKeySource::File(_))
-                )),
+                _ => assert!(false),
             }
-            let snare = inst.keys().into_iter().find(|k| k.key(doc_body).unwrap() == 's').unwrap();
+            let snare = inst
+                .keys()
+                .into_iter()
+                .find(|k| k.key(doc_body).unwrap() == 's')
+                .unwrap();
             assert_eq!(snare.key(doc_body).unwrap(), 's');
-            assert!(matches!(
-                snare.source(doc_body),
-                Ok(InstrumentKeySource::Sine(440.0))
-            ));
+            match Term::try_from(snare.source().unwrap()) {
+                Ok(Term::Sine(sine)) => {
+                    assert_eq!(sine.freq().unwrap().value(doc_body).unwrap(), 440.0)
+                }
+                _ => assert!(false),
+            }
         }
         _ => assert!(matches!(term, Term::Sequence(_))),
     }
@@ -140,8 +152,14 @@ fn test_seq_app_1() {
 
     match term {
         Term::SeqApp(seq_app) => {
-            assert!(matches!(seq_app.left().unwrap().try_into().unwrap(), Term::Instrument(_)));
-            assert!(matches!(seq_app.right().unwrap().try_into().unwrap(), Term::Sequence(_)));
+            assert!(matches!(
+                seq_app.left().unwrap().try_into().unwrap(),
+                Term::Instrument(_)
+            ));
+            assert!(matches!(
+                seq_app.right().unwrap().try_into().unwrap(),
+                Term::Sequence(_)
+            ));
         }
         _ => assert!(matches!(term, Term::SeqApp(_))),
     }
@@ -163,9 +181,43 @@ fn test_seq_app_2() {
 
     match term {
         Term::SeqApp(seq_app) => {
-            assert!(matches!(seq_app.left().unwrap().try_into().unwrap(), Term::Instrument(_)));
-            assert!(matches!(seq_app.right().unwrap().try_into().unwrap(), Term::SeqMix(_)));
+            assert!(matches!(
+                seq_app.left().unwrap().try_into().unwrap(),
+                Term::Instrument(_)
+            ));
+            assert!(matches!(
+                seq_app.right().unwrap().try_into().unwrap(),
+                Term::SeqMix(_)
+            ));
         }
         _ => assert!(matches!(term, Term::SeqApp(_))),
+    }
+}
+
+#[test]
+fn test_file() {
+    let doc_body = "file(kick.mp3)";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let term: Term = node.try_into().unwrap();
+    match term {
+        Term::File(file) => {
+            assert_eq!(file.path().unwrap().value(doc_body), "kick.mp3");
+        }
+        _ => assert!(matches!(term, Term::File(_))),
+    }
+}
+
+#[test]
+fn test_sine() {
+    let doc_body = "sine(456)";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let term: Term = node.try_into().unwrap();
+    match term {
+        Term::Sine(sine) => {
+            assert_eq!(sine.freq().unwrap().value(doc_body).unwrap(), 456.0);
+        }
+        _ => assert!(matches!(term, Term::Sine(_))),
     }
 }

@@ -9,6 +9,7 @@ pub enum Type {
     Sequence(u32, HashTrieSet<char>),
     Instrument(HashTrieSet<char>),
     Playable,
+    Source,
 }
 
 impl ToString for Type {
@@ -29,6 +30,7 @@ impl ToString for Type {
                 s
             }
             Type::Playable => "Playable".to_owned(),
+            Type::Source => "Source".to_owned(),
         }
     }
 }
@@ -110,6 +112,10 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str) -> Result<Type, NodeError<'a>> 
                     return Err(node_err!(key_node, "key can only be defined once"));
                 }
                 keys.insert_mut(key);
+                let source = k.source()?;
+                if !matches!(types(source, doc_body)?, Type::Source) {
+                    return Err(node_err!(source, "instrument key must map to term of type Source"));
+                }
             }
             Ok(Type::Instrument(keys))
         }
@@ -183,5 +189,7 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str) -> Result<Type, NodeError<'a>> 
                 ));
             }
         }
+        Term::File(_) => Ok(Type::Source),
+        Term::Sine(_) => Ok(Type::Source),
     }
 }

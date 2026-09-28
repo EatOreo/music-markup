@@ -7,6 +7,8 @@ pub enum Term<'a> {
     SeqMix(NodeWrap<'a, SeqMix>),
     Instrument(NodeWrap<'a, Instrument>),
     SeqApp(NodeWrap<'a, SequenceApplication>),
+    File(NodeWrap<'a, File>),
+    Sine(NodeWrap<'a, Sine>)
 }
 
 impl<'a> TryFrom<Node<'a>> for Term<'a> {
@@ -20,6 +22,8 @@ impl<'a> TryFrom<Node<'a>> for Term<'a> {
             "sequence_application" => {
                 Ok(Term::SeqApp(NodeWrap::<'a, SequenceApplication>::new(node)))
             }
+            "file" => Ok(Term::File(NodeWrap::<'a, File>::new(node))),
+            "sine" => Ok(Term::Sine(NodeWrap::<'a, Sine>::new(node))),
             unimplemented => Err(node_err!(
                 node,
                 "Parse Error: {unimplemented} node is unimplemented!"
@@ -123,8 +127,7 @@ impl<'a> NodeWrap<'a, InstrumentKey> {
             .named_child(0)
             .ok_or_else(|| node_err!(self.node, "Parse Error: instrument key has no key term!"))
     }
-    pub fn source_node(&self) -> Result<Node<'a>, NodeError<'a>> {
-        // TODO: this should have a WodeWrap that is either a File or Sine with function for getting inside of file(...) (named_child(0))
+    pub fn source(&self) -> Result<Node<'a>, NodeError<'a>> {
         self.node
             .named_child(1)
             .ok_or_else(|| node_err!(self.node, "Parse Error: instrument key has no source!"))
@@ -141,25 +144,36 @@ impl<'a> NodeWrap<'a, InstrumentKey> {
                 )
             })
     }
-    pub fn source(&self, doc_body: &str) -> Result<InstrumentKeySource, NodeError<'a>> {
-        let node = self.source_node()?;
-        match node.kind() {
-            "file" => Ok(InstrumentKeySource::File(
-                doc_body[node.named_child(0).unwrap().byte_range()].to_owned(), // temporary unwrap
-            )),
-            "sine" => Ok(InstrumentKeySource::Sine(
-                doc_body[node.named_child(0).unwrap().byte_range()] // temporary unwrap
-                    .to_owned()
-                    .parse()
-                    .map_err(|e: ParseFloatError| NodeError::new(node, e.to_string()))?,
-            )),
-            constr => Err(node_err!(node, "{constr} is not valid source constructor")),
-        }
+}
+pub struct File {}
+impl<'a> NodeWrap<'a, File> {
+    pub fn path(&self) -> Result<NodeWrap<'a, FilePath>, NodeError<'a>> {
+        self.node
+            .named_child(0)
+            .map(|p| NodeWrap::<'a, FilePath>::new(p))
+            .ok_or_else(|| node_err!(self.node, "Parse Error: file constructor has no file_path term!"))
+    }
+}  
+pub struct FilePath {}
+impl<'a> NodeWrap<'a, FilePath> {
+    pub fn value<'b>(&self, doc_body: &'b str) -> &'b str {
+        &doc_body[self.node.byte_range()]
     }
 }
-pub enum InstrumentKeySource {
-    File(String),
-    Sine(f32),
+pub struct Sine {}
+impl<'a> NodeWrap<'a, Sine> {
+    pub fn freq(&self) -> Result<NodeWrap<'a, Frequency>, NodeError<'a>> {
+        self.node
+            .named_child(0)
+            .map(|p| NodeWrap::<'a, Frequency>::new(p))
+            .ok_or_else(|| node_err!(self.node, "Parse Error: file constructor has no frequency term!"))
+    }
+}  
+pub struct Frequency {} // in future should just be number?
+impl<'a> NodeWrap<'a, Frequency> {
+    pub fn value(&self, doc_body: &str) -> Result<f32, NodeError<'a>> {
+        doc_body[self.node.byte_range()].parse().map_err(|e: ParseFloatError| NodeError::new(self.node, e.to_string()))
+    }
 }
 
 pub struct NodeWrap<'a, T> {

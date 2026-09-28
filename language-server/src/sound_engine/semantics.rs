@@ -2,6 +2,10 @@ use crate::common::node_error::NodeError;
 use crate::language::language::{Beat, NodeWrap, Term};
 use crate::node_err;
 use crate::sound_engine::instrument::{BufferedFileCache, NodeInstrument};
+use rodio::{Decoder, Source};
+use std::collections::HashMap;
+use std::fs::File;
+use std::rc::Rc;
 use std::{collections::LinkedList, num::NonZero};
 use tree_sitter::Node;
 use tree_sitter::Range;
@@ -10,6 +14,8 @@ pub enum Value {
     Play(NodeInstrument, LinkedList<KeyHit>),
     SeqSlice(LinkedList<KeyHit>), // the slice of a sequence which is playing at the global beat
     Instrument(NodeInstrument),
+    File(String), // both File and Sine are assigned Type::Source by the type system
+    Sine(f32),
 }
 
 #[derive(Clone, Copy)]
@@ -33,7 +39,12 @@ pub fn eval<'a>(
                 .ok_or_else(|| node_err!(node, "sequence has no bars"))?;
             let sig = u32::try_from(bar.beats().len())
                 .map_err(|e| NodeError::new(node, e.to_string()))?;
-            if sig == 0 {return Err(node_err!(bar.node, "first bar is empty, time signature can not be 0"))}
+            if sig == 0 {
+                return Err(node_err!(
+                    bar.node,
+                    "first bar is empty, time signature can not be 0"
+                ));
+            }
             let bars = seq.bars();
             let len = u32::try_from(bars.len()).map_err(|e| NodeError::new(node, e.to_string()))?;
             let bar = g_beat % (len * sig) / sig;
@@ -87,11 +98,33 @@ pub fn eval<'a>(
             }
             Ok(Value::SeqSlice(key_hits))
         }
-        Term::Instrument(inst) => Ok(Value::Instrument(NodeInstrument::try_make(
-            inst,
-            doc_body,
-            source_cache.clone(),
-        )?)),
+        Term::Instrument(inst) => {
+            let mut key_file_map = HashMap::new();
+            let mut key_sine_map = HashMap::new();
+            for k in inst.keys() {
+                let key = k.key(doc_body)?;
+                let source = k.source()?;
+                match eval(source, doc_body, g_beat, source_cache)? {
+                    Value::File(path) => {
+                        let _ = key_file_map.insert(key, path);
+                    }
+                    Value::Sine(freq) => {
+                        let _ = key_sine_map.insert(key, freq);
+                    }
+                    _ => {
+                        return Err(node_err!(
+                            source,
+                            "instrument key must map to either File or Sine term"
+                        ));
+                    }
+                }
+            }
+            Ok(Value::Instrument(NodeInstrument::new(
+                key_file_map,
+                key_sine_map,
+                Rc::clone(source_cache),
+            )))
+        }
         Term::SeqApp(seq_app) => {
             match (
                 eval(seq_app.left()?, doc_body, g_beat, source_cache)?,
@@ -103,5 +136,25 @@ pub fn eval<'a>(
                 _ => Err(node_err!(node, "not a valid sequence application")),
             }
         }
+        Term::File(file) => {
+            let path_node = file.path()?;
+            let path = path_node.value(doc_body);
+            if !source_cache.borrow().contains_key(path) {
+                // TODO: this should check relative to the source file not where the server is running!?!
+                let file = match File::open(&path) {
+                    Ok(file) => file,
+                    Err(err) => {
+                        return Err(node_err!(path_node.node, "{},\n    for path {}", err, path));
+                    }
+                };
+                let source = match Decoder::try_from(file) {
+                    Ok(source) => source.buffered(),
+                    Err(err) => return Err(NodeError::new(node, err.to_string())),
+                };
+                source_cache.borrow_mut().insert(path.to_owned(), source);
+            };
+            Ok(Value::File(path.to_owned()))
+        }
+        Term::Sine(sine) => Ok(Value::Sine(sine.freq()?.value(doc_body)?)),
     }
 }

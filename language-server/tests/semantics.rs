@@ -9,10 +9,33 @@ fn test_eval_sequence() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
-
     assert!(matches!(
         eval(node, doc_body, &0, &buffered_file_source_cache),
         Ok(Value::SeqSlice(_))
+    ));
+}
+
+#[test]
+fn test_eval_inst() {
+    let doc_body = "Inst { s => sine(198), }";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    assert!(matches!(
+        eval(node, doc_body, &0, &buffered_file_source_cache),
+        Ok(Value::Instrument(_))
+    ));
+}
+
+#[test]
+fn test_eval_sine() {
+    let doc_body = "sine(1000)";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    assert!(matches!(
+        eval(node, doc_body, &0, &buffered_file_source_cache),
+        Ok(Value::Sine(_))
     ));
 }
 

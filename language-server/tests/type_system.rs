@@ -135,3 +135,25 @@ fn test_playable_hit_key_not_in_inst_error() {
         assert!(false);
     }
 }
+
+#[test]
+fn test_file() {
+    let doc_body = "file(../files/bob.mp3)";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    assert!(matches!(
+        types(node, doc_body),
+        Ok(Type::Source)
+    ));
+}
+
+#[test]
+fn test_sine() {
+    let doc_body = "sine(199)";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    assert!(matches!(
+        types(node, doc_body),
+        Ok(Type::Source)
+    ));
+}

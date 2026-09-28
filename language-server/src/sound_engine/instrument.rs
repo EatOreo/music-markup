@@ -3,7 +3,6 @@ use rodio::{
     source::{Buffered, SineWave},
 };
 use std::{cell::RefCell, collections::HashMap, fs::File, io::BufReader, rc::Rc};
-use crate::{common::node_error::NodeError, language::language::{self, InstrumentKeySource, NodeWrap}, node_err};
 
 pub type BufferedFile = Buffered<Decoder<BufReader<File>>>;
 pub type BufferedFileCache = Rc<RefCell<HashMap<String, BufferedFile>>>;
@@ -50,42 +49,16 @@ pub struct NodeInstrument {
 }
 
 impl<'a> NodeInstrument {
-    pub fn try_make(
-        inst: NodeWrap<'a, language::Instrument>,
-        doc_body: &str,
-        source_cache: BufferedFileCache,
-    ) -> Result<NodeInstrument, NodeError<'a>> {
-        let mut key_file_map = HashMap::new();
-        let mut key_sine_map = HashMap::new();
-        for k in inst.keys() {
-            match k.source(doc_body)? {
-                InstrumentKeySource::File(path) => {
-                    if !source_cache.borrow().contains_key(&path) {
-                        let file = match File::open(&path) {
-                            // TODO: this should check relative to the source file not where the server is running!?!
-                            Ok(file) => file,
-                            Err(err) => return Err(node_err!(k.source_node()?, "{},\n    for path {}", err, path))
-                        };
-                        let source = match Decoder::try_from(file) {
-                            Ok(source) => source.buffered(),
-                            Err(err) => return Err(NodeError::new(k.node, err.to_string()))
-                        };
-                        source_cache
-                            .borrow_mut()
-                            .insert(path.clone(), source);
-                    }
-                    let _ = key_file_map.insert(k.key(doc_body)?, path);
-                }
-                InstrumentKeySource::Sine(freq) => {
-                    key_sine_map.insert(k.key(doc_body)?, freq);
-                }
-            }
-        }
-        Ok(NodeInstrument {
+    pub fn new(
+        key_file_map: HashMap<char, String>,
+        key_sine_map: HashMap<char, f32>,
+        buffered_file_source_cache: BufferedFileCache,
+    ) -> Self {
+        NodeInstrument {
             key_file_map,
             key_sine_map,
-            buffered_file_source_cache: source_cache,
-        })
+            buffered_file_source_cache,
+        }
     }
 }
 

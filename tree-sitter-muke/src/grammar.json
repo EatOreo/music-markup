@@ -48,6 +48,14 @@
         {
           "type": "SYMBOL",
           "name": "sequence_application"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "file"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "sine"
         }
       ]
     },
@@ -203,17 +211,8 @@
           "value": "=>"
         },
         {
-          "type": "CHOICE",
-          "members": [
-            {
-              "type": "SYMBOL",
-              "name": "file"
-            },
-            {
-              "type": "SYMBOL",
-              "name": "sine"
-            }
-          ]
+          "type": "SYMBOL",
+          "name": "_term"
         }
       ]
     },
@@ -230,7 +229,11 @@
       "members": [
         {
           "type": "STRING",
-          "value": "file("
+          "value": "file"
+        },
+        {
+          "type": "STRING",
+          "value": "("
         },
         {
           "type": "SYMBOL",
@@ -254,7 +257,11 @@
       "members": [
         {
           "type": "STRING",
-          "value": "sine("
+          "value": "sine"
+        },
+        {
+          "type": "STRING",
+          "value": "("
         },
         {
           "type": "SYMBOL",

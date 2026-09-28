@@ -65,7 +65,23 @@
           "named": true
         },
         {
+          "type": "instrument",
+          "named": true
+        },
+        {
           "type": "key",
+          "named": true
+        },
+        {
+          "type": "seq_mix",
+          "named": true
+        },
+        {
+          "type": "sequence",
+          "named": true
+        },
+        {
+          "type": "sequence_application",
           "named": true
         },
         {
@@ -84,6 +100,10 @@
       "required": false,
       "types": [
         {
+          "type": "file",
+          "named": true
+        },
+        {
           "type": "instrument",
           "named": true
         },
@@ -97,6 +117,10 @@
         },
         {
           "type": "sequence_application",
+          "named": true
+        },
+        {
+          "type": "sine",
           "named": true
         }
       ]
@@ -126,6 +150,10 @@
       "required": true,
       "types": [
         {
+          "type": "file",
+          "named": true
+        },
+        {
           "type": "instrument",
           "named": true
         },
@@ -139,6 +167,10 @@
         },
         {
           "type": "sequence_application",
+          "named": true
+        },
+        {
+          "type": "sine",
           "named": true
         }
       ]
@@ -169,6 +201,10 @@
       "required": false,
       "types": [
         {
+          "type": "file",
+          "named": true
+        },
+        {
           "type": "instrument",
           "named": true
         },
@@ -183,12 +219,20 @@
         {
           "type": "sequence_application",
           "named": true
+        },
+        {
+          "type": "sine",
+          "named": true
         }
       ]
     }
   },
   {
     "type": "!",
+    "named": false
+  },
+  {
+    "type": "(",
     "named": false
   },
   {
@@ -212,7 +256,7 @@
     "named": false
   },
   {
-    "type": "file(",
+    "type": "file",
     "named": false
   },
   {
@@ -236,7 +280,7 @@
     "named": true
   },
   {
-    "type": "sine(",
+    "type": "sine",
     "named": false
   },
   {
