@@ -44,23 +44,23 @@ pub fn eval<'a>(
                 .ok_or_else(|| node_err!(node, "error getting beat at bar {bar} beat {_beat}"))?;
 
             if let Beat::Hit(key) = beat.hit(doc_body)? {
-                let mut sust = 1;
+                let mut dura = 1;
                 let mut at = beat.node;
                 loop {
-                    if sust + _beat > sig {
+                    if dura + _beat > sig {
                         break;
                     }
                     let Some(next) = at.next_sibling() else { break };
-                    let sust_sib = NodeWrap::<'a, Beat>::new(next);
-                    let Ok(Beat::Sustain) = sust_sib.hit(doc_body) else {
+                    let sustain = NodeWrap::<'a, Beat>::new(next);
+                    let Ok(Beat::Sustain) = sustain.hit(doc_body) else {
                         break;
                     };
-                    sust += 1;
+                    dura += 1;
                     at = next;
                 }
                 let key_hit = KeyHit {
                     key,
-                    duration: NonZero::new(sust).unwrap(),
+                    duration: NonZero::new(dura).unwrap(),
                     document_range: Range {
                         start_byte: beat.node.start_byte(),
                         end_byte: at.end_byte(),

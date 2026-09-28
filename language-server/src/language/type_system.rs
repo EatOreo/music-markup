@@ -66,7 +66,7 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str) -> Result<Type, NodeError<'a>> 
                                 {
                                     return Err(node_err!(
                                         beat.node,
-                                        "sustain key can only be immediatly after key hit or other sustain",
+                                        "sustain can only be immediatly after key hit or other sustain",
                                     ));
                                 }
                             }
