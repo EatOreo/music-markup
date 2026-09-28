@@ -16,6 +16,7 @@ pub enum Value {
     Instrument(NodeInstrument),
     File(String), // both File and Sine are assigned Type::Source by the type system
     Sine(f32),
+    Float(f32),
 }
 
 #[derive(Clone, Copy)]
@@ -155,6 +156,13 @@ pub fn eval<'a>(
             };
             Ok(Value::File(path.to_owned()))
         }
-        Term::Sine(sine) => Ok(Value::Sine(sine.freq()?.value(doc_body)?)),
+        Term::Sine(sine) => {
+            let freq = sine.frequency()?;
+            match eval(freq, doc_body, g_beat, source_cache)? {
+                Value::Float(f) => Ok(Value::Sine(f)),
+                _ => Err(node_err!(freq, "sine constructor argument must be Float value"))
+            }
+        }
+        Term::Float(float) => Ok(Value::Float(float.value(doc_body)?)),
     }
 }

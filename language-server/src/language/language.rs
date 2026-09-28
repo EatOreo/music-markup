@@ -8,7 +8,8 @@ pub enum Term<'a> {
     Instrument(NodeWrap<'a, Instrument>),
     SeqApp(NodeWrap<'a, SequenceApplication>),
     File(NodeWrap<'a, File>),
-    Sine(NodeWrap<'a, Sine>)
+    Sine(NodeWrap<'a, Sine>),
+    Float(NodeWrap<'a, Float>)
 }
 
 impl<'a> TryFrom<Node<'a>> for Term<'a> {
@@ -24,6 +25,7 @@ impl<'a> TryFrom<Node<'a>> for Term<'a> {
             }
             "file" => Ok(Term::File(NodeWrap::<'a, File>::new(node))),
             "sine" => Ok(Term::Sine(NodeWrap::<'a, Sine>::new(node))),
+            "float" => Ok(Term::Float(NodeWrap::<'a, Float>::new(node))),
             unimplemented => Err(node_err!(
                 node,
                 "Parse Error: {unimplemented} node is unimplemented!"
@@ -162,15 +164,14 @@ impl<'a> NodeWrap<'a, FilePath> {
 }
 pub struct Sine {}
 impl<'a> NodeWrap<'a, Sine> {
-    pub fn freq(&self) -> Result<NodeWrap<'a, Frequency>, NodeError<'a>> {
+    pub fn frequency(&self) -> Result<Node<'a>, NodeError<'a>> {
         self.node
             .named_child(0)
-            .map(|p| NodeWrap::<'a, Frequency>::new(p))
             .ok_or_else(|| node_err!(self.node, "Parse Error: file constructor has no frequency term!"))
     }
 }  
-pub struct Frequency {} // in future should just be number?
-impl<'a> NodeWrap<'a, Frequency> {
+pub struct Float {} // in future should just be number?
+impl<'a> NodeWrap<'a, Float> {
     pub fn value(&self, doc_body: &str) -> Result<f32, NodeError<'a>> {
         doc_body[self.node.byte_range()].parse().map_err(|e: ParseFloatError| NodeError::new(self.node, e.to_string()))
     }

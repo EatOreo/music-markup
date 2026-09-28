@@ -56,6 +56,10 @@
         {
           "type": "SYMBOL",
           "name": "sine"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "float"
         }
       ]
     },
@@ -265,7 +269,7 @@
         },
         {
           "type": "SYMBOL",
-          "name": "frequency"
+          "name": "_term"
         },
         {
           "type": "STRING",
@@ -273,7 +277,7 @@
         }
       ]
     },
-    "frequency": {
+    "float": {
       "type": "TOKEN",
       "content": {
         "type": "PATTERN",

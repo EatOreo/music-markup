@@ -1,4 +1,5 @@
 mod common;
+
 use crate::common::parse_tree;
 use language_server::language::language::{Beat, Term};
 
@@ -107,7 +108,7 @@ fn test_inst() {
     let doc_body = "Inst { 
                 k => file(../samples/kick.wav),
                 // c => file(../samples/clap.wav),
-                s => sine(440),
+                s => sine(440.0),
             }";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -134,9 +135,10 @@ fn test_inst() {
                 .unwrap();
             assert_eq!(snare.key(doc_body).unwrap(), 's');
             match Term::try_from(snare.source().unwrap()) {
-                Ok(Term::Sine(sine)) => {
-                    assert_eq!(sine.freq().unwrap().value(doc_body).unwrap(), 440.0)
-                }
+                Ok(Term::Sine(sine)) => match Term::try_from(sine.frequency().unwrap()) {
+                    Ok(Term::Float(float)) => assert_eq!(float.value(doc_body).unwrap(), 440.0),
+                    _ => assert!(false),
+                },
                 _ => assert!(false),
             }
         }
@@ -210,14 +212,15 @@ fn test_file() {
 
 #[test]
 fn test_sine() {
-    let doc_body = "sine(456)";
+    let doc_body = "sine(456.998)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let term: Term = node.try_into().unwrap();
     match term {
-        Term::Sine(sine) => {
-            assert_eq!(sine.freq().unwrap().value(doc_body).unwrap(), 456.0);
-        }
+        Term::Sine(sine) => match Term::try_from(sine.frequency().unwrap()) {
+            Ok(Term::Float(float)) => assert_eq!(float.value(doc_body).unwrap(), 456.998),
+            _ => assert!(false),
+        },
         _ => assert!(matches!(term, Term::Sine(_))),
     }
 }

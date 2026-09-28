@@ -1,6 +1,5 @@
 use crate::common::node_error::NodeError;
 use crate::language::language::{self, Beat, NodeWrap, Term};
-use crate::language::type_system::Type::Sequence;
 use crate::node_err;
 use rpds::HashTrieSet;
 use tree_sitter::Node;
@@ -10,6 +9,7 @@ pub enum Type {
     Instrument(HashTrieSet<char>),
     Playable,
     Source,
+    Float,
 }
 
 impl ToString for Type {
@@ -31,6 +31,7 @@ impl ToString for Type {
             }
             Type::Playable => "Playable".to_owned(),
             Type::Source => "Source".to_owned(),
+            Type::Float => "Float".to_owned(),
         }
     }
 }
@@ -99,7 +100,7 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str) -> Result<Type, NodeError<'a>> 
                         return Err(node_err!(*s, "should by type Sequence"));
                     }
                 }
-                return Ok(Sequence(sig, keys));
+                return Ok(Type::Sequence(sig, keys));
             }
             Err(node_err!(first_seq, "should by type Sequence"))
         }
@@ -190,6 +191,13 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str) -> Result<Type, NodeError<'a>> 
             }
         }
         Term::File(_) => Ok(Type::Source),
-        Term::Sine(_) => Ok(Type::Source),
+        Term::Sine(sine) => {
+            let freq = sine.frequency()?;
+            match types(freq, doc_body)? {
+                Type::Float => Ok(Type::Source),
+                _ => Err(node_err!(freq, "sine constructor takes argument of type Float"))
+            }
+        },
+        Term::Float(_) => Ok(Type::Float),
     }
 }

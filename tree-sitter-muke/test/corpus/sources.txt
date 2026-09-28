@@ -1,0 +1,36 @@
+==================
+File
+==================
+file(../../files/file.ext)
+---
+(source_file
+  (file 
+    (file_path)
+  )
+)
+==================
+Sine
+==================
+sine(999)
+---
+(source_file
+  (sine 
+    (float)
+  )
+)
+==================
+File empty error
+==================
+file()
+---
+(source_file
+  (ERROR)
+)
+==================
+Sine empty error
+==================
+sine()
+---
+(source_file
+  (sine (sequence (MISSING "|")))
+)
