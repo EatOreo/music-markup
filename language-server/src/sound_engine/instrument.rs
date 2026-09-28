@@ -2,11 +2,12 @@ use rodio::{
     Decoder, Source,
     source::{Buffered, SineWave},
 };
-use std::{cell::RefCell, collections::HashMap, fs::File, io::BufReader, rc::Rc};
+use std::{collections::HashMap, fs::File, io::BufReader};
 
 pub type BufferedFile = Buffered<Decoder<BufReader<File>>>;
-pub type BufferedFileCache = Rc<RefCell<HashMap<String, BufferedFile>>>;
+pub type BufferedFileCache = HashMap<String, BufferedFile>;
 pub type SourceBox = Box<dyn Source + Send + 'static>;
+pub type SourceProducer = Box<dyn Fn() -> SourceBox>;
 
 pub trait Instrument {
     fn play_key(&self, key: &char) -> SourceBox;
@@ -43,37 +44,19 @@ impl _DefaultKit {
 }
 
 pub struct NodeInstrument {
-    key_file_map: HashMap<char, String>,
-    key_sine_map: HashMap<char, f32>,
-    buffered_file_source_cache: BufferedFileCache,
+    key_source_map: HashMap<char, SourceProducer>,
 }
 
 impl<'a> NodeInstrument {
-    pub fn new(
-        key_file_map: HashMap<char, String>,
-        key_sine_map: HashMap<char, f32>,
-        buffered_file_source_cache: BufferedFileCache,
-    ) -> Self {
-        NodeInstrument {
-            key_file_map,
-            key_sine_map,
-            buffered_file_source_cache,
-        }
+    pub fn new(key_source_map: HashMap<char, SourceProducer>) -> Self {
+        NodeInstrument { key_source_map }
     }
 }
 
 impl Instrument for NodeInstrument {
     fn play_key(&self, key: &char) -> SourceBox {
-        if let Some(source) = self.key_file_map.get(key).and_then(|p| {
-            self.buffered_file_source_cache
-                .borrow()
-                .get(p)
-                .map(|s| s.clone())
-        }) {
-            return Box::new(source);
-        }
-        if let Some(sine) = self.key_sine_map.get(key) {
-            return Box::new(SineWave::new(*sine).amplify(0.08));
+        if let Some(source_producer) = self.key_source_map.get(key) {
+            return source_producer();
         }
         Box::new(SineWave::new(440.0))
     }

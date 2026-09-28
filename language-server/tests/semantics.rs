@@ -1,16 +1,16 @@
 mod common;
 use crate::common::parse_tree;
 use language_server::sound_engine::semantics::{Value, eval};
-use std::{cell::RefCell, collections::HashMap, rc::Rc};
+use std::collections::HashMap;
 
 #[test]
 fn test_eval_sequence() {
     let doc_body = "|ks k| hs |";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut buffered_file_source_cache = HashMap::new();
     assert!(matches!(
-        eval(node, doc_body, &0, &buffered_file_source_cache),
+        eval(node, doc_body, &0, &mut buffered_file_source_cache),
         Ok(Value::SeqSlice(_))
     ));
 }
@@ -20,9 +20,9 @@ fn test_eval_inst() {
     let doc_body = "Inst { s => sine(198), }";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut buffered_file_source_cache = HashMap::new();
     assert!(matches!(
-        eval(node, doc_body, &0, &buffered_file_source_cache),
+        eval(node, doc_body, &0, &mut buffered_file_source_cache),
         Ok(Value::Instrument(_))
     ));
 }
@@ -32,11 +32,10 @@ fn test_eval_sine() {
     let doc_body = "sine(1000)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
-    let Ok(Value::Sine(sine)) = eval(node, doc_body, &0, &buffered_file_source_cache) else {
+    let mut buffered_file_source_cache = HashMap::new();
+    let Ok(Value::Source(_)) = eval(node, doc_body, &0, &mut buffered_file_source_cache) else {
         panic!("is not Sine value")
     };
-    assert_eq!(sine, 1000.0);
 }
 
 #[test]
@@ -44,8 +43,8 @@ fn test_eval_sine_zero_arg_error() {
     let doc_body = "sine(0.0)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
-    let Err(err) = eval(node, doc_body, &0, &buffered_file_source_cache) else {
+    let mut buffered_file_source_cache = HashMap::new();
+    let Err(err) = eval(node, doc_body, &0, &mut buffered_file_source_cache) else {
         panic!("eval allows negative sine wave frequency")
     };
     assert!(err.iter().any(|(n, _)| n.start_position().column == 5));
@@ -56,8 +55,8 @@ fn test_eval_sine_neg_arg_error() {
     let doc_body = "sine(-1)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
-    let Err(err) = eval(node, doc_body, &0, &buffered_file_source_cache) else {
+    let mut buffered_file_source_cache = HashMap::new();
+    let Err(err) = eval(node, doc_body, &0, &mut buffered_file_source_cache) else {
         panic!("eval allows negative sine wave frequency")
     };
     assert!(err.iter().any(|(n, _)| n.start_position().column == 5));
@@ -68,8 +67,8 @@ fn test_eval_float() {
     let doc_body = "0";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
-    let Ok(Value::Float(float)) = eval(node, doc_body, &0, &buffered_file_source_cache) else {
+    let mut buffered_file_source_cache = HashMap::new();
+    let Ok(Value::Float(float)) = eval(node, doc_body, &0, &mut buffered_file_source_cache) else {
         panic!("is not Float value")
     };
     assert_eq!(float, 0.0);
@@ -80,8 +79,8 @@ fn test_eval_float_decimal() {
     let doc_body = "15.2";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
-    let Ok(Value::Float(float)) = eval(node, doc_body, &0, &buffered_file_source_cache) else {
+    let mut buffered_file_source_cache = HashMap::new();
+    let Ok(Value::Float(float)) = eval(node, doc_body, &0, &mut buffered_file_source_cache) else {
         panic!("is not Float value")
     };
     assert_eq!(float, 15.2);
@@ -92,13 +91,13 @@ fn test_eval_seq_application() {
     let doc_body = "Inst { k => sine(100), s => sine(200), } ! |ks k|  s |";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut buffered_file_source_cache = HashMap::new();
 
     let mut actual = vec![];
     let mut g_beat = 0;
     while g_beat < 16 {
         let Ok(Value::Play(_, key_hits)) =
-            eval(node, doc_body, &g_beat, &buffered_file_source_cache)
+            eval(node, doc_body, &g_beat, &mut buffered_file_source_cache)
         else {
             panic! {"should evaluate to Play value"}
         };
@@ -141,13 +140,13 @@ fn test_eval_seq_mix_application() {
         "Inst { k => sine(100), s => sine(200), x => sine(10), } ! Seq { |ks k|  s |, |x_ x|, }";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut buffered_file_source_cache = HashMap::new();
 
     let mut actual = vec![];
     let mut g_beat = 0;
     while g_beat < 16 {
         let Ok(Value::Play(_, key_hits)) =
-            eval(node, doc_body, &g_beat, &buffered_file_source_cache)
+            eval(node, doc_body, &g_beat, &mut buffered_file_source_cache)
         else {
             panic! {"should evaluate to Play value"}
         };
@@ -199,12 +198,12 @@ fn test_eval_seq_application_with_playtime_error() {
     let doc_body = "Inst { x => sine(100), } ! |x  x|xxx|";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut buffered_file_source_cache = HashMap::new();
 
     let mut actual = vec![];
     let mut g_beat = 0;
     while g_beat < 8 {
-        match eval(node, doc_body, &g_beat, &buffered_file_source_cache) {
+        match eval(node, doc_body, &g_beat, &mut buffered_file_source_cache) {
             Ok(Value::Play(_, key_hits)) => {
                 let hit = key_hits
                     .front()
@@ -244,9 +243,9 @@ fn test_eval_seq_application_sustain() {
     let doc_body = "Inst { x => sine(100), } ! |x x_|x__ |x___|";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut buffered_file_source_cache = HashMap::new();
 
-    let Value::Play(_, firsts) = eval(node, doc_body, &0, &buffered_file_source_cache).unwrap()
+    let Value::Play(_, firsts) = eval(node, doc_body, &0, &mut buffered_file_source_cache).unwrap()
     else {
         panic!("should evaluate to Play value");
     };
@@ -256,7 +255,8 @@ fn test_eval_seq_application_sustain() {
         28
     );
     assert_eq!(firsts.front().unwrap().duration.get(), 1);
-    let Value::Play(_, seconds) = eval(node, doc_body, &2, &buffered_file_source_cache).unwrap()
+    let Value::Play(_, seconds) =
+        eval(node, doc_body, &2, &mut buffered_file_source_cache).unwrap()
     else {
         panic!("should evaluate to Play value");
     };
@@ -266,7 +266,7 @@ fn test_eval_seq_application_sustain() {
         30
     );
     assert_eq!(seconds.front().unwrap().duration.get(), 2);
-    let Value::Play(_, thirds) = eval(node, doc_body, &4, &buffered_file_source_cache).unwrap()
+    let Value::Play(_, thirds) = eval(node, doc_body, &4, &mut buffered_file_source_cache).unwrap()
     else {
         panic!("should evaluate to Play value");
     };
@@ -276,7 +276,8 @@ fn test_eval_seq_application_sustain() {
         33
     );
     assert_eq!(thirds.front().unwrap().duration.get(), 3);
-    let Value::Play(_, fourths) = eval(node, doc_body, &8, &buffered_file_source_cache).unwrap()
+    let Value::Play(_, fourths) =
+        eval(node, doc_body, &8, &mut buffered_file_source_cache).unwrap()
     else {
         panic!("should evaluate to Play value");
     };

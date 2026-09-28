@@ -1,11 +1,11 @@
 use crate::common::node_error::NodeError;
 use crate::language::language::{Beat, NodeWrap, Term};
 use crate::node_err;
-use crate::sound_engine::instrument::{BufferedFileCache, NodeInstrument};
+use crate::sound_engine::instrument::{BufferedFileCache, NodeInstrument, SourceProducer};
+use rodio::source::{Buffered, SineWave};
 use rodio::{Decoder, Source};
 use std::collections::HashMap;
 use std::fs::File;
-use std::rc::Rc;
 use std::{collections::LinkedList, num::NonZero};
 use tree_sitter::Node;
 use tree_sitter::Range;
@@ -14,8 +14,7 @@ pub enum Value {
     Play(NodeInstrument, LinkedList<KeyHit>),
     SeqSlice(LinkedList<KeyHit>), // the slice of a sequence which is playing at the global beat
     Instrument(NodeInstrument),
-    File(String), // both File and Sine are assigned Type::Source by the type system
-    Sine(f32),
+    Source(SourceProducer),
     Float(f32),
 }
 
@@ -31,7 +30,7 @@ pub fn eval<'a>(
     node: Node<'a>,
     doc_body: &'a str,
     g_beat: &u32,
-    source_cache: &BufferedFileCache,
+    source_cache: &mut BufferedFileCache,
 ) -> Result<Value, NodeError<'a>> {
     match Term::try_from(node)? {
         Term::Sequence(seq) => {
@@ -100,31 +99,23 @@ pub fn eval<'a>(
             Ok(Value::SeqSlice(key_hits))
         }
         Term::Instrument(inst) => {
-            let mut key_file_map = HashMap::new();
-            let mut key_sine_map = HashMap::new();
+            let mut key_source_map = HashMap::new();
             for k in inst.keys() {
                 let key = k.key(doc_body)?;
                 let source = k.source()?;
                 match eval(source, doc_body, g_beat, source_cache)? {
-                    Value::File(path) => {
-                        let _ = key_file_map.insert(key, path);
-                    }
-                    Value::Sine(freq) => {
-                        let _ = key_sine_map.insert(key, freq);
+                    Value::Source(path) => {
+                        let _ = key_source_map.insert(key, path);
                     }
                     _ => {
                         return Err(node_err!(
                             source,
-                            "instrument key must map to either File or Sine term"
+                            "instrument key must map to Source value"
                         ));
                     }
                 }
             }
-            Ok(Value::Instrument(NodeInstrument::new(
-                key_file_map,
-                key_sine_map,
-                Rc::clone(source_cache),
-            )))
+            Ok(Value::Instrument(NodeInstrument::new(key_source_map)))
         }
         Term::SeqApp(seq_app) => {
             match (
@@ -140,7 +131,9 @@ pub fn eval<'a>(
         Term::File(file) => {
             let path_node = file.path()?;
             let path = path_node.value(doc_body);
-            if !source_cache.borrow().contains_key(path) {
+            let src = if let Some(source) = source_cache.get(path) {
+                Buffered::clone(source)
+            } else {
                 // TODO: this should check relative to the source file not where the server is running!?!
                 let file = match File::open(&path) {
                     Ok(file) => file,
@@ -152,15 +145,23 @@ pub fn eval<'a>(
                     Ok(source) => source.buffered(),
                     Err(err) => return Err(NodeError::new(node, err.to_string())),
                 };
-                source_cache.borrow_mut().insert(path.to_owned(), source);
+                source_cache.insert(path.to_owned(), Buffered::clone(&source));
+                source
             };
-            Ok(Value::File(path.to_owned()))
+            Ok(Value::Source(Box::new(move || {
+                Box::new(Buffered::clone(&src))
+            })))
         }
         Term::Sine(sine) => {
             let freq = sine.frequency()?;
             match eval(freq, doc_body, g_beat, source_cache)? {
-                Value::Float(float) if float > 0.0 => Ok(Value::Sine(float)),
-                _ => Err(node_err!(freq, "sine constructor argument must be positive Float value"))
+                Value::Float(float) if float > 0.0 => Ok(Value::Source(Box::new(move || {
+                    Box::new(SineWave::new(float).amplify(0.08))
+                }))),
+                _ => Err(node_err!(
+                    freq,
+                    "sine constructor argument must be positive Float value"
+                )),
             }
         }
         Term::Float(float) => Ok(Value::Float(float.value(doc_body)?)),
