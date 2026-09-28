@@ -157,3 +157,14 @@ fn test_sine() {
         Ok(Type::Source)
     ));
 }
+
+#[test]
+fn test_float() {
+    let doc_body = "67";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    assert!(matches!(
+        types(node, doc_body),
+        Ok(Type::Float)
+    ));
+}

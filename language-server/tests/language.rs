@@ -224,3 +224,51 @@ fn test_sine() {
         _ => assert!(matches!(term, Term::Sine(_))),
     }
 }
+
+#[test]
+fn test_float() {
+    let doc_body = "4";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let term: Term = node.try_into().unwrap();
+    match term {
+        Term::Float(float) => assert_eq!(float.value(doc_body).unwrap(), 4.0),
+        _ => assert!(false),
+    }
+}
+
+#[test]
+fn test_float_decimal() {
+    let doc_body = "400.1232";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let term: Term = node.try_into().unwrap();
+    match term {
+        Term::Float(float) => assert_eq!(float.value(doc_body).unwrap(), 400.1232),
+        _ => assert!(false),
+    }
+}
+
+#[test]
+fn test_float_zero() {
+    let doc_body = "0";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let term: Term = node.try_into().unwrap();
+    match term {
+        Term::Float(float) => assert_eq!(float.value(doc_body).unwrap(), 0.0),
+        _ => assert!(false),
+    }
+}
+
+#[test]
+fn test_float_negative() {
+    let doc_body = "-1.2";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let term: Term = node.try_into().unwrap();
+    match term {
+        Term::Float(float) => assert_eq!(float.value(doc_body).unwrap(), -1.2),
+        _ => assert!(false),
+    }
+}

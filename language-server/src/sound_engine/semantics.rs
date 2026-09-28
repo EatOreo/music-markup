@@ -159,8 +159,8 @@ pub fn eval<'a>(
         Term::Sine(sine) => {
             let freq = sine.frequency()?;
             match eval(freq, doc_body, g_beat, source_cache)? {
-                Value::Float(f) => Ok(Value::Sine(f)),
-                _ => Err(node_err!(freq, "sine constructor argument must be Float value"))
+                Value::Float(float) if float > 0.0 => Ok(Value::Sine(float)),
+                _ => Err(node_err!(freq, "sine constructor argument must be positive Float value"))
             }
         }
         Term::Float(float) => Ok(Value::Float(float.value(doc_body)?)),
