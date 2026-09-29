@@ -206,17 +206,14 @@ pub fn eval<'a>(
                             eval(first_arg, doc_body, g_beat, source_cache)?,
                             eval(second_arg, doc_body, g_beat, source_cache)?,
                         ) {
-                            (Value::Float(_dura), Value::Float(_rev_val)) => {
-                                return Err(node_err!(
-                                    node,
-                                    "well formed but reverb is not implemented due to it requires to be able to clone the source?"
-                                ));
-                                // return Ok(Value::Source(Box::new(move || {
-                                //     Box::new(
-                                //         source_producer()
-                                //             .reverb(Duration::from_secs_f32(dura), rev_val),
-                                //     )
-                                // })));
+                            (Value::Float(dura), Value::Float(rev_val)) => {
+                                return Ok(Value::Source(Box::new(move || {
+                                    Box::new(
+                                        source_producer()
+                                            .buffered()
+                                            .reverb(Duration::from_secs_f32(dura), rev_val),
+                                    )
+                                })));
                             }
                             _ => {
                                 return Err(node_err!(
