@@ -3,44 +3,28 @@ use rodio::{
     Decoder, Source,
     source::{Buffered, SineWave},
 };
-use std::{collections::HashMap, fs::File, io::BufReader};
+use std::{collections::HashMap, fs::File, io::BufReader, time::Duration};
 
 pub type BufferedFile = Buffered<Decoder<BufReader<File>>>;
 pub type BufferedFileCache = HashMap<String, BufferedFile>;
-pub type SourceBox = Box<dyn Source + Send + 'static>;
 
+pub type SourceBox = Box<dyn DynCloneSource>;
 pub trait DynCloneSource: DynClone + Source + Send + 'static {}
-dyn_clone::clone_trait_object!(DynCloneSource);
-impl<T> DynCloneSource for T where T: Clone + Source + Send + 'static{}
+dyn_clone::clone_trait_object!(DynCloneSource); // TODO: without this dependency?
+impl<T> DynCloneSource for T where T: Clone + Source + Send + 'static {}
 
-#[derive(Clone)]
-pub struct DynSourceContainer { // TODO: can this be achieved without the struct (and dyn-clone dependency) deriving Clone directly for Box<dyn DynSource>?
-    source: Box<dyn DynCloneSource>,
-}
-impl DynSourceContainer {
-    pub fn new(source: Box<dyn DynCloneSource>) -> Self {
-        DynSourceContainer { source }
-    }
-}
-impl Iterator for DynSourceContainer {
-    type Item = f32;
-
-    fn next(&mut self) -> Option<Self::Item> {
-        self.source.next()
-    }
-}
-impl Source for DynSourceContainer {
+impl Source for Box<dyn DynCloneSource> {
     fn current_span_len(&self) -> Option<usize> {
-        self.source.current_span_len()
+        (**self).current_span_len()
     }
     fn channels(&self) -> rodio::ChannelCount {
-        self.source.channels()
+        (**self).channels()
     }
     fn sample_rate(&self) -> rodio::SampleRate {
-        self.source.sample_rate()
+        (**self).sample_rate()
     }
-    fn total_duration(&self) -> Option<std::time::Duration> {
-        self.source.total_duration()
+    fn total_duration(&self) -> Option<Duration> {
+        (**self).total_duration()
     }
 }
 
@@ -79,19 +63,19 @@ impl _DefaultKit {
 }
 
 pub struct NodeInstrument {
-    key_source_map: HashMap<char, DynSourceContainer>,
+    key_source_map: HashMap<char, SourceBox>,
 }
 
 impl<'a> NodeInstrument {
-    pub fn new(key_source_map: HashMap<char, DynSourceContainer>) -> Self {
+    pub fn new(key_source_map: HashMap<char, SourceBox>) -> Self {
         NodeInstrument { key_source_map }
     }
 }
 
 impl Instrument for NodeInstrument {
     fn play_key(&self, key: &char) -> SourceBox {
-        if let Some(src_container) = self.key_source_map.get(key) {
-            return Box::new(src_container.clone());
+        if let Some(src) = self.key_source_map.get(key) {
+            return Box::new(src.clone());
         }
         Box::new(SineWave::new(440.0))
     }

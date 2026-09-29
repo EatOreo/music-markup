@@ -1,7 +1,7 @@
 use crate::common::node_error::NodeError;
 use crate::language::language::{Beat, ExtName, NodeWrap, Term};
 use crate::node_err;
-use crate::sound_engine::instrument::{BufferedFileCache, DynSourceContainer, NodeInstrument};
+use crate::sound_engine::instrument::{BufferedFileCache, NodeInstrument, SourceBox};
 use rodio::source::{Buffered, SineWave};
 use rodio::{Decoder, Source};
 use std::collections::HashMap;
@@ -15,7 +15,7 @@ pub enum Value {
     Play(NodeInstrument, LinkedList<KeyHit>),
     SeqSlice(LinkedList<KeyHit>), // the slice of a sequence which is playing at the global beat
     Instrument(NodeInstrument),
-    Source(DynSourceContainer),
+    Source(SourceBox),
     Float(f32),
 }
 
@@ -146,16 +146,14 @@ pub fn eval<'a>(
                 source_cache.insert(path.to_owned(), Buffered::clone(&source));
                 source
             };
-            Ok(Value::Source(DynSourceContainer::new(Box::new(
-                Buffered::clone(&src),
-            ))))
+            Ok(Value::Source(Box::new(Buffered::clone(&src))))
         }
         Term::Sine(sine) => {
             let freq = sine.frequency()?;
             match eval(freq, doc_body, g_beat, source_cache)? {
-                Value::Float(float) if float > 0.0 => Ok(Value::Source(DynSourceContainer::new(
-                    Box::new(SineWave::new(float).amplify(0.08)),
-                ))),
+                Value::Float(float) if float > 0.0 => {
+                    Ok(Value::Source(Box::new(SineWave::new(float).amplify(0.08))))
+                }
                 _ => Err(node_err!(
                     freq,
                     "sine constructor argument must be positive Float value"
@@ -174,9 +172,7 @@ pub fn eval<'a>(
                 match ext_app.name(doc_body)? {
                     ExtName::Amplify => match eval(first_arg, doc_body, g_beat, source_cache)? {
                         Value::Float(amp_val) => {
-                            return Ok(Value::Source(DynSourceContainer::new(Box::new(
-                                src.amplify(amp_val),
-                            ))));
+                            return Ok(Value::Source(Box::new(src.amplify(amp_val))));
                         }
                         _ => {
                             return Err(node_err!(
@@ -187,9 +183,9 @@ pub fn eval<'a>(
                     },
                     ExtName::SkipSecs => match eval(first_arg, doc_body, g_beat, source_cache)? {
                         Value::Float(dura) => {
-                            return Ok(Value::Source(DynSourceContainer::new(Box::new(
+                            return Ok(Value::Source(Box::new(
                                 src.skip_duration(Duration::from_secs_f32(dura)),
-                            ))));
+                            )));
                         }
                         _ => {
                             return Err(node_err!(
@@ -207,9 +203,9 @@ pub fn eval<'a>(
                             eval(second_arg, doc_body, g_beat, source_cache)?,
                         ) {
                             (Value::Float(dura), Value::Float(ampli)) => {
-                                return Ok(Value::Source(DynSourceContainer::new(Box::new(
+                                return Ok(Value::Source(Box::new(
                                     src.reverb(Duration::from_secs_f32(dura), ampli),
-                                ))));
+                                )));
                             }
                             _ => {
                                 return Err(node_err!(
