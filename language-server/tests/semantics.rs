@@ -345,8 +345,8 @@ fn test_eval_sine_source() {
     let node = tree.root_node().named_child(0).unwrap();
     let mut buffered_file_source_cache = HashMap::new();
     match eval(node, doc_body, &0, &mut buffered_file_source_cache) {
-        Ok(Value::Source(src_prod)) => {
-            let mut src = src_prod();
+        Ok(Value::Source(src)) => {
+            let mut src = src;
             let mut exp_src = SineWave::new(67.67).amplify(0.08);
             assert_eq!(src.nth(0).unwrap(), exp_src.nth(0).unwrap());
             assert_eq!(src.nth(1).unwrap(), exp_src.nth(1).unwrap());
@@ -365,8 +365,8 @@ fn test_eval_amplify_source() {
     let node = tree.root_node().named_child(0).unwrap();
     let mut buffered_file_source_cache = HashMap::new();
     match eval(node, doc_body, &0, &mut buffered_file_source_cache) {
-        Ok(Value::Source(src_prod)) => {
-            let mut src = src_prod();
+        Ok(Value::Source(src)) => {
+            let mut src = src;
             let mut exp_src = SineWave::new(67.67).amplify(0.08).amplify(1.06);
             assert_eq!(src.nth(0).unwrap(), exp_src.nth(0).unwrap());
             assert_eq!(src.nth(1).unwrap(), exp_src.nth(1).unwrap());
@@ -384,8 +384,8 @@ fn test_eval_skip_secs_source() {
     let node = tree.root_node().named_child(0).unwrap();
     let mut buffered_file_source_cache = HashMap::new();
     match eval(node, doc_body, &0, &mut buffered_file_source_cache) {
-        Ok(Value::Source(src_prod)) => {
-            let mut src = src_prod();
+        Ok(Value::Source(src)) => {
+            let mut src = src;
             let mut exp_src = SineWave::new(10.0)
                 .amplify(0.08)
                 .skip_duration(Duration::from_secs_f32(1.06));
@@ -405,8 +405,8 @@ fn test_eval_reverb_source() {
     let node = tree.root_node().named_child(0).unwrap();
     let mut buffered_file_source_cache = HashMap::new();
     match eval(node, doc_body, &0, &mut buffered_file_source_cache) {
-        Ok(Value::Source(src_prod)) => {
-            let mut src = src_prod();
+        Ok(Value::Source(src)) => {
+            let mut src = src;
             let mut exp_src = SineWave::new(99.98)
                 .amplify(0.08)
                 .reverb(Duration::from_secs_f32(0.06), 1.2);
