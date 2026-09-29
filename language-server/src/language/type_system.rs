@@ -204,7 +204,7 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str) -> Result<Type, NodeError<'a>> 
                 Type::Source => {
                     match ext_app.name(doc_body)? {
                         ExtName::Amplify | ExtName::SkipSecs=> {
-                            let args = ext_app.args()?;
+                            let args = ext_app.args().ok_or_else(|| node_err!(node, "arguments empty"))?;
                             let first_arg = args.at(0).ok_or_else(|| node_err!(args.node, "missing first argument"))?;
                             if !matches!(types(first_arg, doc_body)?, Type::Float) {
                                 return Err(node_err!(first_arg, "argument must be of type Float"))
@@ -215,7 +215,7 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str) -> Result<Type, NodeError<'a>> 
                             Ok(Type::Source)
                         },
                         ExtName::Reverb => {
-                            let args = ext_app.args()?;
+                            let args = ext_app.args().ok_or_else(|| node_err!(node, "arguments empty"))?;
                             let first_arg = args.at(0).ok_or_else(|| node_err!(args.node, "missing first argument"))?;
                             if !matches!(types(first_arg, doc_body)?, Type::Float) {
                                 return Err(node_err!(first_arg, "argument must be of type Float"))

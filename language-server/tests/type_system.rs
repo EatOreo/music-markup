@@ -168,3 +168,102 @@ fn test_float() {
         Ok(Type::Float)
     ));
 }
+
+#[test]
+fn test_ext() {
+    let doc_body = "sine(100).amplify(10)";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    assert!(matches!(
+        types(node, doc_body),
+        Ok(Type::Source)
+    ));
+}
+
+#[test]
+fn test_ext_err_missing_args() {
+    let doc_body = "sine(100).amplify()";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    assert!(matches!(
+        types(node, doc_body),
+        Err(_)
+    ));
+}
+
+#[test]
+fn test_ext_err_too_many_args() {
+    let doc_body = "sine(100).amplify(1, 2)";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    if let Err(err) = types(node, doc_body) {
+        assert!(err.iter().any(|(n, _)| n.start_position().column == 18));
+    } else {
+        assert!(false);
+    }
+}
+
+#[test]
+fn test_ext_err_non_existing() {
+    let doc_body = "1.0.amplify(sine(100.0))";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    assert!(matches!(
+        types(node, doc_body),
+        Err(_)
+    ));
+}
+
+#[test]
+fn test_ext_chained() {
+    let doc_body = "sine(100).amplify(10.0).skip_secs(0.01).reverb(0.1, 19)";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    assert!(matches!(
+        types(node, doc_body),
+        Ok(Type::Source)
+    ));
+}
+
+#[test]
+fn test_big() {
+    let doc_body = "
+        Inst { 
+            x => sine(100).reverb(10, 6.3).amplify(0.1),
+            y => sine(200.9).skip_secs(5.31),
+            // y => sine(300),
+        } 
+        ! Seq {
+            |x__| y |,
+            |   |x_x|,
+            |  y| y_|,
+        }
+    ";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    assert!(matches!(
+        types(node, doc_body),
+        Ok(Type::Playable)
+    ));
+}
+
+#[test]
+fn test_inst_with_exts() {
+    let doc_body = "
+        Inst { 
+            x => sine(100).reverb(10, 6.3).amplify(0.1),
+            y => sine(200.9).skip_secs(5.31),
+            z => sine(300),
+        } 
+    ";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    if let Ok(Type::Instrument(keys)) = types(node, doc_body) {
+        assert_eq!(keys.iter().len(), 3);
+        assert!(keys.contains(&'x'));
+        assert!(keys.contains(&'y'));
+        assert!(keys.contains(&'z'));
+    } else {
+        assert!(false);
+    }
+}

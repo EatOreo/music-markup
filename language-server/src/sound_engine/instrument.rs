@@ -7,7 +7,7 @@ use std::{collections::HashMap, fs::File, io::BufReader};
 pub type BufferedFile = Buffered<Decoder<BufReader<File>>>;
 pub type BufferedFileCache = HashMap<String, BufferedFile>;
 pub type SourceBox = Box<dyn Source + Send + 'static>;
-pub type SourceProducer = Box<dyn Fn() -> SourceBox>;
+pub type SourceProducer = Box<dyn Fn() -> SourceBox>; // TODO: fight with this
 
 pub trait Instrument {
     fn play_key(&self, key: &char) -> SourceBox;

@@ -1,7 +1,8 @@
 mod common;
 use crate::common::parse_tree;
 use language_server::sound_engine::semantics::{Value, eval};
-use std::collections::HashMap;
+use rodio::{Source, source::SineWave};
+use std::{collections::HashMap, time::Duration};
 
 #[test]
 fn test_eval_sequence() {
@@ -287,4 +288,133 @@ fn test_eval_seq_application_sustain() {
         38
     );
     assert_eq!(fourths.front().unwrap().duration.get(), 4);
+}
+
+#[test]
+fn test_eval_sine_playtime_err() {
+    let doc_body = "sine(0)";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let mut buffered_file_source_cache = HashMap::new();
+    assert!(matches!(
+        eval(node, doc_body, &0, &mut buffered_file_source_cache),
+        Err(_)
+    ));
+}
+
+#[test]
+fn test_eval_sine_playtime_err_() {
+    let doc_body = "sine(-1.0)";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let mut buffered_file_source_cache = HashMap::new();
+    assert!(matches!(
+        eval(node, doc_body, &0, &mut buffered_file_source_cache),
+        Err(_)
+    ));
+}
+
+#[test]
+fn test_eval_sine_with_ext() {
+    let doc_body = "sine(100.0).amplify(0.5)";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let mut buffered_file_source_cache = HashMap::new();
+    assert!(matches!(
+        eval(node, doc_body, &0, &mut buffered_file_source_cache),
+        Ok(Value::Source(_))
+    ));
+}
+
+#[test]
+fn test_eval_sine_with_multi_ext() {
+    let doc_body = "sine(100.0).amplify(0.05).skip_secs(1)";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let mut buffered_file_source_cache = HashMap::new();
+    assert!(matches!(
+        eval(node, doc_body, &0, &mut buffered_file_source_cache),
+        Ok(Value::Source(_))
+    ));
+}
+
+#[test]
+fn test_eval_sine_source() {
+    let doc_body = "sine(67.67)";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let mut buffered_file_source_cache = HashMap::new();
+    match eval(node, doc_body, &0, &mut buffered_file_source_cache) {
+        Ok(Value::Source(src_prod)) => {
+            let mut src = src_prod();
+            let mut exp_src = SineWave::new(67.67).amplify(0.08);
+            assert_eq!(src.nth(0).unwrap(), exp_src.nth(0).unwrap());
+            assert_eq!(src.nth(1).unwrap(), exp_src.nth(1).unwrap());
+            assert_eq!(src.nth(100).unwrap(), exp_src.nth(100).unwrap());
+            assert_eq!(src.nth(1283).unwrap(), exp_src.nth(1283).unwrap());
+            assert_eq!(src.nth(1892).unwrap(), exp_src.nth(1892).unwrap());
+        }
+        _ => assert!(false),
+    }
+}
+
+#[test]
+fn test_eval_amplify_source() {
+    let doc_body = "sine(67.67).amplify(1.06)";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let mut buffered_file_source_cache = HashMap::new();
+    match eval(node, doc_body, &0, &mut buffered_file_source_cache) {
+        Ok(Value::Source(src_prod)) => {
+            let mut src = src_prod();
+            let mut exp_src = SineWave::new(67.67).amplify(0.08).amplify(1.06);
+            assert_eq!(src.nth(0).unwrap(), exp_src.nth(0).unwrap());
+            assert_eq!(src.nth(1).unwrap(), exp_src.nth(1).unwrap());
+            assert_eq!(src.nth(689).unwrap(), exp_src.nth(689).unwrap());
+            assert_eq!(src.nth(1112).unwrap(), exp_src.nth(1112).unwrap());
+        }
+        _ => assert!(false),
+    }
+}
+
+#[test]
+fn test_eval_skip_secs_source() {
+    let doc_body = "sine(10).skip_secs(1.06)";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let mut buffered_file_source_cache = HashMap::new();
+    match eval(node, doc_body, &0, &mut buffered_file_source_cache) {
+        Ok(Value::Source(src_prod)) => {
+            let mut src = src_prod();
+            let mut exp_src = SineWave::new(10.0)
+                .amplify(0.08)
+                .skip_duration(Duration::from_secs_f32(1.06));
+            assert_eq!(src.nth(0).unwrap(), exp_src.nth(0).unwrap());
+            assert_eq!(src.nth(1).unwrap(), exp_src.nth(1).unwrap());
+            assert_eq!(src.nth(689).unwrap(), exp_src.nth(689).unwrap());
+            assert_eq!(src.nth(1112).unwrap(), exp_src.nth(1112).unwrap());
+        }
+        _ => assert!(false),
+    }
+}
+
+#[test]
+fn test_eval_reverb_source() {
+    let doc_body = "sine(99.98).reverb(0.06, 1.2)";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let mut buffered_file_source_cache = HashMap::new();
+    match eval(node, doc_body, &0, &mut buffered_file_source_cache) {
+        Ok(Value::Source(src_prod)) => {
+            let mut src = src_prod();
+            let mut exp_src = SineWave::new(99.98)
+                .amplify(0.08)
+                .reverb(Duration::from_secs_f32(0.06), 1.2);
+            assert_eq!(src.nth(0).unwrap(), exp_src.nth(0).unwrap());
+            assert_eq!(src.nth(1).unwrap(), exp_src.nth(1).unwrap());
+            assert_eq!(src.nth(489).unwrap(), exp_src.nth(489).unwrap());
+            assert_eq!(src.nth(1012).unwrap(), exp_src.nth(1012).unwrap());
+        }
+        _ => assert!(false),
+    }
 }

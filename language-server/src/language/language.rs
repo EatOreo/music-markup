@@ -213,16 +213,10 @@ impl<'a> NodeWrap<'a, ExtApplication> {
             )),
         }
     }
-    pub fn args(&self) -> Result<NodeWrap<'a, FunctionArgs>, NodeError<'a>> {
+    pub fn args(&self) -> Option<NodeWrap<'a, FunctionArgs>> {
         self.node
             .named_child(2)
             .map(|a| NodeWrap::<'a, FunctionArgs>::new(a))
-            .ok_or_else(|| {
-                node_err!(
-                    self.node,
-                    "Parse Error: file extension application has no args! (right side)"
-                )
-            })
     }
 }
 pub enum ExtName {

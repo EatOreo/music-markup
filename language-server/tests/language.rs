@@ -272,3 +272,153 @@ fn test_float_negative() {
         _ => assert!(false),
     }
 }
+
+#[test]
+fn test_extension() {
+    let doc_body = "file(x).amplify(1.9)";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let term: Term = node.try_into().unwrap();
+    match term {
+        Term::ExtApp(ext_app) => {
+            assert!(matches!(
+                Term::try_from(ext_app.caller().unwrap()).unwrap(),
+                Term::File(_)
+            ));
+            assert_eq!(ext_app.args().unwrap().all().len(), 1);
+            match Term::try_from(ext_app.args().unwrap().at(0).unwrap()).unwrap() {
+                Term::Float(float) => assert_eq!(float.value(doc_body).unwrap(), 1.9),
+                _ => assert!(false),
+            }
+        }
+        _ => assert!(false),
+    }
+}
+
+#[test]
+fn test_extension_weird_caller_and_argument() {
+    let doc_body = "Inst {}.amplify(Seq {})";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let term: Term = node.try_into().unwrap();
+    match term {
+        Term::ExtApp(ext_app) => {
+            assert!(matches!(
+                Term::try_from(ext_app.caller().unwrap()).unwrap(),
+                Term::Instrument(_)
+            ));
+            assert_eq!(ext_app.args().unwrap().all().len(), 1);
+            assert!(matches!(
+                Term::try_from(ext_app.args().unwrap().at(0).unwrap()).unwrap(),
+                Term::SeqMix(_)
+            ));
+        }
+        _ => assert!(false),
+    }
+}
+
+#[test]
+fn test_extension_weird_caller_and_argument_2() {
+    let doc_body = "1.1.amplify(1.2)";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let term: Term = node.try_into().unwrap();
+    match term {
+        Term::ExtApp(ext_app) => {
+            match Term::try_from(ext_app.caller().unwrap()).unwrap() {
+                Term::Float(float) => assert_eq!(float.value(doc_body).unwrap(), 1.1),
+                _ => assert!(false),
+            }
+            assert_eq!(ext_app.args().unwrap().all().len(), 1);
+            match Term::try_from(ext_app.args().unwrap().at(0).unwrap()).unwrap() {
+                Term::Float(float) => assert_eq!(float.value(doc_body).unwrap(), 1.2),
+                _ => assert!(false),
+            }
+        }
+        _ => assert!(false),
+    }
+}
+
+#[test]
+fn test_extension_empty_args() {
+    let doc_body = "sine(1).amplify()";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let term: Term = node.try_into().unwrap();
+    match term {
+        Term::ExtApp(ext_app) => {
+            assert!(matches!(
+                Term::try_from(ext_app.caller().unwrap()).unwrap(),
+                Term::Sine(_)
+            ));
+            assert!(matches!(ext_app.args(), None));
+        }
+        _ => assert!(false),
+    }
+}
+
+#[test]
+fn test_extension_multiple_args() {
+    let doc_body = "sine(1).amplify(1.0, 2000.01, Inst {})";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let term: Term = node.try_into().unwrap();
+    match term {
+        Term::ExtApp(ext_app) => {
+            assert!(matches!(
+                Term::try_from(ext_app.caller().unwrap()).unwrap(),
+                Term::Sine(_)
+            ));
+            assert_eq!(ext_app.args().unwrap().all().len(), 3);
+            match Term::try_from(ext_app.args().unwrap().at(0).unwrap()).unwrap() {
+                Term::Float(float) => assert_eq!(float.value(doc_body).unwrap(), 1.0),
+                _ => assert!(false),
+            }
+            match Term::try_from(ext_app.args().unwrap().at(1).unwrap()).unwrap() {
+                Term::Float(float) => assert_eq!(float.value(doc_body).unwrap(), 2000.01),
+                _ => assert!(false),
+            }
+            match Term::try_from(ext_app.args().unwrap().at(2).unwrap()).unwrap() {
+                Term::Instrument(inst) => assert_eq!(inst.keys().len(), 0),
+                _ => assert!(false),
+            }
+        }
+        _ => assert!(false),
+    }
+}
+
+#[test]
+fn test_extension_chained() {
+    let doc_body = "file(x).amplify(1.9).reverb(1,2)";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let term: Term = node.try_into().unwrap();
+    match term {
+        Term::ExtApp(ext_app) => {
+            match Term::try_from(ext_app.caller().unwrap()).unwrap() {
+                Term::ExtApp(ext_app) => {
+                    assert!(matches!(
+                        Term::try_from(ext_app.caller().unwrap()).unwrap(),
+                        Term::File(_)
+                    ));
+                    assert_eq!(ext_app.args().unwrap().all().len(), 1);
+                    match Term::try_from(ext_app.args().unwrap().at(0).unwrap()).unwrap() {
+                        Term::Float(float) => assert_eq!(float.value(doc_body).unwrap(), 1.9),
+                        _ => assert!(false),
+                    }
+                }
+                _ => assert!(false),
+            }
+            assert_eq!(ext_app.args().unwrap().all().len(), 2);
+            match Term::try_from(ext_app.args().unwrap().at(0).unwrap()).unwrap() {
+                Term::Float(float) => assert_eq!(float.value(doc_body).unwrap(), 1.0),
+                _ => assert!(false),
+            }
+            match Term::try_from(ext_app.args().unwrap().at(1).unwrap()).unwrap() {
+                Term::Float(float) => assert_eq!(float.value(doc_body).unwrap(), 2.0),
+                _ => assert!(false),
+            }
+        }
+        _ => assert!(false),
+    }
+}

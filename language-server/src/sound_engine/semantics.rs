@@ -165,7 +165,7 @@ pub fn eval<'a>(
         Term::Float(float) => Ok(Value::Float(float.value(doc_body)?)),
         Term::ExtApp(ext_app) => match eval(ext_app.caller()?, doc_body, g_beat, source_cache)? {
             Value::Source(source_producer) => {
-                let args = ext_app.args()?;
+                let args = ext_app.args().ok_or_else(|| node_err!(node, "arguments empty"))?;
                 let first_arg = args
                     .at(0)
                     .ok_or_else(|| node_err!(args.node, "missing first argument"))?;
@@ -210,7 +210,7 @@ pub fn eval<'a>(
                                 return Ok(Value::Source(Box::new(move || {
                                     Box::new(
                                         source_producer()
-                                            .buffered()
+                                            .buffered() // can this be avoided?
                                             .reverb(Duration::from_secs_f32(dura), rev_val),
                                     )
                                 })));
