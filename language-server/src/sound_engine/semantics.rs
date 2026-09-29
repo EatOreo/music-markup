@@ -1,11 +1,12 @@
 use crate::common::node_error::NodeError;
-use crate::language::language::{Beat, NodeWrap, Term};
+use crate::language::language::{Beat, ExtName, NodeWrap, Term};
 use crate::node_err;
 use crate::sound_engine::instrument::{BufferedFileCache, NodeInstrument, SourceProducer};
 use rodio::source::{Buffered, SineWave};
 use rodio::{Decoder, Source};
 use std::collections::HashMap;
 use std::fs::File;
+use std::time::Duration;
 use std::{collections::LinkedList, num::NonZero};
 use tree_sitter::Node;
 use tree_sitter::Range;
@@ -108,10 +109,7 @@ pub fn eval<'a>(
                         let _ = key_source_map.insert(key, path);
                     }
                     _ => {
-                        return Err(node_err!(
-                            source,
-                            "instrument key must map to Source value"
-                        ));
+                        return Err(node_err!(source, "instrument key must map to Source value"));
                     }
                 }
             }
@@ -165,5 +163,72 @@ pub fn eval<'a>(
             }
         }
         Term::Float(float) => Ok(Value::Float(float.value(doc_body)?)),
+        Term::ExtApp(ext_app) => match eval(ext_app.caller()?, doc_body, g_beat, source_cache)? {
+            Value::Source(source_producer) => {
+                let args = ext_app.args()?;
+                let first_arg = args
+                    .at(0)
+                    .ok_or_else(|| node_err!(args.node, "missing first argument"))?;
+                match ext_app.name(doc_body)? {
+                    ExtName::Amplify => match eval(first_arg, doc_body, g_beat, source_cache)? {
+                        Value::Float(amp_val) => {
+                            return Ok(Value::Source(Box::new(move || {
+                                Box::new(source_producer().amplify(amp_val))
+                            })));
+                        }
+                        _ => {
+                            return Err(node_err!(
+                                first_arg,
+                                "amplify takes a Float value as argument"
+                            ));
+                        }
+                    },
+                    ExtName::SkipSecs => match eval(first_arg, doc_body, g_beat, source_cache)? {
+                        Value::Float(dura) => {
+                            return Ok(Value::Source(Box::new(move || {
+                                Box::new(
+                                    source_producer().skip_duration(Duration::from_secs_f32(dura)),
+                                )
+                            })));
+                        }
+                        _ => {
+                            return Err(node_err!(
+                                first_arg,
+                                "skip_secs takes a Float value as argument"
+                            ));
+                        }
+                    },
+                    ExtName::Reverb => {
+                        let second_arg = args
+                            .at(1)
+                            .ok_or_else(|| node_err!(args.node, "missing second argument"))?;
+                        match (
+                            eval(first_arg, doc_body, g_beat, source_cache)?,
+                            eval(second_arg, doc_body, g_beat, source_cache)?,
+                        ) {
+                            (Value::Float(_dura), Value::Float(_rev_val)) => {
+                                return Err(node_err!(
+                                    node,
+                                    "well formed but reverb is not implemented due to it requires to be able to clone the source?"
+                                ));
+                                // return Ok(Value::Source(Box::new(move || {
+                                //     Box::new(
+                                //         source_producer()
+                                //             .reverb(Duration::from_secs_f32(dura), rev_val),
+                                //     )
+                                // })));
+                            }
+                            _ => {
+                                return Err(node_err!(
+                                    first_arg,
+                                    "reverb takes a Float value as argument"
+                                ));
+                            }
+                        }
+                    }
+                }
+            }
+            _ => return Err(node_err!(node, "not defined here")),
+        },
     }
 }

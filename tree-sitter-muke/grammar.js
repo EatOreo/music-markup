@@ -25,6 +25,7 @@ export default grammar({
       $.file,
       $.sine,
       $.float,
+      $.ext_application,
     ),
 
     sequence: $ => seq('|', repeat(seq($.bar, token.immediate('|')))),
@@ -39,12 +40,16 @@ export default grammar({
     instrument_key: $ => seq($.key, '=>', $._term),
     key: _ => token(/[\p{Ll}\p{Nd}]/u),
 
-    file: $ => seq('file', '(', $.file_path, ')'),
+    file: $ => seq('file', token.immediate('('), $.file_path, ')'),
     file_path: _ => token(/[a-zA-Z0-9_./-]+/),
-    sine: $ => seq('sine', '(', $._term, ')'),
+    sine: $ => seq('sine', token.immediate('('), $._term, ')'),
 
     float: _ => token(/-?[0-9]+(\.[0-9]+)?/),
 
     sequence_application: $ => prec.left(1, seq($._term, '!', $._term)),
+
+    ext_application: $ => seq($._term, token.immediate('.'), $.ext_name, token.immediate('('), optional($.args), token(')')),
+    ext_name: _ => choice('amplify', 'skip_secs', 'reverb'),
+    args: $ => seq($._term, repeat(seq(',', $._term)))
   }
 });

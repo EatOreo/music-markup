@@ -66,7 +66,30 @@ Inst {
 (source_file
   (instrument
     (instrument_key (key) (file (file_path)))
-    (ERROR (key) (hit) (hit) (hit) (hit) (UNEXPECTED '.') (hit) (hit) (hit))
+    (ERROR (key) (hit) (hit) (hit) (hit) (hit) (hit) (hit))
     (instrument_key (key) (file (file_path)))
+  )
+)
+==================
+Inst with extension applications
+==================
+Inst {
+  k => file(../samples/kick.mp3).reverb(10),
+  c => file(../samples/clap.mp3),
+  // c => file(../samples/clap2.mp3).ampify(100),
+  s => sine(123.45).amplify(),
+}
+---
+(source_file
+  (instrument
+    (instrument_key (key) 
+      (ext_application 
+        (file (file_path))
+        (ext_name)
+        (args (float))
+      )
+    )
+    (instrument_key (key) (file (file_path)))
+    (instrument_key (key) (ext_application (sine (float)) (ext_name)))
   )
 )

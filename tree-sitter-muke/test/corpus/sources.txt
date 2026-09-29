@@ -34,3 +34,110 @@ sine()
 (source_file
   (sine (sequence (MISSING "|")))
 )
+==================
+File space error
+==================
+file (..)
+---
+(source_file
+  (ERROR
+    (UNEXPECTED '(')
+  )
+)
+==================
+Sine space error
+==================
+sine  (999)
+---
+(source_file
+  (ERROR
+    (UNEXPECTED '(')
+    (hit)
+    (hit)
+    (hit)
+  )
+)
+==================
+Extension 1
+==================
+file(.).amplify(10.3)
+---
+(source_file
+  (ext_application 
+    (file (file_path))
+    (ext_name)
+    (args (float))
+  )
+)
+==================
+Extension no arguments
+==================
+file(file.mp3).amplify()
+---
+(source_file
+  (ext_application 
+    (file (file_path))
+    (ext_name)
+  )
+)
+==================
+Extension multiple arguments
+==================
+file(.).amplify(10.3, |x |, -3.10)
+---
+(source_file
+  (ext_application 
+    (file (file_path))
+    (ext_name)
+    (args 
+      (float)
+      (sequence (bar (hit) (pause)))
+      (float)
+    )
+  )
+)
+==================
+Extension nested
+==================
+sine(10).amplify(10.3, sine(9).reverb(10))
+---
+(source_file
+  (ext_application 
+    (sine (float))
+    (ext_name)
+    (args 
+      (float)
+      (ext_application 
+        (sine (float))
+        (ext_name)
+        (args 
+          (float)
+        )
+      )
+    )
+  )
+) 
+==================
+Extension chained
+==================
+file(.).amplify(10.3, 2).skip_secs(1).reverb()
+---
+(source_file
+  (ext_application 
+    (ext_application 
+      (ext_application 
+        (file (file_path))
+        (ext_name)
+        (args 
+          (float)
+          (float)
+        )
+      )
+      (ext_name)
+      (args 
+        (float)
+      )
+    )
+    (ext_name)
+  )
+)

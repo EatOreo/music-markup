@@ -9,7 +9,8 @@ pub enum Term<'a> {
     SeqApp(NodeWrap<'a, SequenceApplication>),
     File(NodeWrap<'a, File>),
     Sine(NodeWrap<'a, Sine>),
-    Float(NodeWrap<'a, Float>)
+    Float(NodeWrap<'a, Float>),
+    ExtApp(NodeWrap<'a, ExtApplication>),
 }
 
 impl<'a> TryFrom<Node<'a>> for Term<'a> {
@@ -26,6 +27,7 @@ impl<'a> TryFrom<Node<'a>> for Term<'a> {
             "file" => Ok(Term::File(NodeWrap::<'a, File>::new(node))),
             "sine" => Ok(Term::Sine(NodeWrap::<'a, Sine>::new(node))),
             "float" => Ok(Term::Float(NodeWrap::<'a, Float>::new(node))),
+            "ext_application" => Ok(Term::ExtApp(NodeWrap::<'a, ExtApplication>::new(node))),
             unimplemented => Err(node_err!(
                 node,
                 "Parse Error: {unimplemented} node is unimplemented!"
@@ -153,9 +155,14 @@ impl<'a> NodeWrap<'a, File> {
         self.node
             .named_child(0)
             .map(|p| NodeWrap::<'a, FilePath>::new(p))
-            .ok_or_else(|| node_err!(self.node, "Parse Error: file constructor has no file_path term!"))
+            .ok_or_else(|| {
+                node_err!(
+                    self.node,
+                    "Parse Error: file constructor has no file_path term!"
+                )
+            })
     }
-}  
+}
 pub struct FilePath {}
 impl<'a> NodeWrap<'a, FilePath> {
     pub fn value<'b>(&self, doc_body: &'b str) -> &'b str {
@@ -165,15 +172,71 @@ impl<'a> NodeWrap<'a, FilePath> {
 pub struct Sine {}
 impl<'a> NodeWrap<'a, Sine> {
     pub fn frequency(&self) -> Result<Node<'a>, NodeError<'a>> {
-        self.node
-            .named_child(0)
-            .ok_or_else(|| node_err!(self.node, "Parse Error: file constructor has no frequency term!"))
+        self.node.named_child(0).ok_or_else(|| {
+            node_err!(
+                self.node,
+                "Parse Error: file constructor has no frequency term!"
+            )
+        })
     }
-}  
-pub struct Float {} // in future should just be number?
+}
+pub struct Float {}
 impl<'a> NodeWrap<'a, Float> {
     pub fn value(&self, doc_body: &str) -> Result<f32, NodeError<'a>> {
-        doc_body[self.node.byte_range()].parse().map_err(|e: ParseFloatError| NodeError::new(self.node, e.to_string()))
+        doc_body[self.node.byte_range()]
+            .parse()
+            .map_err(|e: ParseFloatError| NodeError::new(self.node, e.to_string()))
+    }
+}
+pub struct ExtApplication {}
+impl<'a> NodeWrap<'a, ExtApplication> {
+    pub fn caller(&self) -> Result<Node<'a>, NodeError<'a>> {
+        self.node.named_child(0).ok_or_else(|| {
+            node_err!(
+                self.node,
+                "Parse Error: file extension application has no caller term! (left side)"
+            )
+        })
+    }
+    pub fn name(&self, doc_body: &str) -> Result<ExtName, NodeError<'a>> {
+        let name_node = self
+            .node
+            .named_child(1)
+            .ok_or_else(|| node_err!(self.node, "Parse Error: extension has no name term!"))?;
+        match &doc_body[name_node.byte_range()] {
+            "amplify" => Ok(ExtName::Amplify),
+            "skip_secs" => Ok(ExtName::SkipSecs),
+            "reverb" => Ok(ExtName::Reverb),
+            unimplemented => Err(node_err!(
+                name_node,
+                "{unimplemented} is not the name of an existing extension"
+            )),
+        }
+    }
+    pub fn args(&self) -> Result<NodeWrap<'a, FunctionArgs>, NodeError<'a>> {
+        self.node
+            .named_child(2)
+            .map(|a| NodeWrap::<'a, FunctionArgs>::new(a))
+            .ok_or_else(|| {
+                node_err!(
+                    self.node,
+                    "Parse Error: file extension application has no args! (right side)"
+                )
+            })
+    }
+}
+pub enum ExtName {
+    Amplify,
+    SkipSecs,
+    Reverb,
+}
+pub struct FunctionArgs {}
+impl<'a> NodeWrap<'a, FunctionArgs> {
+    pub fn all(&self) -> Vec<Node<'a>> {
+        self.node.named_children(&mut self.node.walk()).collect()
+    }
+    pub fn at(&self, i: u32) -> Option<Node<'a>> {
+        self.node.named_child(i)
     }
 }
 

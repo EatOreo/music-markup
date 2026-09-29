@@ -1,5 +1,5 @@
 use crate::common::node_error::NodeError;
-use crate::language::language::{self, Beat, NodeWrap, Term};
+use crate::language::language::{self, Beat, ExtName, NodeWrap, Term};
 use crate::node_err;
 use rpds::HashTrieSet;
 use tree_sitter::Node;
@@ -199,5 +199,40 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str) -> Result<Type, NodeError<'a>> 
             }
         },
         Term::Float(_) => Ok(Type::Float),
+        Term::ExtApp(ext_app) => {
+            match types(ext_app.caller()?, doc_body)? {
+                Type::Source => {
+                    match ext_app.name(doc_body)? {
+                        ExtName::Amplify | ExtName::SkipSecs=> {
+                            let args = ext_app.args()?;
+                            let first_arg = args.at(0).ok_or_else(|| node_err!(args.node, "missing first argument"))?;
+                            if !matches!(types(first_arg, doc_body)?, Type::Float) {
+                                return Err(node_err!(first_arg, "argument must be of type Float"))
+                            }
+                            if args.all().len() != 1 {
+                                return Err(node_err!(args.node, "extension takes exactly 1 argument"))
+                            }
+                            Ok(Type::Source)
+                        },
+                        ExtName::Reverb => {
+                            let args = ext_app.args()?;
+                            let first_arg = args.at(0).ok_or_else(|| node_err!(args.node, "missing first argument"))?;
+                            if !matches!(types(first_arg, doc_body)?, Type::Float) {
+                                return Err(node_err!(first_arg, "argument must be of type Float"))
+                            }
+                            let second_arg = args.at(0).ok_or_else(|| node_err!(args.node, "missing first argument"))?;
+                            if !matches!(types(second_arg, doc_body)?, Type::Float) {
+                                return Err(node_err!(second_arg, "argument must be of type Float"))
+                            }
+                            if args.all().len() != 2 {
+                                return Err(node_err!(args.node, "extension takes exactly 2 arguments"))
+                            }
+                            Ok(Type::Source)
+                        },
+                    }
+                },
+                other => return Err(node_err!(node, "not defined for type {}", other.to_string()))
+            }
+        },
     }
 }

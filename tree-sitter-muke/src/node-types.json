@@ -1,5 +1,48 @@
 [
   {
+    "type": "args",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "ext_application",
+          "named": true
+        },
+        {
+          "type": "file",
+          "named": true
+        },
+        {
+          "type": "float",
+          "named": true
+        },
+        {
+          "type": "instrument",
+          "named": true
+        },
+        {
+          "type": "seq_mix",
+          "named": true
+        },
+        {
+          "type": "sequence",
+          "named": true
+        },
+        {
+          "type": "sequence_application",
+          "named": true
+        },
+        {
+          "type": "sine",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "bar",
     "named": true,
     "fields": {},
@@ -21,6 +64,62 @@
         }
       ]
     }
+  },
+  {
+    "type": "ext_application",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "args",
+          "named": true
+        },
+        {
+          "type": "ext_application",
+          "named": true
+        },
+        {
+          "type": "ext_name",
+          "named": true
+        },
+        {
+          "type": "file",
+          "named": true
+        },
+        {
+          "type": "float",
+          "named": true
+        },
+        {
+          "type": "instrument",
+          "named": true
+        },
+        {
+          "type": "seq_mix",
+          "named": true
+        },
+        {
+          "type": "sequence",
+          "named": true
+        },
+        {
+          "type": "sequence_application",
+          "named": true
+        },
+        {
+          "type": "sine",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "ext_name",
+    "named": true,
+    "fields": {}
   },
   {
     "type": "file",
@@ -60,6 +159,10 @@
       "multiple": true,
       "required": true,
       "types": [
+        {
+          "type": "ext_application",
+          "named": true
+        },
         {
           "type": "file",
           "named": true
@@ -103,6 +206,10 @@
       "multiple": true,
       "required": false,
       "types": [
+        {
+          "type": "ext_application",
+          "named": true
+        },
         {
           "type": "file",
           "named": true
@@ -158,6 +265,10 @@
       "required": true,
       "types": [
         {
+          "type": "ext_application",
+          "named": true
+        },
+        {
           "type": "file",
           "named": true
         },
@@ -196,6 +307,10 @@
       "multiple": false,
       "required": true,
       "types": [
+        {
+          "type": "ext_application",
+          "named": true
+        },
         {
           "type": "file",
           "named": true
@@ -236,6 +351,10 @@
       "multiple": false,
       "required": false,
       "types": [
+        {
+          "type": "ext_application",
+          "named": true
+        },
         {
           "type": "file",
           "named": true
@@ -284,6 +403,10 @@
     "named": false
   },
   {
+    "type": ".",
+    "named": false
+  },
+  {
     "type": "=>",
     "named": false
   },
@@ -293,6 +416,10 @@
   },
   {
     "type": "Seq",
+    "named": false
+  },
+  {
+    "type": "amplify",
     "named": false
   },
   {
@@ -320,7 +447,15 @@
     "named": true
   },
   {
+    "type": "reverb",
+    "named": false
+  },
+  {
     "type": "sine",
+    "named": false
+  },
+  {
+    "type": "skip_secs",
     "named": false
   },
   {
