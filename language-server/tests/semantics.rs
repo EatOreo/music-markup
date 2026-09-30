@@ -5,7 +5,7 @@ use rodio::{Source, source::SineWave};
 use std::{collections::HashMap, time::Duration};
 
 #[test]
-fn test_eval_sequence() {
+fn eval_sequence() {
     let doc_body = "|ks k| hs |";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -17,7 +17,7 @@ fn test_eval_sequence() {
 }
 
 #[test]
-fn test_eval_inst() {
+fn eval_inst() {
     let doc_body = "Inst { s => sine(198), }";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -29,7 +29,7 @@ fn test_eval_inst() {
 }
 
 #[test]
-fn test_eval_sine() {
+fn eval_sine() {
     let doc_body = "sine(1000)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -40,7 +40,7 @@ fn test_eval_sine() {
 }
 
 #[test]
-fn test_eval_sine_zero_arg_error() {
+fn eval_sine_zero_arg_error() {
     let doc_body = "sine(0.0)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -52,7 +52,7 @@ fn test_eval_sine_zero_arg_error() {
 }
 
 #[test]
-fn test_eval_sine_neg_arg_error() {
+fn eval_sine_neg_arg_error() {
     let doc_body = "sine(-1)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -64,7 +64,7 @@ fn test_eval_sine_neg_arg_error() {
 }
 
 #[test]
-fn test_eval_float() {
+fn eval_float() {
     let doc_body = "0";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -76,7 +76,7 @@ fn test_eval_float() {
 }
 
 #[test]
-fn test_eval_float_decimal() {
+fn eval_float_decimal() {
     let doc_body = "15.2";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -88,7 +88,7 @@ fn test_eval_float_decimal() {
 }
 
 #[test]
-fn test_eval_seq_application() {
+fn eval_seq_application() {
     let doc_body = "Inst { k => sine(100), s => sine(200), } ! |ks k|  s |";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -136,7 +136,7 @@ fn test_eval_seq_application() {
 }
 
 #[test]
-fn test_eval_seq_mix_application() {
+fn eval_seq_mix_application() {
     let doc_body =
         "Inst { k => sine(100), s => sine(200), x => sine(10), } ! Seq { |ks k|  s |, |x_ x|, }";
     let tree = parse_tree(doc_body);
@@ -195,7 +195,7 @@ fn test_eval_seq_mix_application() {
 }
 
 #[test]
-fn test_eval_seq_application_with_playtime_error() {
+fn eval_seq_application_with_playtime_error() {
     let doc_body = "Inst { x => sine(100), } ! |x  x|xxx|";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -240,7 +240,7 @@ fn test_eval_seq_application_with_playtime_error() {
 }
 
 #[test]
-fn test_eval_seq_application_sustain() {
+fn eval_seq_application_sustain() {
     let doc_body = "Inst { x => sine(100), } ! |x x_|x__ |x___|";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -291,7 +291,7 @@ fn test_eval_seq_application_sustain() {
 }
 
 #[test]
-fn test_eval_sine_playtime_err() {
+fn eval_sine_playtime_err() {
     let doc_body = "sine(0)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -303,7 +303,7 @@ fn test_eval_sine_playtime_err() {
 }
 
 #[test]
-fn test_eval_sine_playtime_err_() {
+fn eval_sine_playtime_err_() {
     let doc_body = "sine(-1.0)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -315,7 +315,7 @@ fn test_eval_sine_playtime_err_() {
 }
 
 #[test]
-fn test_eval_sine_with_ext() {
+fn eval_sine_with_ext() {
     let doc_body = "sine(100.0).amplify(0.5)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -327,7 +327,7 @@ fn test_eval_sine_with_ext() {
 }
 
 #[test]
-fn test_eval_sine_with_multi_ext() {
+fn eval_sine_with_multi_ext() {
     let doc_body = "sine(100.0).amplify(0.05).skip_secs(1)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -339,7 +339,7 @@ fn test_eval_sine_with_multi_ext() {
 }
 
 #[test]
-fn test_eval_sine_source() {
+fn eval_sine_source() {
     let doc_body = "sine(67.67)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -359,7 +359,7 @@ fn test_eval_sine_source() {
 }
 
 #[test]
-fn test_eval_amplify_source() {
+fn eval_amplify_source() {
     let doc_body = "sine(67.67).amplify(1.06)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -378,7 +378,7 @@ fn test_eval_amplify_source() {
 }
 
 #[test]
-fn test_eval_skip_secs_source() {
+fn eval_skip_secs_source() {
     let doc_body = "sine(10).skip_secs(1.06)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -399,7 +399,7 @@ fn test_eval_skip_secs_source() {
 }
 
 #[test]
-fn test_eval_reverb_source() {
+fn eval_reverb_source() {
     let doc_body = "sine(99.98).reverb(0.06, 1.2)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();

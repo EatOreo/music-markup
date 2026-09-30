@@ -14,7 +14,7 @@ use serde_json::Value;
 use std::{thread, time::Duration};
 
 #[test]
-fn test_lsp() {
+fn lsp_integration() {
     let (timer_s, timer_r) = crossbeam_channel::unbounded::<bool>();
     let timer_thread_handler = thread::spawn(move || {
         let (s, _r) = crossbeam_channel::unbounded();

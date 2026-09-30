@@ -4,7 +4,7 @@ use crate::common::parse_tree;
 use language_server::language::language::{Beat, Term};
 
 #[test]
-fn test_sequence() {
+fn lang_sequence() {
     let doc_body = "|ks k| h__|";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -36,7 +36,7 @@ fn test_sequence() {
     }
 }
 #[test]
-fn test_seq_mix() {
+fn lang_seq_mix() {
     let doc_body = "Seq { 
                 // |ssss|,
                 |ks k| hs |  __|,
@@ -104,7 +104,7 @@ fn test_seq_mix() {
 }
 
 #[test]
-fn test_inst() {
+fn lang_inst() {
     let doc_body = "Inst { 
                 k => file(../samples/kick.wav),
                 // c => file(../samples/clap.wav),
@@ -146,7 +146,7 @@ fn test_inst() {
     }
 }
 #[test]
-fn test_seq_app_1() {
+fn lang_seq_app_1() {
     let doc_body = "Inst { k => file(kick.mp3), } ! |k   |";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -167,7 +167,7 @@ fn test_seq_app_1() {
     }
 }
 #[test]
-fn test_seq_app_2() {
+fn lang_seq_app_2() {
     let doc_body = "Inst {
                 k => file(kick.mp3),
                 s => sine(440.0)
@@ -197,7 +197,7 @@ fn test_seq_app_2() {
 }
 
 #[test]
-fn test_file() {
+fn lang_file() {
     let doc_body = "file(kick.mp3)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -211,7 +211,7 @@ fn test_file() {
 }
 
 #[test]
-fn test_sine() {
+fn lang_sine() {
     let doc_body = "sine(456.998)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -226,7 +226,7 @@ fn test_sine() {
 }
 
 #[test]
-fn test_float() {
+fn lang_float() {
     let doc_body = "4";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -238,7 +238,7 @@ fn test_float() {
 }
 
 #[test]
-fn test_float_decimal() {
+fn lang_float_decimal() {
     let doc_body = "400.1232";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -250,7 +250,7 @@ fn test_float_decimal() {
 }
 
 #[test]
-fn test_float_zero() {
+fn lang_float_zero() {
     let doc_body = "0";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -262,7 +262,7 @@ fn test_float_zero() {
 }
 
 #[test]
-fn test_float_negative() {
+fn lang_float_negative() {
     let doc_body = "-1.2";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -274,7 +274,7 @@ fn test_float_negative() {
 }
 
 #[test]
-fn test_extension() {
+fn lang_ext() {
     let doc_body = "file(x).amplify(1.9)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -296,7 +296,7 @@ fn test_extension() {
 }
 
 #[test]
-fn test_extension_weird_caller_and_argument() {
+fn lang_ext_weird_caller_and_argument() {
     let doc_body = "Inst {}.amplify(Seq {})";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -318,7 +318,7 @@ fn test_extension_weird_caller_and_argument() {
 }
 
 #[test]
-fn test_extension_weird_caller_and_argument_2() {
+fn lang_ext_weird_caller_and_argument_2() {
     let doc_body = "1.1.amplify(1.2)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -340,7 +340,7 @@ fn test_extension_weird_caller_and_argument_2() {
 }
 
 #[test]
-fn test_extension_empty_args() {
+fn lang_ext_empty_args() {
     let doc_body = "sine(1).amplify()";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -358,7 +358,7 @@ fn test_extension_empty_args() {
 }
 
 #[test]
-fn test_extension_multiple_args() {
+fn lang_ext_multiple_args() {
     let doc_body = "sine(1).amplify(1.0, 2000.01, Inst {})";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -388,7 +388,7 @@ fn test_extension_multiple_args() {
 }
 
 #[test]
-fn test_extension_chained() {
+fn lang_ext_chained() {
     let doc_body = "file(x).amplify(1.9).reverb(1,2)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();

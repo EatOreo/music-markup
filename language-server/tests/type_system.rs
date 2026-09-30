@@ -4,7 +4,7 @@ use language_server::language::type_system::{Type, types};
 use std::matches;
 
 #[test]
-fn test_sequence() {
+fn type_sequence() {
     let doc_body = "|ks k| hs_|";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -21,7 +21,7 @@ fn test_sequence() {
 }
 
 #[test]
-fn test_sequence_time_signature_error() {
+fn type_sequence_time_signature_error() {
     let doc_body = "|ks k| hs|";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -33,7 +33,7 @@ fn test_sequence_time_signature_error() {
 }
 
 #[test]
-fn test_sequence_floating_sustain_error() {
+fn type_sequence_floating_sustain_error() {
     let doc_body = "|x___| __ |";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -45,7 +45,7 @@ fn test_sequence_floating_sustain_error() {
 }
 
 #[test]
-fn test_seq_mix() {
+fn type_seq_mix() {
     let doc_body = "Seq {|ks kx| hs x|, |xxxxx|,}";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -63,7 +63,7 @@ fn test_seq_mix() {
 }
 
 #[test]
-fn test_seq_mix_error_time_signature_error() {
+fn type_seq_mix_error_time_signature_error() {
     let doc_body = "Seq {|ks kx|sx___|, |xxxx|,}";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -75,7 +75,7 @@ fn test_seq_mix_error_time_signature_error() {
 }
 
 #[test]
-fn test_instrument() {
+fn type_instrument() {
     let doc_body = "Inst { x => sine(100), y => sine(200), }";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -90,7 +90,7 @@ fn test_instrument() {
 }
 
 #[test]
-fn test_instrument_error() {
+fn type_instrument_error() {
     let doc_body = "Inst { x => sine(100), x => sine(200), }";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -102,7 +102,7 @@ fn test_instrument_error() {
 }
 
 #[test]
-fn test_playable() {
+fn type_playable() {
     let doc_body = "Inst { x => sine(100), y => sine(200), } ! |xxxx|";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -113,7 +113,7 @@ fn test_playable() {
 }
 
 #[test]
-fn test_playable_error() {
+fn type_playable_error() {
     let doc_body = "|xxxx| ! |yyyy|";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -125,7 +125,7 @@ fn test_playable_error() {
 }
 
 #[test]
-fn test_playable_hit_key_not_in_inst_error() {
+fn type_playable_hit_key_not_in_inst_error() {
     let doc_body = "Inst { x => sine(100), } ! |x y |";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -137,7 +137,7 @@ fn test_playable_hit_key_not_in_inst_error() {
 }
 
 #[test]
-fn test_file() {
+fn type_file() {
     let doc_body = "file(../files/bob.mp3)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -148,7 +148,7 @@ fn test_file() {
 }
 
 #[test]
-fn test_sine() {
+fn type_sine() {
     let doc_body = "sine(199)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -159,7 +159,7 @@ fn test_sine() {
 }
 
 #[test]
-fn test_float() {
+fn type_float() {
     let doc_body = "67";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -170,7 +170,7 @@ fn test_float() {
 }
 
 #[test]
-fn test_ext() {
+fn type_ext() {
     let doc_body = "sine(100).amplify(10)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -181,7 +181,7 @@ fn test_ext() {
 }
 
 #[test]
-fn test_ext_err_missing_args() {
+fn type_ext_err_missing_args() {
     let doc_body = "sine(100).amplify()";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -192,7 +192,7 @@ fn test_ext_err_missing_args() {
 }
 
 #[test]
-fn test_ext_err_too_many_args() {
+fn type_ext_err_too_many_args() {
     let doc_body = "sine(100).amplify(1, 2)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -204,7 +204,7 @@ fn test_ext_err_too_many_args() {
 }
 
 #[test]
-fn test_ext_err_non_existing() {
+fn type_ext_err_non_existing() {
     let doc_body = "1.0.amplify(sine(100.0))";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -215,7 +215,7 @@ fn test_ext_err_non_existing() {
 }
 
 #[test]
-fn test_ext_chained() {
+fn type_ext_chained() {
     let doc_body = "sine(100).amplify(10.0).skip_secs(0.01).reverb(0.1, 19)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -226,10 +226,12 @@ fn test_ext_chained() {
 }
 
 #[test]
-fn test_big() {
+fn type_big() {
     let doc_body = "
         Inst { 
-            x => sine(100).reverb(10, 6.3).amplify(0.1),
+            x => sine(100)
+                .reverb(10, 6.3)
+                .amplify(0.1),
             y => sine(200.9).skip_secs(5.31),
             // y => sine(300),
         } 
@@ -248,7 +250,7 @@ fn test_big() {
 }
 
 #[test]
-fn test_inst_with_exts() {
+fn type_inst_with_exts() {
     let doc_body = "
         Inst { 
             x => sine(100).reverb(10, 6.3).amplify(0.1),
