@@ -117,11 +117,6 @@
     }
   },
   {
-    "type": "ext_name",
-    "named": true,
-    "fields": {}
-  },
-  {
     "type": "file",
     "named": true,
     "fields": {},
@@ -419,8 +414,8 @@
     "named": false
   },
   {
-    "type": "amplify",
-    "named": false
+    "type": "ext_name",
+    "named": true
   },
   {
     "type": "file",
@@ -447,15 +442,7 @@
     "named": true
   },
   {
-    "type": "reverb",
-    "named": false
-  },
-  {
     "type": "sine",
-    "named": false
-  },
-  {
-    "type": "skip_secs",
     "named": false
   },
   {

@@ -323,7 +323,7 @@
           "name": "_term"
         },
         {
-          "type": "IMMEDIATE_TOKEN",
+          "type": "TOKEN",
           "content": {
             "type": "STRING",
             "value": "."
@@ -362,21 +362,11 @@
       ]
     },
     "ext_name": {
-      "type": "CHOICE",
-      "members": [
-        {
-          "type": "STRING",
-          "value": "amplify"
-        },
-        {
-          "type": "STRING",
-          "value": "skip_secs"
-        },
-        {
-          "type": "STRING",
-          "value": "reverb"
-        }
-      ]
+      "type": "IMMEDIATE_TOKEN",
+      "content": {
+        "type": "PATTERN",
+        "value": "[A-Za-z_][A-Za-z0-9_]*"
+      }
     },
     "args": {
       "type": "SEQ",

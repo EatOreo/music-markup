@@ -48,8 +48,8 @@ export default grammar({
 
     sequence_application: $ => prec.left(1, seq($._term, '!', $._term)),
 
-    ext_application: $ => seq($._term, token.immediate('.'), $.ext_name, token.immediate('('), optional($.args), token(')')),
-    ext_name: _ => choice('amplify', 'skip_secs', 'reverb'),
+    ext_application: $ => seq($._term, token('.'), $.ext_name, token.immediate('('), optional($.args), token(')')),
+    ext_name: _ => token.immediate(/[A-Za-z_][A-Za-z0-9_]*/),
     args: $ => seq($._term, repeat(seq(',', $._term)))
   }
 });

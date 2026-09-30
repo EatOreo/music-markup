@@ -19,6 +19,10 @@
       "open": "{",
       "close": "}"
     },
+    {
+      "open": "(",
+      "close": ")"
+    },
   ],
   "surroundingPairs": [
     {

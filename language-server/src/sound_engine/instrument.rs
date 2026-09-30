@@ -8,12 +8,12 @@ use std::{collections::HashMap, fs::File, io::BufReader, time::Duration};
 pub type BufferedFile = Buffered<Decoder<BufReader<File>>>;
 pub type BufferedFileCache = HashMap<String, BufferedFile>;
 
-pub type SourceBox = Box<dyn DynCloneSource>;
-pub trait DynCloneSource: DynClone + Source + Send + 'static {}
-dyn_clone::clone_trait_object!(DynCloneSource); // TODO: without this dependency?
-impl<T> DynCloneSource for T where T: Clone + Source + Send + 'static {}
+pub type SourceBox = Box<dyn CloneSource>;
+pub trait CloneSource: DynClone + Source + Send + 'static {}
+dyn_clone::clone_trait_object!(CloneSource); // TODO: without this dependency?
+impl<T> CloneSource for T where T: Clone + Source + Send + 'static {}
 
-impl Source for Box<dyn DynCloneSource> {
+impl Source for Box<dyn CloneSource> {
     fn current_span_len(&self) -> Option<usize> {
         (**self).current_span_len()
     }
