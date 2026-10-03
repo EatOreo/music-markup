@@ -21,59 +21,47 @@ impl ValueStore {
         ValueStore { extensions }
     }
     pub fn default() -> Self {
-        let mut extensions: HashTrieMap<String, ExtValue> = HashTrieMap::new();
-        for e in StdLibExtensions::iter() {
-            match e {
-                StdLibExtensions::SourceAmplify => {
-                    extensions.insert_mut(
-                        e.name().to_owned(),
-                        Box::new(|caller, arguments| {
-                            if let (Value::Source(src), Some(Value::Float(val))) =
-                                (caller, arguments.get(0))
-                            {
-                                Ok(Value::Source(Box::new(src.amplify(*val))))
-                            } else {
-                                Err(anyhow!("argument error"))
-                            }
-                        }),
-                    );
-                }
-                StdLibExtensions::SourceSkipSecs => {
-                    extensions.insert_mut(
-                        e.name().to_owned(),
-                        Box::new(|caller, arguments| {
-                            if let (Value::Source(src), Some(Value::Float(secs))) =
-                                (caller, arguments.get(0))
-                            {
-                                Ok(Value::Source(Box::new(
-                                    src.skip_duration(Duration::from_secs_f32(*secs)),
-                                )))
-                            } else {
-                                Err(anyhow!("argument error"))
-                            }
-                        }),
-                    );
-                }
-                StdLibExtensions::SourceReverb => {
-                    extensions.insert_mut(
-                        e.name().to_owned(),
-                        Box::new(|caller, arguments| {
-                            if let (
-                                Value::Source(src),
-                                Some(Value::Float(secs)),
-                                Some(Value::Float(ampli)),
-                            ) = (caller, arguments.get(0), arguments.get(1))
-                            {
-                                Ok(Value::Source(Box::new(
-                                    src.reverb(Duration::from_secs_f32(*secs), *ampli),
-                                )))
-                            } else {
-                                Err(anyhow!("argument error"))
-                            }
-                        }),
-                    );
-                }
-            }
+        let mut extensions = HashTrieMap::new();
+        for ext in StdLibExtensions::iter() {
+            let ext_value: ExtValue = match ext {
+                StdLibExtensions::SourceAmplify => Box::new(|caller, arguments| {
+                    let (Value::Source(src), Some(Value::Float(val))) = (caller, arguments.get(0))
+                    else {
+                        return Err(anyhow!("argument error"));
+                    };
+                    Ok(Value::Source(Box::new(src.amplify(*val))))
+                }),
+                StdLibExtensions::SourceSkipSecs => Box::new(|caller, arguments| {
+                    let (Value::Source(src), Some(Value::Float(secs))) = (caller, arguments.get(0))
+                    else {
+                        return Err(anyhow!("argument error"));
+                    };
+                    Ok(Value::Source(Box::new(
+                        src.skip_duration(Duration::from_secs_f32(*secs)),
+                    )))
+                }),
+                StdLibExtensions::SourceReverb => Box::new(|caller, arguments| {
+                    let (Value::Source(src), Some(Value::Float(secs)), Some(Value::Float(ampli))) =
+                        (caller, arguments.get(0), arguments.get(1))
+                    else {
+                        return Err(anyhow!("argument error"));
+                    };
+                    Ok(Value::Source(Box::new(
+                        src.reverb(Duration::from_secs_f32(*secs), *ampli),
+                    )))
+                }),
+                StdLibExtensions::SourceMix => Box::new(|caller, arguments| {
+                    let (Value::Source(src), Some(Value::Source(other))) =
+                        (caller, arguments.get(0))
+                    else {
+                        return Err(anyhow!("argument error"));
+                    };
+                    Ok(Value::Source(Box::new(
+                        src.mix(other.clone()),
+                    )))
+                }),
+            };
+            extensions.insert_mut(ext.name().to_owned(), ext_value);
         }
 
         ValueStore { extensions }

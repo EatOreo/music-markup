@@ -2,9 +2,11 @@ use strum::EnumIter;
 
 #[derive(EnumIter)]
 pub enum StdLibExtensions {
+    // TODO: use Strum library to embed some documentation for these enums, also to use for testing
     SourceAmplify,
     SourceSkipSecs,
     SourceReverb,
+    SourceMix,
 }
 
 impl StdLibExtensions {
@@ -13,6 +15,7 @@ impl StdLibExtensions {
             StdLibExtensions::SourceAmplify => "amplify",
             StdLibExtensions::SourceSkipSecs => "skip_secs",
             StdLibExtensions::SourceReverb => "reverb",
+            StdLibExtensions::SourceMix => "mix",
         }
     }
 }

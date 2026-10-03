@@ -9,9 +9,9 @@ pub type BufferedFile = Buffered<Decoder<BufReader<File>>>;
 pub type BufferedFileCache = HashMap<String, BufferedFile>;
 
 pub type SourceBox = Box<dyn CloneSource>;
-pub trait CloneSource: DynClone + Source + Send + 'static {}
+pub trait CloneSource: DynClone + Source + Send + Sync + 'static {}
 dyn_clone::clone_trait_object!(CloneSource); // TODO: without this dependency?
-impl<T> CloneSource for T where T: Clone + Source + Send + 'static {}
+impl<T> CloneSource for T where T: Clone + Source + Send + Sync + 'static {}
 
 impl Source for Box<dyn CloneSource> {
     fn current_span_len(&self) -> Option<usize> {

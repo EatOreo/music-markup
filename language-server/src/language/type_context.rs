@@ -18,49 +18,36 @@ impl TypeContext {
     pub fn extension_get(&self, name: &str) -> Option<&ExtensionTypeSignature> {
         self.extensions.get(name)
     }
-    pub fn extension_add(
-        &self,
-        name: String,
-        type_signature: ExtensionTypeSignature,
-    ) -> Self {
+    pub fn extension_add(&self, name: String, type_signature: ExtensionTypeSignature) -> Self {
         let extensions = self.extensions.insert(name, type_signature);
         TypeContext { extensions }
     }
     pub fn default() -> Self {
         let mut extensions = HashTrieMap::new();
-        for e in StdLibExtensions::iter() {
-            match e {
-                StdLibExtensions::SourceAmplify => {
-                    extensions.insert_mut(
-                        e.name().to_owned(),
-                        ExtensionTypeSignature {
-                            caller: Type::Source,
-                            args: vec![Type::Float],
-                            returns: Type::Source,
-                        },
-                    );
-                }
-                StdLibExtensions::SourceSkipSecs => {
-                    extensions.insert_mut(
-                        e.name().to_owned(),
-                        ExtensionTypeSignature {
-                            caller: Type::Source,
-                            args: vec![Type::Float],
-                            returns: Type::Source,
-                        },
-                    );
-                }
-                StdLibExtensions::SourceReverb => {
-                    extensions.insert_mut(
-                        e.name().to_owned(),
-                        ExtensionTypeSignature {
-                            caller: Type::Source,
-                            args: vec![Type::Float, Type::Float],
-                            returns: Type::Source,
-                        },
-                    );
-                }
-            }
+        for ext in StdLibExtensions::iter() {
+            let type_signature = match ext {
+                StdLibExtensions::SourceAmplify => ExtensionTypeSignature {
+                    caller: Type::Source,
+                    args: vec![Type::Float],
+                    returns: Type::Source,
+                },
+                StdLibExtensions::SourceSkipSecs => ExtensionTypeSignature {
+                    caller: Type::Source,
+                    args: vec![Type::Float],
+                    returns: Type::Source,
+                },
+                StdLibExtensions::SourceReverb => ExtensionTypeSignature {
+                    caller: Type::Source,
+                    args: vec![Type::Float, Type::Float],
+                    returns: Type::Source,
+                },
+                StdLibExtensions::SourceMix => ExtensionTypeSignature {
+                    caller: Type::Source,
+                    args: vec![Type::Source],
+                    returns: Type::Source,
+                },
+            };
+            extensions.insert_mut(ext.name().to_owned(), type_signature);
         }
         TypeContext { extensions }
     }
