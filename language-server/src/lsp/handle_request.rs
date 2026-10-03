@@ -1,6 +1,6 @@
 use lsp_server::Message;
 use lsp_types::{Hover, HoverParams, HoverRequest, LspRequestMethod, Range, Request};
-use crate::{common::state::ServerState, language::type_system::types, common::util::{point_to_position, position_to_point}};
+use crate::{common::{state::ServerState, util::{point_to_position, position_to_point}}, language::{standard_library::TypeContext, type_system::types}};
 use anyhow::{Result, anyhow};
 
 pub fn handle_request(
@@ -18,13 +18,14 @@ pub fn handle_request(
                 .root_node()
                 .descendant_for_point_range(point, point)
                 .unwrap();
-            let mut typ = types(node, &doc.body);
+            let type_context = TypeContext::default();
+            let mut typ = types(node, &doc.body, &type_context);
             while typ.is_err()
                 && let Some(p) = node.parent()
                 && p.kind() != "source_file"
             {
                 node = p;
-                typ = types(node, &doc.body);
+                typ = types(node, &doc.body, &type_context);
             }
             let response = Hover {
                 contents: lsp_types::Contents::MarkedStringList(

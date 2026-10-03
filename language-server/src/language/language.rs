@@ -198,20 +198,11 @@ impl<'a> NodeWrap<'a, ExtApplication> {
             )
         })
     }
-    pub fn name(&self, doc_body: &str) -> Result<ExtName, NodeError<'a>> {
-        let name_node = self
-            .node
+    pub fn name(&self) -> Result<NodeWrap<'a, ExtName>, NodeError<'a>> {
+        self.node
             .named_child(1)
-            .ok_or_else(|| node_err!(self.node, "Parse Error: extension has no name term!"))?;
-        match &doc_body[name_node.byte_range()] {
-            "amplify" => Ok(ExtName::Amplify),
-            "skip_secs" => Ok(ExtName::SkipSecs),
-            "reverb" => Ok(ExtName::Reverb),
-            unimplemented => Err(node_err!(
-                name_node,
-                "{unimplemented} is not the name of an existing extension"
-            )),
-        }
+            .map(|a| NodeWrap::<'a, ExtName>::new(a))
+            .ok_or_else(|| node_err!(self.node, "Parse Error: extension has no name term!"))
     }
     pub fn args(&self) -> Option<NodeWrap<'a, FunctionArgs>> {
         self.node
@@ -219,11 +210,13 @@ impl<'a> NodeWrap<'a, ExtApplication> {
             .map(|a| NodeWrap::<'a, FunctionArgs>::new(a))
     }
 }
-pub enum ExtName {
-    Amplify,
-    SkipSecs,
-    Reverb,
+pub struct ExtName {}
+impl<'a> NodeWrap<'a, ExtName> {
+    pub fn value<'b>(&self, doc_body: &'b str) -> &'b str {
+        &doc_body[self.node.byte_range()]
+    }
 }
+
 pub struct FunctionArgs {}
 impl<'a> NodeWrap<'a, FunctionArgs> {
     pub fn all(&self) -> Vec<Node<'a>> {

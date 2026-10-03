@@ -1,5 +1,5 @@
 use crate::common::node_error::NodeError;
-use crate::language::language::{Beat, ExtName, NodeWrap, Term};
+use crate::language::language::{Beat, NodeWrap, Term};
 use crate::node_err;
 use crate::sound_engine::instrument::{BufferedFileCache, NodeInstrument, SourceBox};
 use rodio::source::{Buffered, SineWave};
@@ -169,8 +169,8 @@ pub fn eval<'a>(
                 let first_arg = args
                     .at(0)
                     .ok_or_else(|| node_err!(args.node, "missing first argument"))?;
-                match ext_app.name(doc_body)? {
-                    ExtName::Amplify => match eval(first_arg, doc_body, g_beat, source_cache)? {
+                match ext_app.name()?.value(doc_body) {
+                    "amplify" => match eval(first_arg, doc_body, g_beat, source_cache)? {
                         Value::Float(amp_val) => {
                             return Ok(Value::Source(Box::new(src.amplify(amp_val))));
                         }
@@ -181,7 +181,7 @@ pub fn eval<'a>(
                             ));
                         }
                     },
-                    ExtName::SkipSecs => match eval(first_arg, doc_body, g_beat, source_cache)? {
+                    "skip_secs" => match eval(first_arg, doc_body, g_beat, source_cache)? {
                         Value::Float(dura) => {
                             return Ok(Value::Source(Box::new(
                                 src.skip_duration(Duration::from_secs_f32(dura)),
@@ -194,7 +194,7 @@ pub fn eval<'a>(
                             ));
                         }
                     },
-                    ExtName::Reverb => {
+                    "reverb" => {
                         let second_arg = args
                             .at(1)
                             .ok_or_else(|| node_err!(args.node, "missing second argument"))?;
@@ -214,6 +214,12 @@ pub fn eval<'a>(
                                 ));
                             }
                         }
+                    }
+                    _ => {
+                        return Err(node_err!(
+                            first_arg,
+                            "extension not defined TODO: better error!"
+                        ));
                     }
                 }
             }

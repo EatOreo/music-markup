@@ -1,5 +1,5 @@
 use crate::{
-    common::{state::Doc, util::point_to_position}, language::{parses::parses, type_system::types},
+    common::{state::Doc, util::point_to_position}, language::{parses::parses, standard_library::TypeContext, type_system::types},
 };
 use anyhow::Result;
 use crossbeam_channel::Sender;
@@ -14,7 +14,7 @@ pub fn compute_diagnostics(doc: &mut Doc) -> Vec<Diagnostic> {
     parses(root, &mut errors);
     let typ = root
         .named_child(0)
-        .map(|n| types(n, &doc.body));
+        .map(|n| types(n, &doc.body, &TypeContext::default()));
     if let Some(Err(node_err)) = typ {
         for (node, msg) in node_err.into_iter() {
             errors.push((node, format!("Type Error: {}", msg)));

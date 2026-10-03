@@ -1,9 +1,11 @@
 use crate::common::node_error::NodeError;
-use crate::language::language::{self, Beat, ExtName, NodeWrap, Term};
+use crate::language::language::{self, Beat, NodeWrap, Term};
+use crate::language::standard_library::TypeContext;
 use crate::node_err;
 use rpds::HashTrieSet;
 use tree_sitter::Node;
 
+#[derive(PartialEq, Debug, Clone)]
 pub enum Type {
     Sequence(u32, HashTrieSet<char>),
     Instrument(HashTrieSet<char>),
@@ -36,7 +38,7 @@ impl ToString for Type {
     }
 }
 
-pub fn types<'a>(node: Node<'a>, doc_body: &str) -> Result<Type, NodeError<'a>> {
+pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Type, NodeError<'a>> {
     match Term::try_from(node)? {
         Term::Sequence(seq) => {
             let bar = seq
@@ -89,9 +91,9 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str) -> Result<Type, NodeError<'a>> 
             let first_seq = *seqs
                 .get(0)
                 .ok_or_else(|| node_err!(seq_mix.node, "sequence mix is empty"))?;
-            if let Type::Sequence(sig, mut keys) = types(first_seq, doc_body)? {
+            if let Type::Sequence(sig, mut keys) = types(first_seq, doc_body, ctx)? {
                 for s in seqs.iter().skip(1) {
-                    if let Type::Sequence(_sig, _keys) = types(*s, doc_body)? {
+                    if let Type::Sequence(_sig, _keys) = types(*s, doc_body, ctx)? {
                         if _sig != sig {
                             return Err(node_err!(*s, "time signature should be {sig}/4"));
                         }
@@ -114,17 +116,20 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str) -> Result<Type, NodeError<'a>> 
                 }
                 keys.insert_mut(key);
                 let source = k.source()?;
-                if !matches!(types(source, doc_body)?, Type::Source) {
-                    return Err(node_err!(source, "instrument key must map to term of type Source"));
+                if !matches!(types(source, doc_body, ctx)?, Type::Source) {
+                    return Err(node_err!(
+                        source,
+                        "instrument key must map to term of type Source"
+                    ));
                 }
             }
             Ok(Type::Instrument(keys))
         }
         Term::SeqApp(seq_app) => {
             let inst = seq_app.left()?;
-            if let Type::Instrument(inst_keys) = types(inst, doc_body)? {
+            if let Type::Instrument(inst_keys) = types(inst, doc_body, ctx)? {
                 let seq = seq_app.right()?;
-                if let Type::Sequence(_, seq_keys) = types(seq, doc_body)? {
+                if let Type::Sequence(_, seq_keys) = types(seq, doc_body, ctx)? {
                     if seq_keys.is_subset(&inst_keys) {
                         return Ok(Type::Playable);
                     } else {
@@ -193,46 +198,73 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str) -> Result<Type, NodeError<'a>> 
         Term::File(_) => Ok(Type::Source),
         Term::Sine(sine) => {
             let freq = sine.frequency()?;
-            match types(freq, doc_body)? {
+            match types(freq, doc_body, ctx)? {
                 Type::Float => Ok(Type::Source),
-                _ => Err(node_err!(freq, "sine constructor takes argument of type Float"))
+                _ => Err(node_err!(
+                    freq,
+                    "sine constructor takes argument of type Float"
+                )),
             }
-        },
+        }
+
         Term::Float(_) => Ok(Type::Float),
         Term::ExtApp(ext_app) => {
-            match types(ext_app.caller()?, doc_body)? {
-                Type::Source => {
-                    match ext_app.name(doc_body)? {
-                        ExtName::Amplify | ExtName::SkipSecs=> {
-                            let args = ext_app.args().ok_or_else(|| node_err!(node, "arguments empty"))?;
-                            let first_arg = args.at(0).ok_or_else(|| node_err!(args.node, "missing first argument"))?;
-                            if !matches!(types(first_arg, doc_body)?, Type::Float) {
-                                return Err(node_err!(first_arg, "argument must be of type Float"))
-                            }
-                            if args.all().len() != 1 {
-                                return Err(node_err!(args.node, "extension takes exactly 1 argument"))
-                            }
-                            Ok(Type::Source)
-                        },
-                        ExtName::Reverb => {
-                            let args = ext_app.args().ok_or_else(|| node_err!(node, "arguments empty"))?;
-                            let first_arg = args.at(0).ok_or_else(|| node_err!(args.node, "missing first argument"))?;
-                            if !matches!(types(first_arg, doc_body)?, Type::Float) {
-                                return Err(node_err!(first_arg, "argument must be of type Float"))
-                            }
-                            let second_arg = args.at(0).ok_or_else(|| node_err!(args.node, "missing first argument"))?;
-                            if !matches!(types(second_arg, doc_body)?, Type::Float) {
-                                return Err(node_err!(second_arg, "argument must be of type Float"))
-                            }
-                            if args.all().len() != 2 {
-                                return Err(node_err!(args.node, "extension takes exactly 2 arguments"))
-                            }
-                            Ok(Type::Source)
-                        },
-                    }
-                },
-                other => return Err(node_err!(node, "not defined for type {}", other.to_string()))
+            let name_node = ext_app.name()?;
+            let name = name_node.value(doc_body);
+            let sig = ctx.extension_get(name).ok_or_else(|| {
+                node_err!(
+                    name_node.node,
+                    "extension function not defined: \".{name}\""
+                )
+            })?;
+            let caller_node = ext_app.caller()?;
+            let caller_type = types(caller_node, doc_body, ctx)?;
+            if caller_type != sig.caller {
+                return Err(node_err!(
+                    caller_node,
+                    "extension \".{}\" is not defined for type {}, but for {}",
+                    name,
+                    caller_type.to_string(),
+                    sig.caller.to_string()
+                ));
             }
-        },
+            if !sig.args.is_empty() {
+                let args = ext_app
+                    .args()
+                    .ok_or_else(|| node_err!(name_node.node, "arguments missing"))?
+                    .all();
+                let mut i = 0;
+                while let Some(arg) = args.get(i) {
+                    let expected_type = sig
+                        .args
+                        .get(i)
+                        .ok_or_else(|| node_err!(*arg, "too many arguments"))?;
+                    let arg_type = types(*arg, doc_body, ctx)?;
+                    if arg_type != *expected_type {
+                        return Err(node_err!(
+                            *arg,
+                            "requires argument of type {}",
+                            expected_type.to_string()
+                        ));
+                    }
+                    i += 1;
+                }
+                if let Some(missing_arg) = sig.args.get(i) {
+                    return Err(node_err!(
+                        name_node.node,
+                        "missing argument of type {}",
+                        missing_arg.to_string()
+                    ));
+                }
+            } else {
+                if ext_app.args().is_some() {
+                    return Err(node_err!(
+                        name_node.node,
+                        "to many arguments given, the extension requires zero"
+                    ));
+                }
+            }
+            Ok(sig.returns.clone())
+        }
     }
 }
