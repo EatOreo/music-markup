@@ -9,7 +9,6 @@ pub struct ExtensionTypeSignature {
     pub returns: Type,
 }
 
-#[derive(Clone)]
 pub struct TypeContext {
     extensions: HashTrieMap<String, ExtensionTypeSignature>,
 }
