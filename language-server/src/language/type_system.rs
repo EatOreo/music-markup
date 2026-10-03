@@ -1,6 +1,8 @@
+use std::fmt::Display;
+
 use crate::common::node_error::NodeError;
 use crate::language::language::{self, Beat, NodeWrap, Term};
-use crate::language::standard_library::TypeContext;
+use crate::language::type_context::TypeContext;
 use crate::node_err;
 use rpds::HashTrieSet;
 use tree_sitter::Node;
@@ -14,26 +16,24 @@ pub enum Type {
     Float,
 }
 
-impl ToString for Type {
-    fn to_string(&self) -> String {
+impl Display for Type {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             Type::Sequence(sig, keys) => {
                 let mut keys = keys.iter().map(|key| key.to_string()).collect::<Vec<_>>();
                 keys.sort();
                 let keys = keys.join(" ");
-                let s = format!("Sequence {sig}/4, keys: {keys}");
-                s
+                write!(f, "Sequence {sig}/4, keys: {keys}")
             }
             Type::Instrument(keys) => {
                 let mut keys = keys.iter().map(|key| key.to_string()).collect::<Vec<_>>();
                 keys.sort();
                 let keys = keys.join(" ");
-                let s = format!("Instrument, keys: {keys}");
-                s
+                write!(f, "Instrument, keys: {keys}")
             }
-            Type::Playable => "Playable".to_owned(),
-            Type::Source => "Source".to_owned(),
-            Type::Float => "Float".to_owned(),
+            Type::Playable => write!(f, "Playable"),
+            Type::Source => write!(f, "Source"),
+            Type::Float => write!(f, "Float"),
         }
     }
 }
@@ -224,8 +224,8 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
                     caller_node,
                     "extension \".{}\" is not defined for type {}, but for {}",
                     name,
-                    caller_type.to_string(),
-                    sig.caller.to_string()
+                    caller_type,
+                    sig.caller
                 ));
             }
             if !sig.args.is_empty() {
@@ -244,7 +244,7 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
                         return Err(node_err!(
                             *arg,
                             "requires argument of type {}",
-                            expected_type.to_string()
+                            expected_type
                         ));
                     }
                     i += 1;
@@ -253,7 +253,7 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
                     return Err(node_err!(
                         name_node.node,
                         "missing argument of type {}",
-                        missing_arg.to_string()
+                        missing_arg
                     ));
                 }
             } else {

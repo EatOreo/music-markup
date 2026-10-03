@@ -1,6 +1,6 @@
 use lsp_server::Message;
 use lsp_types::{Hover, HoverParams, HoverRequest, LspRequestMethod, Range, Request};
-use crate::{common::{state::ServerState, util::{point_to_position, position_to_point}}, language::{standard_library::TypeContext, type_system::types}};
+use crate::{common::{state::ServerState, util::{point_to_position, position_to_point}}, language::{type_context::TypeContext, type_system::types}};
 use anyhow::{Result, anyhow};
 
 pub fn handle_request(

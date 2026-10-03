@@ -2,11 +2,11 @@ use crate::common::node_error::NodeError;
 use crate::language::language::{Beat, NodeWrap, Term};
 use crate::node_err;
 use crate::sound_engine::instrument::{BufferedFileCache, NodeInstrument, SourceBox};
+use crate::sound_engine::value_store::ValueStore;
 use rodio::source::{Buffered, SineWave};
 use rodio::{Decoder, Source};
 use std::collections::HashMap;
 use std::fs::File;
-use std::time::Duration;
 use std::{collections::LinkedList, num::NonZero};
 use tree_sitter::Node;
 use tree_sitter::Range;
@@ -31,6 +31,7 @@ pub fn eval<'a>(
     node: Node<'a>,
     doc_body: &'a str,
     g_beat: &u32,
+    value_store: &ValueStore,
     source_cache: &mut BufferedFileCache,
 ) -> Result<Value, NodeError<'a>> {
     match Term::try_from(node)? {
@@ -88,7 +89,8 @@ pub fn eval<'a>(
         Term::SeqMix(seq_mix) => {
             let mut key_hits: LinkedList<KeyHit> = LinkedList::new();
             for s in seq_mix.seqs() {
-                let Value::SeqSlice(mut _key_hits) = eval(s, doc_body, g_beat, source_cache)?
+                let Value::SeqSlice(mut _key_hits) =
+                    eval(s, doc_body, g_beat, value_store, source_cache)?
                 else {
                     return Err(node_err!(
                         s,
@@ -104,7 +106,7 @@ pub fn eval<'a>(
             for k in inst.keys() {
                 let key = k.key(doc_body)?;
                 let source = k.source()?;
-                match eval(source, doc_body, g_beat, source_cache)? {
+                match eval(source, doc_body, g_beat, value_store, source_cache)? {
                     Value::Source(path) => {
                         let _ = key_source_map.insert(key, path);
                     }
@@ -117,8 +119,14 @@ pub fn eval<'a>(
         }
         Term::SeqApp(seq_app) => {
             match (
-                eval(seq_app.left()?, doc_body, g_beat, source_cache)?,
-                eval(seq_app.right()?, doc_body, g_beat, source_cache)?,
+                eval(seq_app.left()?, doc_body, g_beat, value_store, source_cache)?,
+                eval(
+                    seq_app.right()?,
+                    doc_body,
+                    g_beat,
+                    value_store,
+                    source_cache,
+                )?,
             ) {
                 (Value::Instrument(inst), Value::SeqSlice(key_hits)) => {
                     Ok(Value::Play(inst, key_hits))
@@ -150,7 +158,7 @@ pub fn eval<'a>(
         }
         Term::Sine(sine) => {
             let freq = sine.frequency()?;
-            match eval(freq, doc_body, g_beat, source_cache)? {
+            match eval(freq, doc_body, g_beat, value_store, source_cache)? {
                 Value::Float(float) if float > 0.0 => {
                     Ok(Value::Source(Box::new(SineWave::new(float).amplify(0.08))))
                 }
@@ -161,69 +169,29 @@ pub fn eval<'a>(
             }
         }
         Term::Float(float) => Ok(Value::Float(float.value(doc_body)?)),
-        Term::ExtApp(ext_app) => match eval(ext_app.caller()?, doc_body, g_beat, source_cache)? {
-            Value::Source(src) => {
-                let args = ext_app
-                    .args()
-                    .ok_or_else(|| node_err!(node, "arguments empty"))?;
-                let first_arg = args
-                    .at(0)
-                    .ok_or_else(|| node_err!(args.node, "missing first argument"))?;
-                match ext_app.name()?.value(doc_body) {
-                    "amplify" => match eval(first_arg, doc_body, g_beat, source_cache)? {
-                        Value::Float(amp_val) => {
-                            return Ok(Value::Source(Box::new(src.amplify(amp_val))));
-                        }
-                        _ => {
-                            return Err(node_err!(
-                                first_arg,
-                                "amplify takes a Float value as argument"
-                            ));
-                        }
-                    },
-                    "skip_secs" => match eval(first_arg, doc_body, g_beat, source_cache)? {
-                        Value::Float(dura) => {
-                            return Ok(Value::Source(Box::new(
-                                src.skip_duration(Duration::from_secs_f32(dura)),
-                            )));
-                        }
-                        _ => {
-                            return Err(node_err!(
-                                first_arg,
-                                "skip_secs takes a Float value as argument"
-                            ));
-                        }
-                    },
-                    "reverb" => {
-                        let second_arg = args
-                            .at(1)
-                            .ok_or_else(|| node_err!(args.node, "missing second argument"))?;
-                        match (
-                            eval(first_arg, doc_body, g_beat, source_cache)?,
-                            eval(second_arg, doc_body, g_beat, source_cache)?,
-                        ) {
-                            (Value::Float(dura), Value::Float(ampli)) => {
-                                return Ok(Value::Source(Box::new(
-                                    src.reverb(Duration::from_secs_f32(dura), ampli),
-                                )));
-                            }
-                            _ => {
-                                return Err(node_err!(
-                                    first_arg,
-                                    "reverb takes a Float value as argument"
-                                ));
-                            }
-                        }
-                    }
-                    _ => {
-                        return Err(node_err!(
-                            first_arg,
-                            "extension not defined TODO: better error!"
-                        ));
-                    }
+        Term::ExtApp(ext_app) => {
+            let name_node = ext_app.name()?;
+            let name = name_node.value(doc_body);
+            let ext = value_store
+                .extension_get(name)
+                .ok_or_else(|| node_err!(name_node.node, "extension not defined"))?;
+            let caller_value = eval(
+                ext_app.caller()?,
+                doc_body,
+                g_beat,
+                value_store,
+                source_cache,
+            )?;
+            let mut arg_values = vec![];
+            if let Some(args) = ext_app.args() {
+                for arg in args.all() {
+                    let arg_value = eval(arg, doc_body, g_beat, value_store, source_cache)?;
+                    arg_values.push(arg_value);
                 }
             }
-            _ => return Err(node_err!(node, "not defined here")),
-        },
+            let result =
+                ext(caller_value, arg_values).map_err(|e| node_err!(name_node.node, "{:?}", e))?;
+            Ok(result)
+        }
     }
 }

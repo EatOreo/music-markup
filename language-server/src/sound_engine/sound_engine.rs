@@ -1,11 +1,6 @@
 use crate::{
-    Module, NotifyTUI,
-    common::{state::SyncState, util::range_convert},
-    lsp::lsp::NotifyLSP,
-    sound_engine::{
-        instrument::{BufferedFileCache, Instrument},
-        se_diagnostics::{error_diagnostics, play_diagnostics},
-        semantics::{Value, eval},
+    Module, NotifyTUI, common::{state::SyncState, util::range_convert}, lsp::lsp::NotifyLSP, sound_engine::{
+        instrument::{BufferedFileCache, Instrument}, se_diagnostics::{error_diagnostics, play_diagnostics}, semantics::{Value, eval}, value_store::ValueStore,
     },
 };
 use crossbeam_channel::{Receiver, Sender};
@@ -90,7 +85,7 @@ fn play_loop(
                     }
                 };
                 // TODO: check if it is well typed as playable first?
-                match eval(root, &doc.body, &g_beat, &mut buffered_file_source_cache) {
+                match eval(root, &doc.body, &g_beat, &ValueStore::default(), &mut buffered_file_source_cache) {
                     Ok(Value::Play(inst, key_hits)) => {
                         for h in key_hits {
                             // schedule sound

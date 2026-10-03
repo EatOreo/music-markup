@@ -1,5 +1,5 @@
 use crate::{
-    common::{state::Doc, util::point_to_position}, language::{parses::parses, standard_library::TypeContext, type_system::types},
+    common::{state::Doc, util::point_to_position}, language::{parses::parses, type_context::TypeContext, type_system::types},
 };
 use anyhow::Result;
 use crossbeam_channel::Sender;

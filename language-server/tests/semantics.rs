@@ -1,6 +1,6 @@
 mod common;
 use crate::common::parse_tree;
-use language_server::sound_engine::semantics::{Value, eval};
+use language_server::sound_engine::{semantics::{Value, eval}, value_store::ValueStore};
 use rodio::{Source, source::SineWave};
 use std::{collections::HashMap, time::Duration};
 
@@ -11,7 +11,7 @@ fn eval_sequence() {
     let node = tree.root_node().named_child(0).unwrap();
     let mut buffered_file_source_cache = HashMap::new();
     assert!(matches!(
-        eval(node, doc_body, &0, &mut buffered_file_source_cache),
+        eval(node, doc_body, &0, &ValueStore::default(), &mut buffered_file_source_cache),
         Ok(Value::SeqSlice(_))
     ));
 }
@@ -23,7 +23,7 @@ fn eval_inst() {
     let node = tree.root_node().named_child(0).unwrap();
     let mut buffered_file_source_cache = HashMap::new();
     assert!(matches!(
-        eval(node, doc_body, &0, &mut buffered_file_source_cache),
+        eval(node, doc_body, &0, &ValueStore::default(), &mut buffered_file_source_cache),
         Ok(Value::Instrument(_))
     ));
 }
@@ -34,7 +34,7 @@ fn eval_sine() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let mut buffered_file_source_cache = HashMap::new();
-    let Ok(Value::Source(_)) = eval(node, doc_body, &0, &mut buffered_file_source_cache) else {
+    let Ok(Value::Source(_)) = eval(node, doc_body, &0, &ValueStore::default(), &mut buffered_file_source_cache) else {
         panic!("is not Sine value")
     };
 }
@@ -45,7 +45,7 @@ fn eval_sine_zero_arg_error() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let mut buffered_file_source_cache = HashMap::new();
-    let Err(err) = eval(node, doc_body, &0, &mut buffered_file_source_cache) else {
+    let Err(err) = eval(node, doc_body, &0, &ValueStore::default(), &mut buffered_file_source_cache) else {
         panic!("eval allows negative sine wave frequency")
     };
     assert!(err.iter().any(|(n, _)| n.start_position().column == 5));
@@ -57,7 +57,7 @@ fn eval_sine_neg_arg_error() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let mut buffered_file_source_cache = HashMap::new();
-    let Err(err) = eval(node, doc_body, &0, &mut buffered_file_source_cache) else {
+    let Err(err) = eval(node, doc_body, &0, &ValueStore::default(), &mut buffered_file_source_cache) else {
         panic!("eval allows negative sine wave frequency")
     };
     assert!(err.iter().any(|(n, _)| n.start_position().column == 5));
@@ -69,7 +69,7 @@ fn eval_float() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let mut buffered_file_source_cache = HashMap::new();
-    let Ok(Value::Float(float)) = eval(node, doc_body, &0, &mut buffered_file_source_cache) else {
+    let Ok(Value::Float(float)) = eval(node, doc_body, &0, &ValueStore::default(), &mut buffered_file_source_cache) else {
         panic!("is not Float value")
     };
     assert_eq!(float, 0.0);
@@ -81,7 +81,7 @@ fn eval_float_decimal() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let mut buffered_file_source_cache = HashMap::new();
-    let Ok(Value::Float(float)) = eval(node, doc_body, &0, &mut buffered_file_source_cache) else {
+    let Ok(Value::Float(float)) = eval(node, doc_body, &0, &ValueStore::default(), &mut buffered_file_source_cache) else {
         panic!("is not Float value")
     };
     assert_eq!(float, 15.2);
@@ -98,7 +98,7 @@ fn eval_seq_application() {
     let mut g_beat = 0;
     while g_beat < 16 {
         let Ok(Value::Play(_, key_hits)) =
-            eval(node, doc_body, &g_beat, &mut buffered_file_source_cache)
+            eval(node, doc_body, &g_beat, &ValueStore::default(), &mut buffered_file_source_cache)
         else {
             panic! {"should evaluate to Play value"}
         };
@@ -147,7 +147,7 @@ fn eval_seq_mix_application() {
     let mut g_beat = 0;
     while g_beat < 16 {
         let Ok(Value::Play(_, key_hits)) =
-            eval(node, doc_body, &g_beat, &mut buffered_file_source_cache)
+            eval(node, doc_body, &g_beat, &ValueStore::default(), &mut buffered_file_source_cache)
         else {
             panic! {"should evaluate to Play value"}
         };
@@ -204,7 +204,7 @@ fn eval_seq_application_with_playtime_error() {
     let mut actual = vec![];
     let mut g_beat = 0;
     while g_beat < 8 {
-        match eval(node, doc_body, &g_beat, &mut buffered_file_source_cache) {
+        match eval(node, doc_body, &g_beat, &ValueStore::default(), &mut buffered_file_source_cache) {
             Ok(Value::Play(_, key_hits)) => {
                 let hit = key_hits
                     .front()
@@ -246,7 +246,7 @@ fn eval_seq_application_sustain() {
     let node = tree.root_node().named_child(0).unwrap();
     let mut buffered_file_source_cache = HashMap::new();
 
-    let Value::Play(_, firsts) = eval(node, doc_body, &0, &mut buffered_file_source_cache).unwrap()
+    let Value::Play(_, firsts) = eval(node, doc_body, &0, &ValueStore::default(), &mut buffered_file_source_cache).unwrap()
     else {
         panic!("should evaluate to Play value");
     };
@@ -257,7 +257,7 @@ fn eval_seq_application_sustain() {
     );
     assert_eq!(firsts.front().unwrap().duration.get(), 1);
     let Value::Play(_, seconds) =
-        eval(node, doc_body, &2, &mut buffered_file_source_cache).unwrap()
+        eval(node, doc_body, &2, &ValueStore::default(), &mut buffered_file_source_cache).unwrap()
     else {
         panic!("should evaluate to Play value");
     };
@@ -267,7 +267,7 @@ fn eval_seq_application_sustain() {
         30
     );
     assert_eq!(seconds.front().unwrap().duration.get(), 2);
-    let Value::Play(_, thirds) = eval(node, doc_body, &4, &mut buffered_file_source_cache).unwrap()
+    let Value::Play(_, thirds) = eval(node, doc_body, &4, &ValueStore::default(), &mut buffered_file_source_cache).unwrap()
     else {
         panic!("should evaluate to Play value");
     };
@@ -278,7 +278,7 @@ fn eval_seq_application_sustain() {
     );
     assert_eq!(thirds.front().unwrap().duration.get(), 3);
     let Value::Play(_, fourths) =
-        eval(node, doc_body, &8, &mut buffered_file_source_cache).unwrap()
+        eval(node, doc_body, &8, &ValueStore::default(), &mut buffered_file_source_cache).unwrap()
     else {
         panic!("should evaluate to Play value");
     };
@@ -297,7 +297,7 @@ fn eval_sine_playtime_err() {
     let node = tree.root_node().named_child(0).unwrap();
     let mut buffered_file_source_cache = HashMap::new();
     assert!(matches!(
-        eval(node, doc_body, &0, &mut buffered_file_source_cache),
+        eval(node, doc_body, &0, &ValueStore::default(), &mut buffered_file_source_cache),
         Err(_)
     ));
 }
@@ -309,7 +309,7 @@ fn eval_sine_playtime_err_() {
     let node = tree.root_node().named_child(0).unwrap();
     let mut buffered_file_source_cache = HashMap::new();
     assert!(matches!(
-        eval(node, doc_body, &0, &mut buffered_file_source_cache),
+        eval(node, doc_body, &0, &ValueStore::default(), &mut buffered_file_source_cache),
         Err(_)
     ));
 }
@@ -321,7 +321,7 @@ fn eval_sine_with_ext() {
     let node = tree.root_node().named_child(0).unwrap();
     let mut buffered_file_source_cache = HashMap::new();
     assert!(matches!(
-        eval(node, doc_body, &0, &mut buffered_file_source_cache),
+        eval(node, doc_body, &0, &ValueStore::default(), &mut buffered_file_source_cache),
         Ok(Value::Source(_))
     ));
 }
@@ -333,7 +333,7 @@ fn eval_sine_with_multi_ext() {
     let node = tree.root_node().named_child(0).unwrap();
     let mut buffered_file_source_cache = HashMap::new();
     assert!(matches!(
-        eval(node, doc_body, &0, &mut buffered_file_source_cache),
+        eval(node, doc_body, &0, &ValueStore::default(), &mut buffered_file_source_cache),
         Ok(Value::Source(_))
     ));
 }
@@ -344,7 +344,7 @@ fn eval_sine_source() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let mut buffered_file_source_cache = HashMap::new();
-    match eval(node, doc_body, &0, &mut buffered_file_source_cache) {
+    match eval(node, doc_body, &0, &ValueStore::default(), &mut buffered_file_source_cache) {
         Ok(Value::Source(src)) => {
             let mut src = src;
             let mut exp_src = SineWave::new(67.67).amplify(0.08);
@@ -364,7 +364,7 @@ fn eval_amplify_source() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let mut buffered_file_source_cache = HashMap::new();
-    match eval(node, doc_body, &0, &mut buffered_file_source_cache) {
+    match eval(node, doc_body, &0, &ValueStore::default(), &mut buffered_file_source_cache) {
         Ok(Value::Source(src)) => {
             let mut src = src;
             let mut exp_src = SineWave::new(67.67).amplify(0.08).amplify(1.06);
@@ -383,7 +383,7 @@ fn eval_skip_secs_source() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let mut buffered_file_source_cache = HashMap::new();
-    match eval(node, doc_body, &0, &mut buffered_file_source_cache) {
+    match eval(node, doc_body, &0, &ValueStore::default(), &mut buffered_file_source_cache) {
         Ok(Value::Source(src)) => {
             let mut src = src;
             let mut exp_src = SineWave::new(10.0)
@@ -404,7 +404,7 @@ fn eval_reverb_source() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let mut buffered_file_source_cache = HashMap::new();
-    match eval(node, doc_body, &0, &mut buffered_file_source_cache) {
+    match eval(node, doc_body, &0, &ValueStore::default(), &mut buffered_file_source_cache) {
         Ok(Value::Source(src)) => {
             let mut src = src;
             let mut exp_src = SineWave::new(99.98)
