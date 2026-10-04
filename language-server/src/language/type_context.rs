@@ -1,7 +1,10 @@
 use rpds::HashTrieMap;
 use strum::IntoEnumIterator;
 
-use crate::language::{standard_library::{StdLibExtensions, StdLibFunctions}, type_system::Type};
+use crate::language::{
+    standard_library::{StdLibExtensions, StdLibFunctions},
+    type_system::Type,
+};
 
 pub struct ExtensionTypeSignature {
     pub caller: Type,
@@ -25,7 +28,10 @@ impl TypeContext {
     }
     pub fn extension_add(&self, name: String, type_signature: ExtensionTypeSignature) -> Self {
         let extensions = self.extensions.insert(name, type_signature);
-        TypeContext { extensions, functions: self.functions.clone() }
+        TypeContext {
+            extensions,
+            functions: self.functions.clone(),
+        }
     }
     pub fn function_get(&self, name: &str) -> Option<&FunctionTypeSignature> {
         self.functions.get(name)
@@ -68,9 +74,16 @@ impl TypeContext {
                     args: vec![Type::Float],
                     returns: Type::Source,
                 },
+                StdLibFunctions::SourceFromTriangleWave => FunctionTypeSignature {
+                    args: vec![Type::Float],
+                    returns: Type::Source,
+                },
             };
             functions.insert_mut(fun.name().to_owned(), type_signature);
         }
-        TypeContext { extensions, functions }
+        TypeContext {
+            extensions,
+            functions,
+        }
     }
 }

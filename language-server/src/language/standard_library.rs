@@ -25,6 +25,7 @@ pub enum StdLibFunctions {
     // TODO: use Strum library to embed some documentation for these enums, also to use for testing
     SourceFromFile,
     SourceFromSineWave,
+    SourceFromTriangleWave,
 }
 
 impl StdLibFunctions {
@@ -32,6 +33,7 @@ impl StdLibFunctions {
         match self {
             StdLibFunctions::SourceFromFile => "file",
             StdLibFunctions::SourceFromSineWave => "sine",
+            StdLibFunctions::SourceFromTriangleWave => "triangle",
         }
     }
 }

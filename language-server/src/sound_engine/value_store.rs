@@ -1,5 +1,3 @@
-use std::{fs::File, rc::Rc, time::Duration};
-
 use crate::{
     language::standard_library::{StdLibExtensions, StdLibFunctions},
     sound_engine::{instrument::BufferedFileCache, semantics::Value},
@@ -7,9 +5,10 @@ use crate::{
 use anyhow::{Result, anyhow};
 use rodio::{
     Decoder, Source,
-    source::{Buffered, SineWave},
+    source::{Buffered, SineWave, TriangleWave},
 };
 use rpds::HashTrieMap;
+use std::{fs::File, rc::Rc, time::Duration};
 use strum::IntoEnumIterator;
 
 type ExtValue = Box<dyn Fn(Value, Vec<Value>) -> Result<Value>>;
@@ -110,6 +109,20 @@ impl ValueStore {
                     };
                     if *freq > 0.0 {
                         Ok(Value::Source(Box::new(SineWave::new(*freq).amplify(0.08))))
+                    } else {
+                        Err(anyhow!(
+                            "sine constructor argument must be positive Float value"
+                        ))
+                    }
+                }),
+                StdLibFunctions::SourceFromTriangleWave => Box::new(|args| {
+                    let Some(Value::Float(freq)) = args.get(0) else {
+                        return Err(anyhow!("argument error"));
+                    };
+                    if *freq > 0.0 {
+                        Ok(Value::Source(Box::new(
+                            TriangleWave::new(*freq).amplify(0.06),
+                        )))
                     } else {
                         Err(anyhow!(
                             "sine constructor argument must be positive Float value"
