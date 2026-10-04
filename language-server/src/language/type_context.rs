@@ -60,7 +60,11 @@ impl TypeContext {
         let mut functions = HashTrieMap::new();
         for fun in StdLibFunctions::iter() {
             let type_signature = match fun {
-                StdLibFunctions::SourceSineWave => FunctionTypeSignature {
+                StdLibFunctions::SourceFromFile => FunctionTypeSignature {
+                    args: vec![Type::FilePath],
+                    returns: Type::Source,
+                },
+                StdLibFunctions::SourceFromSineWave => FunctionTypeSignature {
                     args: vec![Type::Float],
                     returns: Type::Source,
                 },

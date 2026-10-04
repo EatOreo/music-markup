@@ -23,13 +23,15 @@ impl StdLibExtensions {
 #[derive(EnumIter)]
 pub enum StdLibFunctions {
     // TODO: use Strum library to embed some documentation for these enums, also to use for testing
-    SourceSineWave,
+    SourceFromFile,
+    SourceFromSineWave,
 }
 
 impl StdLibFunctions {
     pub fn name(&self) -> &'static str {
         match self {
-            StdLibFunctions::SourceSineWave => "sine",
+            StdLibFunctions::SourceFromFile => "file",
+            StdLibFunctions::SourceFromSineWave => "sine",
         }
     }
 }

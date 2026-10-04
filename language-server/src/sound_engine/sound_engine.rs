@@ -6,7 +6,7 @@ use crate::{
 use crossbeam_channel::{Receiver, Sender};
 use rodio::{MixerDeviceSink, Source, source::Zero};
 use std::{
-    collections::HashMap, num::NonZero, thread::{self, JoinHandle}, time::Duration, vec,
+    cell::RefCell, collections::HashMap, num::NonZero, rc::Rc, thread::{self, JoinHandle}, time::Duration, vec,
 };
 
 pub enum NotifyEngine {
@@ -56,7 +56,8 @@ fn play_loop(
     tui_sender: &Sender<NotifyTUI>,
     r: &Receiver<NotifyEngine>,
 ) -> bool {
-    let mut buffered_file_source_cache: BufferedFileCache = HashMap::new();
+    let mut buffered_file_source_cache: BufferedFileCache = Rc::new(RefCell::new(HashMap::new()));
+    let value_store = ValueStore::default(&mut buffered_file_source_cache);
     let (controller, mixer) =
         rodio::mixer::mixer(NonZero::new(2).unwrap(), NonZero::new(44_100).unwrap());
     let player = rodio::Player::connect_new(&sink_handle.mixer());
@@ -85,7 +86,7 @@ fn play_loop(
                     }
                 };
                 // TODO: check if it is well typed as playable first?
-                match eval(root, &doc.body, &g_beat, &ValueStore::default(), &mut buffered_file_source_cache) {
+                match eval(root, &doc.body, &g_beat, &value_store) {
                     Ok(Value::Play(inst, key_hits)) => {
                         for h in key_hits {
                             // schedule sound

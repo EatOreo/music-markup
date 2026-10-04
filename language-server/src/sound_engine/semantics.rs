@@ -1,16 +1,14 @@
 use crate::common::node_error::NodeError;
 use crate::language::language::{Beat, NodeWrap, Term};
 use crate::node_err;
-use crate::sound_engine::instrument::{BufferedFileCache, NodeInstrument, SourceBox};
+use crate::sound_engine::instrument::{NodeInstrument, SourceBox};
 use crate::sound_engine::value_store::ValueStore;
-use rodio::source::{Buffered};
-use rodio::{Decoder, Source};
 use std::collections::HashMap;
-use std::fs::File;
 use std::{collections::LinkedList, num::NonZero};
 use tree_sitter::Node;
 use tree_sitter::Range;
 
+// TODO: implement Display for this for hover information and tests?
 pub enum Value {
     Play(NodeInstrument, LinkedList<KeyHit>),
     SeqSlice(LinkedList<KeyHit>), // the slice of a sequence which is playing at the global beat
@@ -33,7 +31,6 @@ pub fn eval<'a>(
     doc_body: &'a str,
     g_beat: &u32,
     value_store: &ValueStore,
-    source_cache: &mut BufferedFileCache,
 ) -> Result<Value, NodeError<'a>> {
     match Term::try_from(node)? {
         Term::Sequence(seq) => {
@@ -90,9 +87,7 @@ pub fn eval<'a>(
         Term::SeqMix(seq_mix) => {
             let mut key_hits: LinkedList<KeyHit> = LinkedList::new();
             for s in seq_mix.seqs() {
-                let Value::SeqSlice(mut _key_hits) =
-                    eval(s, doc_body, g_beat, value_store, source_cache)?
-                else {
+                let Value::SeqSlice(mut _key_hits) = eval(s, doc_body, g_beat, value_store)? else {
                     return Err(node_err!(
                         s,
                         "seq mix contains something that is not a sequence"
@@ -107,7 +102,7 @@ pub fn eval<'a>(
             for k in inst.keys() {
                 let key = k.key(doc_body)?;
                 let source = k.source()?;
-                match eval(source, doc_body, g_beat, value_store, source_cache)? {
+                match eval(source, doc_body, g_beat, value_store)? {
                     Value::Source(path) => {
                         let _ = key_source_map.insert(key, path);
                     }
@@ -120,14 +115,8 @@ pub fn eval<'a>(
         }
         Term::SeqApp(seq_app) => {
             match (
-                eval(seq_app.left()?, doc_body, g_beat, value_store, source_cache)?,
-                eval(
-                    seq_app.right()?,
-                    doc_body,
-                    g_beat,
-                    value_store,
-                    source_cache,
-                )?,
+                eval(seq_app.left()?, doc_body, g_beat, value_store)?,
+                eval(seq_app.right()?, doc_body, g_beat, value_store)?,
             ) {
                 (Value::Instrument(inst), Value::SeqSlice(key_hits)) => {
                     Ok(Value::Play(inst, key_hits))
@@ -147,17 +136,11 @@ pub fn eval<'a>(
             let ext = value_store
                 .extension_get(name)
                 .ok_or_else(|| node_err!(name_node.node, "extension not defined"))?;
-            let caller_value = eval(
-                ext_app.caller()?,
-                doc_body,
-                g_beat,
-                value_store,
-                source_cache,
-            )?;
+            let caller_value = eval(ext_app.caller()?, doc_body, g_beat, value_store)?;
             let mut arg_values = vec![];
             if let Some(args) = ext_app.args() {
                 for arg in args.all() {
-                    let arg_value = eval(arg, doc_body, g_beat, value_store, source_cache)?;
+                    let arg_value = eval(arg, doc_body, g_beat, value_store)?;
                     arg_values.push(arg_value);
                 }
             }
@@ -168,49 +151,17 @@ pub fn eval<'a>(
         Term::FunctionApp(fun_app) => {
             let name_node = fun_app.name()?;
             let name = name_node.value(doc_body);
-            if name == "file" {
-                let Some(path_node) = fun_app.args().and_then(|a| a.all().pop()) else {
-                    return Err(node_err!(name_node.node, "requires FilePath value as argument"));
-                };
-                let Value::FilePath(path) =
-                    eval(path_node, doc_body, g_beat, value_store, source_cache)?
-                else {
-                    return Err(node_err!(
-                        path_node,
-                        "argument must be a file path: @./file"
-                    ));
-                };
-                let src = if let Some(source) = source_cache.get(&path) {
-                    Buffered::clone(source)
-                } else {
-                    // TODO: this should check relative to the source file not where the server is running!?!
-                    let file = match File::open(&path) {
-                        Ok(file) => file,
-                        Err(err) => {
-                            return Err(node_err!(path_node, "{},\n    for path {}", err, path));
-                        }
-                    };
-                    let source = match Decoder::try_from(file) {
-                        Ok(source) => source.buffered(),
-                        Err(err) => return Err(NodeError::new(node, err.to_string())),
-                    };
-                    source_cache.insert(path.to_owned(), Buffered::clone(&source));
-                    source
-                };
-                return Ok(Value::Source(Box::new(Buffered::clone(&src))))
-            }
             let fun = value_store
                 .function_get(name)
                 .ok_or_else(|| node_err!(name_node.node, "function not defined"))?;
             let mut arg_values = vec![];
             if let Some(args) = fun_app.args() {
                 for arg in args.all() {
-                    let arg_value = eval(arg, doc_body, g_beat, value_store, source_cache)?;
+                    let arg_value = eval(arg, doc_body, g_beat, value_store)?;
                     arg_values.push(arg_value);
                 }
             }
-            let result =
-                fun(arg_values).map_err(|e| node_err!(name_node.node, "{:?}", e))?;
+            let result = fun(arg_values).map_err(|e| node_err!(name_node.node, "{:?}", e))?;
             Ok(result)
         }
     }
