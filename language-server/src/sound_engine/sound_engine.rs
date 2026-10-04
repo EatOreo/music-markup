@@ -1,18 +1,31 @@
 use crate::{
-    Module, NotifyTUI, common::{state::SyncState, util::range_convert}, lsp::lsp::NotifyLSP, sound_engine::{
-        instrument::{BufferedFileCache, Instrument}, se_diagnostics::{error_diagnostics, play_diagnostics}, semantics::{Value, eval}, value_store::ValueStore,
+    Module, NotifyTUI,
+    common::{state::SyncState, util::range_convert},
+    lsp::lsp::NotifyLSP,
+    sound_engine::{
+        instrument::{BufferedFileCache, Instrument},
+        se_diagnostics::{error_diagnostics, play_diagnostics},
+        semantics::{Value, eval},
+        value_store::ValueStore,
     },
 };
 use crossbeam_channel::{Receiver, Sender};
 use rodio::{MixerDeviceSink, Source, source::Zero};
 use std::{
-    cell::RefCell, collections::HashMap, num::NonZero, rc::Rc, thread::{self, JoinHandle}, time::Duration, vec,
+    cell::RefCell,
+    collections::HashMap,
+    num::NonZero,
+    rc::Rc,
+    thread::{self, JoinHandle},
+    time::Duration,
+    vec,
 };
 
 pub enum NotifyEngine {
     Start,
     Stop,
     Shutdown,
+    BPM(u64),
 }
 
 pub fn spawn_sound_engine(
@@ -22,6 +35,7 @@ pub fn spawn_sound_engine(
     tui_sender: Sender<NotifyTUI>,
 ) -> (JoinHandle<()>, Sender<NotifyEngine>) {
     let (s, r) = crossbeam_channel::unbounded();
+    let mut bpm = bpm;
 
     let handler = thread::spawn(move || {
         let _ = tui_sender.send(NotifyTUI::Log(
@@ -34,12 +48,21 @@ pub fn spawn_sound_engine(
             match r.recv() {
                 Ok(NotifyEngine::Start) => {
                     let _ = tui_sender.send(NotifyTUI::Log(Module::SE, "start playing".to_owned()));
-                    if play_loop(&state, bpm, &sink_handle, &lsp_sender, &tui_sender, &r) {
+                    if play_loop(&state, &mut bpm, &sink_handle, &lsp_sender, &tui_sender, &r) {
+                        let _ =
+                            tui_sender.send(NotifyTUI::Log(Module::SE, "shutting down".to_owned()));
                         break;
                     }
                 }
                 Ok(NotifyEngine::Stop) => continue,
-                Ok(NotifyEngine::Shutdown) => break,
+                Ok(NotifyEngine::Shutdown) => {
+                    let _ = tui_sender.send(NotifyTUI::Log(Module::SE, "shutting down".to_owned()));
+                    break;
+                }
+                Ok(NotifyEngine::BPM(new_bpm)) => {
+                    bpm = new_bpm;
+                    let _ = tui_sender.send(NotifyTUI::Log(Module::SE, format!("BPM {}", bpm)));
+                }
                 Err(err) => {
                     let _ = tui_sender.send(NotifyTUI::Log(Module::SE, err.to_string()));
                 }
@@ -52,7 +75,7 @@ pub fn spawn_sound_engine(
 
 fn play_loop(
     state: &SyncState,
-    bpm: u64,
+    bpm: &mut u64,
     sink_handle: &MixerDeviceSink,
     lsp_sender: &Sender<NotifyLSP>,
     tui_sender: &Sender<NotifyTUI>,
@@ -68,10 +91,10 @@ fn play_loop(
     player.append(mixer);
 
     let mut g_beat = 0;
-    let millis_per_beat = Duration::from_micros((60 * 1_000_002) / bpm); // BPM 158
-    let wait_threshold = millis_per_beat - Duration::from_millis(20);
     let mut highlighted_ranges = HashMap::new();
     loop {
+        let millis_per_beat = Duration::from_micros((60 * 1_000_002) / *bpm); // BPM 158
+        let wait_threshold = millis_per_beat - Duration::from_millis(20);
         let beat_starts = millis_per_beat * g_beat;
         if player.get_pos() + wait_threshold > beat_starts {
             // check if sounds to play
@@ -115,7 +138,7 @@ fn play_loop(
                         let mut errors = vec![];
                         for (node, msg) in err.iter() {
                             errors.push((node.range(), format! {"Playtime Error: {}", msg}))
-                        };
+                        }
                         error_diagnostics(uri, &errors, lsp_sender);
                     }
                     _ => error_diagnostics(
@@ -149,14 +172,19 @@ fn play_loop(
             g_beat += 1;
         }
 
-        if let Ok(not) = r.try_recv() {
-            match not {
+        // only one message per loop? else we can do while
+        if let Ok(msg) = r.try_recv() {
+            match msg {
                 NotifyEngine::Start => continue,
                 NotifyEngine::Stop => {
                     let _ = tui_sender.send(NotifyTUI::Log(Module::SE, "stop playing".to_owned()));
                     return false;
                 }
                 NotifyEngine::Shutdown => return true,
+                NotifyEngine::BPM(new_bpm) => {
+                    *bpm = new_bpm;
+                    let _ = tui_sender.send(NotifyTUI::Log(Module::SE, format!("BPM {}", *bpm)));
+                }
             }
         }
     }
