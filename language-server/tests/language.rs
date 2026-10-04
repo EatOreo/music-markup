@@ -106,8 +106,8 @@ fn lang_seq_mix() {
 #[test]
 fn lang_inst() {
     let doc_body = "Inst { 
-                k => file(../samples/kick.wav),
-                // c => file(../samples/clap.wav),
+                k => file(@../samples/kick.wav),
+                // c => file(@../samples/clap.wav),
                 s => sine(440.0),
             }";
     let tree = parse_tree(doc_body);
@@ -123,9 +123,12 @@ fn lang_inst() {
                 .unwrap();
             assert_eq!(kick.key(doc_body).unwrap(), 'k');
             match Term::try_from(kick.source().unwrap()) {
-                Ok(Term::File(file)) => {
-                    assert_eq!(file.path().unwrap().value(doc_body), "../samples/kick.wav")
-                }
+                Ok(Term::File(file)) => match Term::try_from(file.path().unwrap()).unwrap() {
+                    Term::FilePath(file_path) => {
+                        assert_eq!(file_path.path(doc_body).unwrap(), "../samples/kick.wav");
+                    }
+                    _ => assert!(false)
+                },
                 _ => assert!(false),
             }
             let snare = inst
@@ -147,7 +150,7 @@ fn lang_inst() {
 }
 #[test]
 fn lang_seq_app_1() {
-    let doc_body = "Inst { k => file(kick.mp3), } ! |k   |";
+    let doc_body = "Inst { k => file(@kick.mp3), } ! |k   |";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let term: Term = node.try_into().unwrap();
@@ -169,7 +172,7 @@ fn lang_seq_app_1() {
 #[test]
 fn lang_seq_app_2() {
     let doc_body = "Inst {
-                k => file(kick.mp3),
+                k => file(@kick.mp3),
                 s => sine(440.0)
             }
             // apply sequence below
@@ -198,14 +201,17 @@ fn lang_seq_app_2() {
 
 #[test]
 fn lang_file() {
-    let doc_body = "file(kick.mp3)";
+    let doc_body = "file(@kick.mp3)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let term: Term = node.try_into().unwrap();
     match term {
-        Term::File(file) => {
-            assert_eq!(file.path().unwrap().value(doc_body), "kick.mp3");
-        }
+        Term::File(file) => match Term::try_from(file.path().unwrap()).unwrap() {
+            Term::FilePath(file_path) => {
+                assert_eq!(file_path.path(doc_body).unwrap(), "kick.mp3");
+            }
+            _ => assert!(false),
+        },
         _ => assert!(matches!(term, Term::File(_))),
     }
 }
@@ -275,7 +281,7 @@ fn lang_float_negative() {
 
 #[test]
 fn lang_ext() {
-    let doc_body = "file(x).amplify(1.9)";
+    let doc_body = "file(@x).amplify(1.9)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let term: Term = node.try_into().unwrap();
@@ -389,7 +395,7 @@ fn lang_ext_multiple_args() {
 
 #[test]
 fn lang_ext_chained() {
-    let doc_body = "file(x).amplify(1.9).reverb(1,2)";
+    let doc_body = "file(@x).amplify(1.9).reverb(1,2)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let term: Term = node.try_into().unwrap();
@@ -419,6 +425,30 @@ fn lang_ext_chained() {
                 _ => assert!(false),
             }
         }
+        _ => assert!(false),
+    }
+}
+
+#[test]
+fn lang_file_path2() {
+    let doc_body = "@/path_to/file.txt";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let term: Term = node.try_into().unwrap();
+    match term {
+        Term::FilePath(file_path) => assert_eq!(file_path.path(doc_body).unwrap(), "/path_to/file.txt"),
+        _ => assert!(false),
+    }
+}
+
+#[test]
+fn lang_file_path() {
+    let doc_body = "@file.txt";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let term: Term = node.try_into().unwrap();
+    match term {
+        Term::FilePath(file_path) => assert_eq!(file_path.path(doc_body).unwrap(), "file.txt"),
         _ => assert!(false),
     }
 }

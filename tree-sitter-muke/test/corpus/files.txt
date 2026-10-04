@@ -1,0 +1,68 @@
+==================
+FilePath 1
+==================
+@file.txt
+---
+(source_file
+  (file_path)
+)
+==================
+FilePath 2
+==================
+@../../path_to/sound_very_nice.mp3
+---
+(source_file
+  (file_path)
+)
+==================
+FilePath 3
+==================
+@/path_to/hallo/xd
+---
+(source_file
+  (file_path)
+)
+==================
+FilePath illegal
+==================
+@/::b
+---
+(source_file
+  (file_path)
+  (ERROR
+    (UNEXPECTED ':')
+    (hit)
+  )
+)
+==================
+FilePath space error
+==================
+@ file.txt
+---
+(source_file
+  (ERROR
+    (key)
+    (hit)
+    (hit)
+    (hit)
+    (hit)
+    (hit)
+    (hit)
+  )
+)
+==================
+FilePath space error 2
+==================
+@path /file.txt
+---
+(source_file
+  (file_path)
+  (ERROR
+    (UNEXPECTED 'f')
+    (hit)
+    (hit)
+    (hit)
+    (hit)
+    (ext_name)
+  )
+)

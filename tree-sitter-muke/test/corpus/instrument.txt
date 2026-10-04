@@ -1,7 +1,7 @@
 ==================
 Inst 1
 ==================
-Inst {k => file(../samples/kick.mp3),}
+Inst {k => file(@../samples/kick.mp3),}
 ---
 (source_file
   (instrument
@@ -12,9 +12,9 @@ Inst {k => file(../samples/kick.mp3),}
 Inst 2
 ==================
 Inst {
-  k => file(../samples/kick.mp3),
-  c => file(../samples/clap.mp3),
-  // c => file(../samples/clap2.mp3),
+  k => file(@../samples/kick.mp3),
+  c => file(@../samples/clap.mp3),
+  // c => file(@../samples/clap2.mp3),
   s => sine(123.45),
 }
 ---
@@ -29,8 +29,8 @@ Inst {
 Inst missing ","
 ==================
 Inst {
-  k => file(../samples/kick.mp3),
-  c => file(../samples/clap.mp3)
+  k => file(@../samples/kick.mp3),
+  c => file(@../samples/clap.mp3)
   s => sine(123.45),
 }
 ---
@@ -45,7 +45,7 @@ Inst {
 ==================
 Inst error 1 
 ==================
-Inst {k => file(.),
+Inst {k => file(@.),
 ---
 (source_file
   (instrument
@@ -58,9 +58,9 @@ Inst {k => file(.),
 Inst error 2 (the hits are cursed)
 ==================
 Inst {
-  k => file(kick.mp3),
+  k => file(@kick.mp3),
   c => sine(clap.mp3),
-  s => file(123.45),
+  s => file(@123.45),
 }
 ---
 (source_file
@@ -74,9 +74,9 @@ Inst {
 Inst with extension applications
 ==================
 Inst {
-  k => file(../samples/kick.mp3).reverb(10),
-  c => file(../samples/clap.mp3),
-  // c => file(../samples/clap2.mp3).ampify(100),
+  k => file(@../samples/kick.mp3).reverb(10),
+  c => file(@../samples/clap.mp3),
+  // c => file(@../samples/clap2.mp3).ampify(100),
   s => sine(123.45).amplify(),
 }
 ---

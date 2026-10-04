@@ -25,6 +25,7 @@ fn some_value(of_type: &Type) -> Value {
         Type::Playable => Value::Play(NodeInstrument::new(HashMap::new()), LinkedList::new()),
         Type::Source => Value::Source(Box::new(SineWave::new(1.0))),
         Type::Float => Value::Float(1.0),
+        Type::FilePath => Value::FilePath("./samples/test.mp3".to_owned()),
     }
 }
 

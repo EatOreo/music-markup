@@ -63,6 +63,10 @@
         },
         {
           "type": "SYMBOL",
+          "name": "file_path"
+        },
+        {
+          "type": "SYMBOL",
           "name": "ext_application"
         }
       ]
@@ -225,12 +229,9 @@
       ]
     },
     "key": {
-      "type": "TOKEN",
-      "content": {
-        "type": "PATTERN",
-        "value": "[\\p{Ll}\\p{Nd}]",
-        "flags": "u"
-      }
+      "type": "PATTERN",
+      "value": "[\\p{Ll}\\p{Nd}]",
+      "flags": "u"
     },
     "file": {
       "type": "SEQ",
@@ -248,20 +249,13 @@
         },
         {
           "type": "SYMBOL",
-          "name": "file_path"
+          "name": "_term"
         },
         {
           "type": "STRING",
           "value": ")"
         }
       ]
-    },
-    "file_path": {
-      "type": "TOKEN",
-      "content": {
-        "type": "PATTERN",
-        "value": "[a-zA-Z0-9_./-]+"
-      }
     },
     "sine": {
       "type": "SEQ",
@@ -288,11 +282,24 @@
       ]
     },
     "float": {
-      "type": "TOKEN",
-      "content": {
-        "type": "PATTERN",
-        "value": "-?[0-9]+(\\.[0-9]+)?"
-      }
+      "type": "PATTERN",
+      "value": "-?[0-9]+(\\.[0-9]+)?"
+    },
+    "file_path": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "@"
+        },
+        {
+          "type": "IMMEDIATE_TOKEN",
+          "content": {
+            "type": "PATTERN",
+            "value": "[a-zA-Z0-9_./-]+"
+          }
+        }
+      ]
     },
     "sequence_application": {
       "type": "PREC_LEFT",
@@ -323,11 +330,8 @@
           "name": "_term"
         },
         {
-          "type": "TOKEN",
-          "content": {
-            "type": "STRING",
-            "value": "."
-          }
+          "type": "STRING",
+          "value": "."
         },
         {
           "type": "SYMBOL",
@@ -353,11 +357,8 @@
           ]
         },
         {
-          "type": "TOKEN",
-          "content": {
-            "type": "STRING",
-            "value": ")"
-          }
+          "type": "STRING",
+          "value": ")"
         }
       ]
     },

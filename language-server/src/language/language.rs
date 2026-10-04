@@ -10,6 +10,7 @@ pub enum Term<'a> {
     File(NodeWrap<'a, File>),
     Sine(NodeWrap<'a, Sine>),
     Float(NodeWrap<'a, Float>),
+    FilePath(NodeWrap<'a, FilePath>),
     ExtApp(NodeWrap<'a, ExtApplication>),
 }
 
@@ -27,6 +28,7 @@ impl<'a> TryFrom<Node<'a>> for Term<'a> {
             "file" => Ok(Term::File(NodeWrap::<'a, File>::new(node))),
             "sine" => Ok(Term::Sine(NodeWrap::<'a, Sine>::new(node))),
             "float" => Ok(Term::Float(NodeWrap::<'a, Float>::new(node))),
+            "file_path" => Ok(Term::FilePath(NodeWrap::<'a, FilePath>::new(node))),
             "ext_application" => Ok(Term::ExtApp(NodeWrap::<'a, ExtApplication>::new(node))),
             unimplemented => Err(node_err!(
                 node,
@@ -151,10 +153,9 @@ impl<'a> NodeWrap<'a, InstrumentKey> {
 }
 pub struct File {}
 impl<'a> NodeWrap<'a, File> {
-    pub fn path(&self) -> Result<NodeWrap<'a, FilePath>, NodeError<'a>> {
+    pub fn path(&self) -> Result<Node<'a>, NodeError<'a>> {
         self.node
             .named_child(0)
-            .map(|p| NodeWrap::<'a, FilePath>::new(p))
             .ok_or_else(|| {
                 node_err!(
                     self.node,
@@ -165,8 +166,8 @@ impl<'a> NodeWrap<'a, File> {
 }
 pub struct FilePath {}
 impl<'a> NodeWrap<'a, FilePath> {
-    pub fn value<'b>(&self, doc_body: &'b str) -> &'b str {
-        &doc_body[self.node.byte_range()]
+    pub fn path<'b>(&self, doc_body: &'b str) -> Result<&'b str, NodeError<'a>> {
+        Ok(&doc_body[self.node.byte_range()][1..])
     }
 }
 pub struct Sine {}
@@ -175,7 +176,7 @@ impl<'a> NodeWrap<'a, Sine> {
         self.node.named_child(0).ok_or_else(|| {
             node_err!(
                 self.node,
-                "Parse Error: file constructor has no frequency term!"
+                "Parse Error: sine constructor has no frequency term!"
             )
         })
     }

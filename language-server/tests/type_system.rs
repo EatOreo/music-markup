@@ -138,7 +138,7 @@ fn type_playable_hit_key_not_in_inst_error() {
 
 #[test]
 fn type_file() {
-    let doc_body = "file(../files/bob.mp3)";
+    let doc_body = "file(@../files/bob.mp3)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
@@ -268,4 +268,15 @@ fn type_inst_with_exts() {
     } else {
         assert!(false);
     }
+}
+
+#[test]
+fn type_file_path() {
+    let doc_body = "@./bob.mp3";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    assert!(matches!(
+        types(node, doc_body, &TypeContext::default()),
+        Ok(Type::FilePath)
+    ));
 }

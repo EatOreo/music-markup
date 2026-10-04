@@ -25,6 +25,7 @@ export default grammar({
       $.file,
       $.sine,
       $.float,
+      $.file_path,
       $.ext_application,
     ),
 
@@ -38,17 +39,17 @@ export default grammar({
 
     instrument: $ => seq('Inst', '{', repeat(seq($.instrument_key, ',')), '}'),
     instrument_key: $ => seq($.key, '=>', $._term),
-    key: _ => token(/[\p{Ll}\p{Nd}]/u),
+    key: _ => /[\p{Ll}\p{Nd}]/u,
 
-    file: $ => seq('file', token.immediate('('), $.file_path, ')'),
-    file_path: _ => token(/[a-zA-Z0-9_./-]+/),
+    file: $ => seq('file', token.immediate('('), $._term, ')'),
     sine: $ => seq('sine', token.immediate('('), $._term, ')'),
 
-    float: _ => token(/-?[0-9]+(\.[0-9]+)?/),
+    float: _ => /-?[0-9]+(\.[0-9]+)?/,
+    file_path: _ => seq('@', token.immediate(/[a-zA-Z0-9_./-]+/)),
 
     sequence_application: $ => prec.left(1, seq($._term, '!', $._term)),
 
-    ext_application: $ => seq($._term, token('.'), $.ext_name, token.immediate('('), optional($.args), token(')')),
+    ext_application: $ => seq($._term, '.', $.ext_name, token.immediate('('), optional($.args), ')'),
     ext_name: _ => token.immediate(/[A-Za-z_][A-Za-z0-9_]*/),
     args: $ => seq($._term, repeat(seq(',', $._term)))
   }

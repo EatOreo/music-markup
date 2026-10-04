@@ -1,7 +1,7 @@
 ==================
 File
 ==================
-file(../../files/file.ext)
+file(@../../files/file.ext)
 ---
 (source_file
   (file 
@@ -24,7 +24,11 @@ File empty error
 file()
 ---
 (source_file
-  (ERROR)
+  (file
+    (sequence
+      (MISSING "|")
+    )
+  )
 )
 ==================
 Sine empty error
@@ -37,12 +41,14 @@ sine()
 ==================
 File space error
 ==================
-file (..)
+file (@..)
 ---
 (source_file
   (ERROR
     (UNEXPECTED '(')
   )
+  (file_path)
+  (ERROR)
 )
 ==================
 Sine space error
@@ -60,7 +66,7 @@ sine  (999)
 ==================
 Extension 1
 ==================
-file(.).amplify(10.3)
+file(@.).amplify(10.3)
 ---
 (source_file
   (ext_application 
@@ -72,7 +78,7 @@ file(.).amplify(10.3)
 ==================
 Extension no arguments
 ==================
-file(file.mp3).amplify()
+file(@file.mp3).amplify()
 ---
 (source_file
   (ext_application 
@@ -83,7 +89,7 @@ file(file.mp3).amplify()
 ==================
 Extension multiple arguments
 ==================
-file(.).amplify(10.3, |x |, -3.10)
+file(@.).amplify(10.3, |x |, -3.10)
 ---
 (source_file
   (ext_application 
@@ -120,7 +126,7 @@ sine(10).amplify(10.3, sine(9).reverb(10))
 ==================
 Extension chained
 ==================
-file(.)
+file(@.)
   .amplify(10.3, 2)
   .skip_secs(1)
   .reverb()

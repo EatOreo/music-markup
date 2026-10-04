@@ -14,6 +14,7 @@ pub enum Type {
     Playable,
     Source,
     Float,
+    FilePath,
 }
 
 impl Display for Type {
@@ -34,6 +35,7 @@ impl Display for Type {
             Type::Playable => write!(f, "Playable"),
             Type::Source => write!(f, "Source"),
             Type::Float => write!(f, "Float"),
+            Type::FilePath => write!(f, "FilePath"),
         }
     }
 }
@@ -208,6 +210,7 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
         }
 
         Term::Float(_) => Ok(Type::Float),
+        Term::FilePath(_) => Ok(Type::FilePath),
         Term::ExtApp(ext_app) => {
             let name_node = ext_app.name()?;
             let name = name_node.value(doc_body);

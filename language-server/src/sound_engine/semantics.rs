@@ -17,6 +17,7 @@ pub enum Value {
     Instrument(NodeInstrument),
     Source(SourceBox),
     Float(f32),
+    FilePath(String),
 }
 
 #[derive(Clone, Copy)]
@@ -136,15 +137,17 @@ pub fn eval<'a>(
         }
         Term::File(file) => {
             let path_node = file.path()?;
-            let path = path_node.value(doc_body);
-            let src = if let Some(source) = source_cache.get(path) {
+            let Value::FilePath(path) = eval(path_node, doc_body, g_beat, value_store, source_cache)? else {
+                return Err(node_err!(path_node, "argument must be a file path: @./file"))
+            };
+            let src = if let Some(source) = source_cache.get(&path) {
                 Buffered::clone(source)
             } else {
                 // TODO: this should check relative to the source file not where the server is running!?!
                 let file = match File::open(&path) {
                     Ok(file) => file,
                     Err(err) => {
-                        return Err(node_err!(path_node.node, "{},\n    for path {}", err, path));
+                        return Err(node_err!(path_node, "{},\n    for path {}", err, path));
                     }
                 };
                 let source = match Decoder::try_from(file) {
@@ -169,6 +172,11 @@ pub fn eval<'a>(
             }
         }
         Term::Float(float) => Ok(Value::Float(float.value(doc_body)?)),
+        Term::FilePath(file_path) => {
+            // TODO: in future the File value could hold an actual file and use asset manager crate to cache?
+            let path = file_path.path(doc_body)?;
+            Ok(Value::FilePath(path.to_owned()))
+        },
         Term::ExtApp(ext_app) => {
             let name_node = ext_app.name()?;
             let name = name_node.value(doc_body);

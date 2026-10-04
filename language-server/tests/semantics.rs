@@ -602,3 +602,21 @@ fn eval_mix_source_chained() {
         _ => assert!(false),
     }
 }
+
+#[test]
+fn eval_file_path() {
+    let doc_body = "@bob_file.mp3";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let mut buffered_file_source_cache = HashMap::new();
+    let Ok(Value::FilePath(file_path)) = eval(
+        node,
+        doc_body,
+        &0,
+        &ValueStore::default(),
+        &mut buffered_file_source_cache,
+    ) else {
+        panic!("is not FilePath value")
+    };
+    assert_eq!(file_path, "bob_file.mp3");
+}
