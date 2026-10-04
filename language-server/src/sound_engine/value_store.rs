@@ -125,7 +125,7 @@ impl ValueStore {
                         )))
                     } else {
                         Err(anyhow!(
-                            "sine constructor argument must be positive Float value"
+                            "triangle constructor argument must be positive Float value"
                         ))
                     }
                 }),
