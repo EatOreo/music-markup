@@ -17,6 +17,7 @@ pub enum NotifyEngine {
 
 pub fn spawn_sound_engine(
     state: SyncState,
+    bpm: u64,
     lsp_sender: Sender<NotifyLSP>,
     tui_sender: Sender<NotifyTUI>,
 ) -> (JoinHandle<()>, Sender<NotifyEngine>) {
@@ -33,7 +34,7 @@ pub fn spawn_sound_engine(
             match r.recv() {
                 Ok(NotifyEngine::Start) => {
                     let _ = tui_sender.send(NotifyTUI::Log(Module::SE, "start playing".to_owned()));
-                    if play_loop(&state, &sink_handle, &lsp_sender, &tui_sender, &r) {
+                    if play_loop(&state, bpm, &sink_handle, &lsp_sender, &tui_sender, &r) {
                         break;
                     }
                 }
@@ -51,6 +52,7 @@ pub fn spawn_sound_engine(
 
 fn play_loop(
     state: &SyncState,
+    bpm: u64,
     sink_handle: &MixerDeviceSink,
     lsp_sender: &Sender<NotifyLSP>,
     tui_sender: &Sender<NotifyTUI>,
@@ -66,7 +68,7 @@ fn play_loop(
     player.append(mixer);
 
     let mut g_beat = 0;
-    let millis_per_beat = Duration::from_micros((60 * 1_000_002) / 158); // BPM 158
+    let millis_per_beat = Duration::from_micros((60 * 1_000_002) / bpm); // BPM 158
     let wait_threshold = millis_per_beat - Duration::from_millis(20);
     let mut highlighted_ranges = HashMap::new();
     loop {

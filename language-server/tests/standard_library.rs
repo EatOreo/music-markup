@@ -33,7 +33,7 @@ fn some_value(of_type: &Type) -> Value {
         Type::Playable => Value::Play(NodeInstrument::new(HashMap::new()), LinkedList::new()),
         Type::Source => Value::Source(Box::new(SineWave::new(1.0))),
         Type::Float => Value::Float(1.0),
-        Type::FilePath => Value::FilePath("../samples/NY_PREKICK.wav".to_owned()),
+        Type::FilePath => Value::FilePath("../samples/NY_PREKICK.wav".to_owned()), // depends on file existing!
     }
 }
 
@@ -56,7 +56,7 @@ fn display_args(args: Vec<Value>) -> String {
 }
 
 // tests soundness of the std lib extensions
-// given well typed arguments a function should always evaluate to a well typed value
+// given well typed arguments a function should always evaluate to a well typed value or runtime error
 #[test]
 fn default_value_store_matches_type_context_extensions() {
     let type_context = TypeContext::default();
@@ -86,6 +86,12 @@ fn default_value_store_matches_type_context_extensions() {
             display_args(args.collect())
         )
     }
+}
+
+#[test]
+fn default_value_store_matches_type_context_functions() {
+    let type_context = TypeContext::default();
+    let value_store = ValueStore::default(&Rc::new(RefCell::new(HashMap::new())));
 
     for fun in StdLibFunctions::iter() {
         let type_signature = type_context.function_get(fun.name()).unwrap();

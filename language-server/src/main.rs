@@ -12,19 +12,29 @@ use ratatui::{DefaultTerminal, Frame};
 use std::sync::Arc;
 use std::time::Duration;
 
+use clap::Parser;
+
+#[derive(Parser, Debug)]
+#[command(version = "0.1.0", about = "muke music markup language")]
+struct Args {
+  #[arg(long, default_value_t = 158)]
+  bpm: u64,
+}
+
 fn main() -> color_eyre::Result<()> {
     color_eyre::install()?;
-    ratatui::run(app)?;
+    ratatui::run(|t| app(t))?;
     Ok(())
 }
 
 fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
+    let args = Args::parse();
     let (s, r) = crossbeam_channel::unbounded();
     let (lsp_connection, _io_thread) = Connection::connect("localhost:8053")?;
     let (_lsp_thread_handler, state, lsp_sender) =
         spawn_lsp(lsp_connection, s.clone()).unwrap();
     let (_sound_engine_thread_handler, se_sender) =
-        spawn_sound_engine(Arc::clone(&state), lsp_sender, s);
+        spawn_sound_engine(Arc::clone(&state), args.bpm, lsp_sender, s);
 
     let mut playing = false;
     let mut logs = vec!["TUI: tui started".to_owned()];
@@ -33,7 +43,7 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
     loop {
         {
             let state = state.read().unwrap();
-            terminal.draw(|frame| render(frame, &state, playing, &logs))?;
+            terminal.draw(|frame| render(frame, &state, playing, &logs, &args))?;
         }
 
         if crossterm::event::poll(Duration::from_millis(100))?
@@ -69,7 +79,7 @@ fn app(terminal: &mut DefaultTerminal) -> std::io::Result<()> {
     // _io_thread.join().unwrap();
 }
 
-fn render(frame: &mut Frame, state: &ServerState, playing: bool, logs: &Vec<String>) {
+fn render(frame: &mut Frame, state: &ServerState, playing: bool, logs: &Vec<String>, args: &Args) {
     let [left, right] = Layout::horizontal([Constraint::Fill(1); 2])
         .spacing(Spacing::Overlap(1))
         .areas(frame.area());
@@ -93,7 +103,9 @@ fn render(frame: &mut Frame, state: &ServerState, playing: bool, logs: &Vec<Stri
     let top_right_block = Block::bordered()
         .title("BPM?")
         .merge_borders(MergeStrategy::Exact);
-    {}
+    {
+        frame.render_widget(format!("{}", args.bpm), top_right_block.inner(top_right));
+    }
     frame.render_widget(top_right_block, top_right);
 
     let bottom_right_block = Block::bordered()
