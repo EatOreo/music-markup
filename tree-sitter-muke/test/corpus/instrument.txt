@@ -5,7 +5,7 @@ Inst {k => file(@../samples/kick.mp3),}
 ---
 (source_file
   (instrument
-    (instrument_key (key) (file (file_path)))
+    (instrument_key (key) (function_application (function_name) (function_args (file_path))))
   )
 )
 ==================
@@ -20,9 +20,9 @@ Inst {
 ---
 (source_file
   (instrument
-    (instrument_key (key) (file (file_path)))
-    (instrument_key (key) (file (file_path)))
-    (instrument_key (key) (sine (float)))
+    (instrument_key (key) (function_application (function_name) (function_args (file_path))))
+    (instrument_key (key) (function_application (function_name) (function_args (file_path))))
+    (instrument_key (key) (function_application (function_name) (function_args (float))))
   )
 )
 ==================
@@ -36,10 +36,10 @@ Inst {
 ---
 (source_file
   (instrument
-    (instrument_key (key) (file (file_path)))
-    (instrument_key (key) (file (file_path)))
+    (instrument_key (key) (function_application (function_name) (function_args (file_path))))
+    (instrument_key (key) (function_application (function_name) (function_args (file_path))))
     (MISSING ",")
-    (instrument_key (key) (sine (float)))
+    (instrument_key (key) (function_application (function_name) (function_args (float))))
   )
 )
 ==================
@@ -49,25 +49,25 @@ Inst {k => file(@.),
 ---
 (source_file
   (instrument
-    (instrument_key (key) (file (file_path)))
+    (instrument_key (key) (function_application (function_name) (function_args (file_path))))
     (MISSING "}")
   )
 )
 
 ==================
-Inst error 2 (the hits are cursed)
+Inst parse 2 (type-errored though)
 ==================
 Inst {
   k => file(@kick.mp3),
-  c => sine(clap.mp3),
+  c => sine(@clap.mp3),
   s => file(@123.45),
 }
 ---
 (source_file
   (instrument
-    (instrument_key (key) (file (file_path)))
-    (ERROR (key) (hit) (hit) (hit) (hit) (hit) (hit) (hit))
-    (instrument_key (key) (file (file_path)))
+    (instrument_key (key) (function_application (function_name) (function_args (file_path))))
+    (instrument_key (key) (function_application (function_name) (function_args (file_path))))
+    (instrument_key (key) (function_application (function_name) (function_args (file_path))))
   )
 )
 ==================
@@ -84,12 +84,12 @@ Inst {
   (instrument
     (instrument_key (key) 
       (ext_application 
-        (file (file_path))
+        (function_application (function_name) (function_args (file_path)))
         (ext_name)
-        (args (float))
+        (function_args (float))
       )
     )
-    (instrument_key (key) (file (file_path)))
-    (instrument_key (key) (ext_application (sine (float)) (ext_name)))
+    (instrument_key (key) (function_application (function_name) (function_args (file_path))))
+    (instrument_key (key) (ext_application (function_application (function_name) (function_args (float))) (ext_name)))
   )
 )

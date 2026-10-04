@@ -1,7 +1,7 @@
 use rpds::HashTrieMap;
 use strum::IntoEnumIterator;
 
-use crate::language::{standard_library::StdLibExtensions, type_system::Type};
+use crate::language::{standard_library::{StdLibExtensions, StdLibFunctions}, type_system::Type};
 
 pub struct ExtensionTypeSignature {
     pub caller: Type,
@@ -9,8 +9,14 @@ pub struct ExtensionTypeSignature {
     pub returns: Type,
 }
 
+pub struct FunctionTypeSignature {
+    pub args: Vec<Type>,
+    pub returns: Type,
+}
+
 pub struct TypeContext {
     extensions: HashTrieMap<String, ExtensionTypeSignature>,
+    functions: HashTrieMap<String, FunctionTypeSignature>,
 }
 
 impl TypeContext {
@@ -19,7 +25,10 @@ impl TypeContext {
     }
     pub fn extension_add(&self, name: String, type_signature: ExtensionTypeSignature) -> Self {
         let extensions = self.extensions.insert(name, type_signature);
-        TypeContext { extensions }
+        TypeContext { extensions, functions: self.functions.clone() }
+    }
+    pub fn function_get(&self, name: &str) -> Option<&FunctionTypeSignature> {
+        self.functions.get(name)
     }
     pub fn default() -> Self {
         let mut extensions = HashTrieMap::new();
@@ -48,6 +57,16 @@ impl TypeContext {
             };
             extensions.insert_mut(ext.name().to_owned(), type_signature);
         }
-        TypeContext { extensions }
+        let mut functions = HashTrieMap::new();
+        for fun in StdLibFunctions::iter() {
+            let type_signature = match fun {
+                StdLibFunctions::SourceSineWave => FunctionTypeSignature {
+                    args: vec![Type::Float],
+                    returns: Type::Source,
+                },
+            };
+            functions.insert_mut(fun.name().to_owned(), type_signature);
+        }
+        TypeContext { extensions, functions }
     }
 }

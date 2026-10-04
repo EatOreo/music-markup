@@ -75,7 +75,7 @@ fn eval_sine_zero_arg_error() {
     ) else {
         panic!("eval allows negative sine wave frequency")
     };
-    assert!(err.iter().any(|(n, _)| n.start_position().column == 5));
+    assert!(err.iter().any(|(n, _)| n.start_position().column == 0));
 }
 
 #[test]
@@ -93,7 +93,7 @@ fn eval_sine_neg_arg_error() {
     ) else {
         panic!("eval allows negative sine wave frequency")
     };
-    assert!(err.iter().any(|(n, _)| n.start_position().column == 5));
+    assert!(err.iter().any(|(n, _)| n.start_position().column == 0));
 }
 
 #[test]

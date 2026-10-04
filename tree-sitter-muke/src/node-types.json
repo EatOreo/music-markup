@@ -1,52 +1,5 @@
 [
   {
-    "type": "args",
-    "named": true,
-    "fields": {},
-    "children": {
-      "multiple": true,
-      "required": true,
-      "types": [
-        {
-          "type": "ext_application",
-          "named": true
-        },
-        {
-          "type": "file",
-          "named": true
-        },
-        {
-          "type": "file_path",
-          "named": true
-        },
-        {
-          "type": "float",
-          "named": true
-        },
-        {
-          "type": "instrument",
-          "named": true
-        },
-        {
-          "type": "seq_mix",
-          "named": true
-        },
-        {
-          "type": "sequence",
-          "named": true
-        },
-        {
-          "type": "sequence_application",
-          "named": true
-        },
-        {
-          "type": "sine",
-          "named": true
-        }
-      ]
-    }
-  },
-  {
     "type": "bar",
     "named": true,
     "fields": {},
@@ -78,10 +31,6 @@
       "required": true,
       "types": [
         {
-          "type": "args",
-          "named": true
-        },
-        {
           "type": "ext_application",
           "named": true
         },
@@ -90,15 +39,19 @@
           "named": true
         },
         {
-          "type": "file",
-          "named": true
-        },
-        {
           "type": "file_path",
           "named": true
         },
         {
           "type": "float",
+          "named": true
+        },
+        {
+          "type": "function_application",
+          "named": true
+        },
+        {
+          "type": "function_args",
           "named": true
         },
         {
@@ -115,57 +68,6 @@
         },
         {
           "type": "sequence_application",
-          "named": true
-        },
-        {
-          "type": "sine",
-          "named": true
-        }
-      ]
-    }
-  },
-  {
-    "type": "file",
-    "named": true,
-    "fields": {},
-    "children": {
-      "multiple": false,
-      "required": true,
-      "types": [
-        {
-          "type": "ext_application",
-          "named": true
-        },
-        {
-          "type": "file",
-          "named": true
-        },
-        {
-          "type": "file_path",
-          "named": true
-        },
-        {
-          "type": "float",
-          "named": true
-        },
-        {
-          "type": "instrument",
-          "named": true
-        },
-        {
-          "type": "seq_mix",
-          "named": true
-        },
-        {
-          "type": "sequence",
-          "named": true
-        },
-        {
-          "type": "sequence_application",
-          "named": true
-        },
-        {
-          "type": "sine",
           "named": true
         }
       ]
@@ -175,6 +77,68 @@
     "type": "file_path",
     "named": true,
     "fields": {}
+  },
+  {
+    "type": "function_application",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "function_args",
+          "named": true
+        },
+        {
+          "type": "function_name",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "function_args",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "ext_application",
+          "named": true
+        },
+        {
+          "type": "file_path",
+          "named": true
+        },
+        {
+          "type": "float",
+          "named": true
+        },
+        {
+          "type": "function_application",
+          "named": true
+        },
+        {
+          "type": "instrument",
+          "named": true
+        },
+        {
+          "type": "seq_mix",
+          "named": true
+        },
+        {
+          "type": "sequence",
+          "named": true
+        },
+        {
+          "type": "sequence_application",
+          "named": true
+        }
+      ]
+    }
   },
   {
     "type": "instrument",
@@ -204,15 +168,15 @@
           "named": true
         },
         {
-          "type": "file",
-          "named": true
-        },
-        {
           "type": "file_path",
           "named": true
         },
         {
           "type": "float",
+          "named": true
+        },
+        {
+          "type": "function_application",
           "named": true
         },
         {
@@ -234,10 +198,6 @@
         {
           "type": "sequence_application",
           "named": true
-        },
-        {
-          "type": "sine",
-          "named": true
         }
       ]
     }
@@ -255,15 +215,15 @@
           "named": true
         },
         {
-          "type": "file",
-          "named": true
-        },
-        {
           "type": "file_path",
           "named": true
         },
         {
           "type": "float",
+          "named": true
+        },
+        {
+          "type": "function_application",
           "named": true
         },
         {
@@ -280,10 +240,6 @@
         },
         {
           "type": "sequence_application",
-          "named": true
-        },
-        {
-          "type": "sine",
           "named": true
         }
       ]
@@ -317,15 +273,15 @@
           "named": true
         },
         {
-          "type": "file",
-          "named": true
-        },
-        {
           "type": "file_path",
           "named": true
         },
         {
           "type": "float",
+          "named": true
+        },
+        {
+          "type": "function_application",
           "named": true
         },
         {
@@ -342,57 +298,6 @@
         },
         {
           "type": "sequence_application",
-          "named": true
-        },
-        {
-          "type": "sine",
-          "named": true
-        }
-      ]
-    }
-  },
-  {
-    "type": "sine",
-    "named": true,
-    "fields": {},
-    "children": {
-      "multiple": false,
-      "required": true,
-      "types": [
-        {
-          "type": "ext_application",
-          "named": true
-        },
-        {
-          "type": "file",
-          "named": true
-        },
-        {
-          "type": "file_path",
-          "named": true
-        },
-        {
-          "type": "float",
-          "named": true
-        },
-        {
-          "type": "instrument",
-          "named": true
-        },
-        {
-          "type": "seq_mix",
-          "named": true
-        },
-        {
-          "type": "sequence",
-          "named": true
-        },
-        {
-          "type": "sequence_application",
-          "named": true
-        },
-        {
-          "type": "sine",
           "named": true
         }
       ]
@@ -412,15 +317,15 @@
           "named": true
         },
         {
-          "type": "file",
-          "named": true
-        },
-        {
           "type": "file_path",
           "named": true
         },
         {
           "type": "float",
+          "named": true
+        },
+        {
+          "type": "function_application",
           "named": true
         },
         {
@@ -437,10 +342,6 @@
         },
         {
           "type": "sequence_application",
-          "named": true
-        },
-        {
-          "type": "sine",
           "named": true
         }
       ]
@@ -487,11 +388,11 @@
     "named": true
   },
   {
-    "type": "file",
-    "named": false
+    "type": "float",
+    "named": true
   },
   {
-    "type": "float",
+    "type": "function_name",
     "named": true
   },
   {
@@ -505,10 +406,6 @@
   {
     "type": "pause",
     "named": true
-  },
-  {
-    "type": "sine",
-    "named": false
   },
   {
     "type": "sustain",

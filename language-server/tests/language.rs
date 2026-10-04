@@ -123,7 +123,7 @@ fn lang_inst() {
                 .unwrap();
             assert_eq!(kick.key(doc_body).unwrap(), 'k');
             match Term::try_from(kick.source().unwrap()) {
-                Ok(Term::File(file)) => match Term::try_from(file.path().unwrap()).unwrap() {
+                Ok(Term::FunctionApp(fun_app)) => match Term::try_from(fun_app.args().unwrap().all().pop().unwrap()).unwrap() {
                     Term::FilePath(file_path) => {
                         assert_eq!(file_path.path(doc_body).unwrap(), "../samples/kick.wav");
                     }
@@ -138,7 +138,7 @@ fn lang_inst() {
                 .unwrap();
             assert_eq!(snare.key(doc_body).unwrap(), 's');
             match Term::try_from(snare.source().unwrap()) {
-                Ok(Term::Sine(sine)) => match Term::try_from(sine.frequency().unwrap()) {
+                Ok(Term::FunctionApp(fun_app)) => match Term::try_from(fun_app.args().unwrap().all().pop().unwrap()) {
                     Ok(Term::Float(float)) => assert_eq!(float.value(doc_body).unwrap(), 440.0),
                     _ => assert!(false),
                 },
@@ -206,13 +206,13 @@ fn lang_file() {
     let node = tree.root_node().named_child(0).unwrap();
     let term: Term = node.try_into().unwrap();
     match term {
-        Term::File(file) => match Term::try_from(file.path().unwrap()).unwrap() {
+        Term::FunctionApp(fun_app) => match Term::try_from(fun_app.args().unwrap().all().pop().unwrap()).unwrap() {
             Term::FilePath(file_path) => {
                 assert_eq!(file_path.path(doc_body).unwrap(), "kick.mp3");
             }
             _ => assert!(false),
         },
-        _ => assert!(matches!(term, Term::File(_))),
+        _ => assert!(matches!(term, Term::FunctionApp(_))),
     }
 }
 
@@ -223,11 +223,11 @@ fn lang_sine() {
     let node = tree.root_node().named_child(0).unwrap();
     let term: Term = node.try_into().unwrap();
     match term {
-        Term::Sine(sine) => match Term::try_from(sine.frequency().unwrap()) {
+        Term::FunctionApp(fun_app) => match Term::try_from(fun_app.args().unwrap().all().pop().unwrap()) {
             Ok(Term::Float(float)) => assert_eq!(float.value(doc_body).unwrap(), 456.998),
             _ => assert!(false),
         },
-        _ => assert!(matches!(term, Term::Sine(_))),
+        _ => assert!(matches!(term, Term::FunctionApp(_))),
     }
 }
 
@@ -289,7 +289,7 @@ fn lang_ext() {
         Term::ExtApp(ext_app) => {
             assert!(matches!(
                 Term::try_from(ext_app.caller().unwrap()).unwrap(),
-                Term::File(_)
+                Term::FunctionApp(_)
             ));
             assert_eq!(ext_app.args().unwrap().all().len(), 1);
             match Term::try_from(ext_app.args().unwrap().at(0).unwrap()).unwrap() {
@@ -355,7 +355,7 @@ fn lang_ext_empty_args() {
         Term::ExtApp(ext_app) => {
             assert!(matches!(
                 Term::try_from(ext_app.caller().unwrap()).unwrap(),
-                Term::Sine(_)
+                Term::FunctionApp(_)
             ));
             assert!(matches!(ext_app.args(), None));
         }
@@ -373,7 +373,7 @@ fn lang_ext_multiple_args() {
         Term::ExtApp(ext_app) => {
             assert!(matches!(
                 Term::try_from(ext_app.caller().unwrap()).unwrap(),
-                Term::Sine(_)
+                Term::FunctionApp(_)
             ));
             assert_eq!(ext_app.args().unwrap().all().len(), 3);
             match Term::try_from(ext_app.args().unwrap().at(0).unwrap()).unwrap() {
@@ -405,7 +405,7 @@ fn lang_ext_chained() {
                 Term::ExtApp(ext_app) => {
                     assert!(matches!(
                         Term::try_from(ext_app.caller().unwrap()).unwrap(),
-                        Term::File(_)
+                        Term::FunctionApp(_)
                     ));
                     assert_eq!(ext_app.args().unwrap().all().len(), 1);
                     match Term::try_from(ext_app.args().unwrap().at(0).unwrap()).unwrap() {

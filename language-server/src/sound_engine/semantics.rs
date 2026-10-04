@@ -3,7 +3,7 @@ use crate::language::language::{Beat, NodeWrap, Term};
 use crate::node_err;
 use crate::sound_engine::instrument::{BufferedFileCache, NodeInstrument, SourceBox};
 use crate::sound_engine::value_store::ValueStore;
-use rodio::source::{Buffered, SineWave};
+use rodio::source::{Buffered};
 use rodio::{Decoder, Source};
 use std::collections::HashMap;
 use std::fs::File;
@@ -135,48 +135,12 @@ pub fn eval<'a>(
                 _ => Err(node_err!(node, "not a valid sequence application")),
             }
         }
-        Term::File(file) => {
-            let path_node = file.path()?;
-            let Value::FilePath(path) = eval(path_node, doc_body, g_beat, value_store, source_cache)? else {
-                return Err(node_err!(path_node, "argument must be a file path: @./file"))
-            };
-            let src = if let Some(source) = source_cache.get(&path) {
-                Buffered::clone(source)
-            } else {
-                // TODO: this should check relative to the source file not where the server is running!?!
-                let file = match File::open(&path) {
-                    Ok(file) => file,
-                    Err(err) => {
-                        return Err(node_err!(path_node, "{},\n    for path {}", err, path));
-                    }
-                };
-                let source = match Decoder::try_from(file) {
-                    Ok(source) => source.buffered(),
-                    Err(err) => return Err(NodeError::new(node, err.to_string())),
-                };
-                source_cache.insert(path.to_owned(), Buffered::clone(&source));
-                source
-            };
-            Ok(Value::Source(Box::new(Buffered::clone(&src))))
-        }
-        Term::Sine(sine) => {
-            let freq = sine.frequency()?;
-            match eval(freq, doc_body, g_beat, value_store, source_cache)? {
-                Value::Float(float) if float > 0.0 => {
-                    Ok(Value::Source(Box::new(SineWave::new(float).amplify(0.08))))
-                }
-                _ => Err(node_err!(
-                    freq,
-                    "sine constructor argument must be positive Float value"
-                )),
-            }
-        }
         Term::Float(float) => Ok(Value::Float(float.value(doc_body)?)),
         Term::FilePath(file_path) => {
             // TODO: in future the File value could hold an actual file and use asset manager crate to cache?
             let path = file_path.path(doc_body)?;
             Ok(Value::FilePath(path.to_owned()))
-        },
+        }
         Term::ExtApp(ext_app) => {
             let name_node = ext_app.name()?;
             let name = name_node.value(doc_body);
@@ -199,6 +163,54 @@ pub fn eval<'a>(
             }
             let result =
                 ext(caller_value, arg_values).map_err(|e| node_err!(name_node.node, "{:?}", e))?;
+            Ok(result)
+        }
+        Term::FunctionApp(fun_app) => {
+            let name_node = fun_app.name()?;
+            let name = name_node.value(doc_body);
+            if name == "file" {
+                let Some(path_node) = fun_app.args().and_then(|a| a.all().pop()) else {
+                    return Err(node_err!(name_node.node, "requires FilePath value as argument"));
+                };
+                let Value::FilePath(path) =
+                    eval(path_node, doc_body, g_beat, value_store, source_cache)?
+                else {
+                    return Err(node_err!(
+                        path_node,
+                        "argument must be a file path: @./file"
+                    ));
+                };
+                let src = if let Some(source) = source_cache.get(&path) {
+                    Buffered::clone(source)
+                } else {
+                    // TODO: this should check relative to the source file not where the server is running!?!
+                    let file = match File::open(&path) {
+                        Ok(file) => file,
+                        Err(err) => {
+                            return Err(node_err!(path_node, "{},\n    for path {}", err, path));
+                        }
+                    };
+                    let source = match Decoder::try_from(file) {
+                        Ok(source) => source.buffered(),
+                        Err(err) => return Err(NodeError::new(node, err.to_string())),
+                    };
+                    source_cache.insert(path.to_owned(), Buffered::clone(&source));
+                    source
+                };
+                return Ok(Value::Source(Box::new(Buffered::clone(&src))))
+            }
+            let fun = value_store
+                .function_get(name)
+                .ok_or_else(|| node_err!(name_node.node, "function not defined"))?;
+            let mut arg_values = vec![];
+            if let Some(args) = fun_app.args() {
+                for arg in args.all() {
+                    let arg_value = eval(arg, doc_body, g_beat, value_store, source_cache)?;
+                    arg_values.push(arg_value);
+                }
+            }
+            let result =
+                fun(arg_values).map_err(|e| node_err!(name_node.node, "{:?}", e))?;
             Ok(result)
         }
     }

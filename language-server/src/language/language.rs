@@ -7,11 +7,10 @@ pub enum Term<'a> {
     SeqMix(NodeWrap<'a, SeqMix>),
     Instrument(NodeWrap<'a, Instrument>),
     SeqApp(NodeWrap<'a, SequenceApplication>),
-    File(NodeWrap<'a, File>),
-    Sine(NodeWrap<'a, Sine>),
     Float(NodeWrap<'a, Float>),
     FilePath(NodeWrap<'a, FilePath>),
     ExtApp(NodeWrap<'a, ExtApplication>),
+    FunctionApp(NodeWrap<'a, FunctionApplication>),
 }
 
 impl<'a> TryFrom<Node<'a>> for Term<'a> {
@@ -25,11 +24,10 @@ impl<'a> TryFrom<Node<'a>> for Term<'a> {
             "sequence_application" => {
                 Ok(Term::SeqApp(NodeWrap::<'a, SequenceApplication>::new(node)))
             }
-            "file" => Ok(Term::File(NodeWrap::<'a, File>::new(node))),
-            "sine" => Ok(Term::Sine(NodeWrap::<'a, Sine>::new(node))),
             "float" => Ok(Term::Float(NodeWrap::<'a, Float>::new(node))),
             "file_path" => Ok(Term::FilePath(NodeWrap::<'a, FilePath>::new(node))),
             "ext_application" => Ok(Term::ExtApp(NodeWrap::<'a, ExtApplication>::new(node))),
+            "function_application" => Ok(Term::FunctionApp(NodeWrap::<'a, FunctionApplication>::new(node))),
             unimplemented => Err(node_err!(
                 node,
                 "Parse Error: {unimplemented} node is unimplemented!"
@@ -151,34 +149,10 @@ impl<'a> NodeWrap<'a, InstrumentKey> {
             })
     }
 }
-pub struct File {}
-impl<'a> NodeWrap<'a, File> {
-    pub fn path(&self) -> Result<Node<'a>, NodeError<'a>> {
-        self.node
-            .named_child(0)
-            .ok_or_else(|| {
-                node_err!(
-                    self.node,
-                    "Parse Error: file constructor has no file_path term!"
-                )
-            })
-    }
-}
 pub struct FilePath {}
 impl<'a> NodeWrap<'a, FilePath> {
     pub fn path<'b>(&self, doc_body: &'b str) -> Result<&'b str, NodeError<'a>> {
         Ok(&doc_body[self.node.byte_range()][1..])
-    }
-}
-pub struct Sine {}
-impl<'a> NodeWrap<'a, Sine> {
-    pub fn frequency(&self) -> Result<Node<'a>, NodeError<'a>> {
-        self.node.named_child(0).ok_or_else(|| {
-            node_err!(
-                self.node,
-                "Parse Error: sine constructor has no frequency term!"
-            )
-        })
     }
 }
 pub struct Float {}
@@ -195,7 +169,7 @@ impl<'a> NodeWrap<'a, ExtApplication> {
         self.node.named_child(0).ok_or_else(|| {
             node_err!(
                 self.node,
-                "Parse Error: file extension application has no caller term! (left side)"
+                "Parse Error: extension application has no caller term! (left side)"
             )
         })
     }
@@ -225,6 +199,20 @@ impl<'a> NodeWrap<'a, FunctionArgs> {
     }
     pub fn at(&self, i: u32) -> Option<Node<'a>> {
         self.node.named_child(i)
+    }
+}
+pub struct FunctionApplication {}
+impl<'a> NodeWrap<'a, FunctionApplication> {
+    pub fn name(&self) -> Result<NodeWrap<'a, ExtName>, NodeError<'a>> {
+        self.node
+            .named_child(0)
+            .map(|a| NodeWrap::<'a, ExtName>::new(a))
+            .ok_or_else(|| node_err!(self.node, "Parse Error: function application has no name term!"))
+    }
+    pub fn args(&self) -> Option<NodeWrap<'a, FunctionArgs>> {
+        self.node
+            .named_child(1)
+            .map(|a| NodeWrap::<'a, FunctionArgs>::new(a))
     }
 }
 

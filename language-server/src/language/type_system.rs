@@ -197,18 +197,6 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
                 ));
             }
         }
-        Term::File(_) => Ok(Type::Source),
-        Term::Sine(sine) => {
-            let freq = sine.frequency()?;
-            match types(freq, doc_body, ctx)? {
-                Type::Float => Ok(Type::Source),
-                _ => Err(node_err!(
-                    freq,
-                    "sine constructor takes argument of type Float"
-                )),
-            }
-        }
-
         Term::Float(_) => Ok(Type::Float),
         Term::FilePath(_) => Ok(Type::FilePath),
         Term::ExtApp(ext_app) => {
@@ -269,5 +257,52 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
             }
             Ok(sig.returns.clone())
         }
+        Term::FunctionApp(fun_app) => {
+            let name_node = fun_app.name()?;
+            let name = name_node.value(doc_body);
+            let sig = ctx.function_get(name).ok_or_else(|| {
+                node_err!(
+                    name_node.node,
+                    "function not defined: \"{name}\""
+                )
+            })?;
+            if !sig.args.is_empty() {
+                let args = fun_app
+                    .args()
+                    .ok_or_else(|| node_err!(name_node.node, "arguments missing"))?
+                    .all();
+                let mut i = 0;
+                while let Some(arg) = args.get(i) {
+                    let expected_type = sig
+                        .args
+                        .get(i)
+                        .ok_or_else(|| node_err!(*arg, "too many arguments"))?;
+                    let arg_type = types(*arg, doc_body, ctx)?;
+                    if arg_type != *expected_type {
+                        return Err(node_err!(
+                            *arg,
+                            "requires argument of type {}",
+                            expected_type
+                        ));
+                    }
+                    i += 1;
+                }
+                if let Some(missing_arg) = sig.args.get(i) {
+                    return Err(node_err!(
+                        name_node.node,
+                        "missing argument of type {}",
+                        missing_arg
+                    ));
+                }
+            } else {
+                if fun_app.args().is_some() {
+                    return Err(node_err!(
+                        name_node.node,
+                        "to many arguments given, the extension requires zero"
+                    ));
+                }
+            }
+            Ok(sig.returns.clone())
+        },
     }
 }

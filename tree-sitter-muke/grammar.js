@@ -22,11 +22,10 @@ export default grammar({
       $.seq_mix,
       $.instrument,
       $.sequence_application,
-      $.file,
-      $.sine,
       $.float,
       $.file_path,
       $.ext_application,
+      $.function_application
     ),
 
     sequence: $ => seq('|', repeat(seq($.bar, token.immediate('|')))),
@@ -41,16 +40,17 @@ export default grammar({
     instrument_key: $ => seq($.key, '=>', $._term),
     key: _ => /[\p{Ll}\p{Nd}]/u,
 
-    file: $ => seq('file', token.immediate('('), $._term, ')'),
-    sine: $ => seq('sine', token.immediate('('), $._term, ')'),
-
     float: _ => /-?[0-9]+(\.[0-9]+)?/,
     file_path: _ => seq('@', token.immediate(/[a-zA-Z0-9_./-]+/)),
 
     sequence_application: $ => prec.left(1, seq($._term, '!', $._term)),
 
-    ext_application: $ => seq($._term, '.', $.ext_name, token.immediate('('), optional($.args), ')'),
+    ext_application: $ => seq($._term, '.', $.ext_name, token.immediate('('), optional($.function_args), ')'),
     ext_name: _ => token.immediate(/[A-Za-z_][A-Za-z0-9_]*/),
-    args: $ => seq($._term, repeat(seq(',', $._term)))
+
+    function_args: $ => seq($._term, repeat(seq(',', $._term))),
+
+    function_application: $ => seq($.function_name, token.immediate('('), optional($.function_args), ')'),
+    function_name: _ => /[A-Za-z_][A-Za-z0-9_]*/,
   }
 });
