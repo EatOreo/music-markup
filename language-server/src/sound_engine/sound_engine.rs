@@ -202,6 +202,7 @@ fn play_loop(
                     let mut fm = file_manager.borrow_mut();
                     fm.update_active_doc(uri.as_ref());
                     let _ = tui_sender.send(NotifyTUI::Log(Module::SE, format!("file manager relative_to_path {:?}", fm.get_relative_to_path())));
+                    return false;
                 },
             }
         }

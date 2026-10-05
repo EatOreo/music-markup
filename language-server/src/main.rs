@@ -4,6 +4,7 @@ use crossterm::execute;
 use crossterm::terminal::{LeaveAlternateScreen, disable_raw_mode};
 use language_server::NotifyTUI;
 use language_server::common::state::ServerState;
+use language_server::common::util::bpm_in_uri;
 use language_server::lsp::lsp::spawn_lsp;
 use language_server::sound_engine::sound_engine::{NotifyEngine, spawn_sound_engine};
 use lsp_server::Connection;
@@ -18,7 +19,7 @@ use std::time::Duration;
 #[derive(Parser, Debug)]
 #[command(version = "0.1.0", about = "muke music markup language")]
 struct Settings {
-    #[arg(long, default_value_t = 158)]
+    #[arg(long, default_value_t = 158, value_parser = clap::value_parser!(u64).range(20..=400))]
     bpm: u64,
 }
 
@@ -70,11 +71,11 @@ fn app(terminal: &mut DefaultTerminal, settings: &mut Settings) -> std::io::Resu
                     }
                 }
                 KeyCode::Char('k') => {
-                    settings.bpm += 1;
+                    settings.bpm = (settings.bpm + 1).clamp(20, 400);
                     let _ = se_sender.send(NotifyEngine::BPM(settings.bpm));
                 }
                 KeyCode::Char('j') => {
-                    settings.bpm -= 1;
+                    settings.bpm = (settings.bpm - 1).clamp(20, 400);
                     let _ = se_sender.send(NotifyEngine::BPM(settings.bpm));
                 }
                 _ => (),
@@ -89,6 +90,10 @@ fn app(terminal: &mut DefaultTerminal, settings: &mut Settings) -> std::io::Resu
                     let _ = se_sender.send(NotifyEngine::UpdateActiveDoc(s.active_doc_uri.clone()));
                     if let Some(ref adu) = s.active_doc_uri {
                         logs.push(format!("TUI: new active doc: {:?}", adu.path()));
+                    }
+                    if let Some(file_name_bpm) = s.active_doc_uri.as_ref().and_then(bpm_in_uri) {
+                        settings.bpm = file_name_bpm.clamp(20, 400);
+                        let _ = se_sender.send(NotifyEngine::BPM(settings.bpm));
                     }
                 }
                 NotifyTUI::ClosedDoc(uri) => {
@@ -107,6 +112,10 @@ fn app(terminal: &mut DefaultTerminal, settings: &mut Settings) -> std::io::Resu
                     let _ = se_sender.send(NotifyEngine::UpdateActiveDoc(s.active_doc_uri.clone()));
                     if let Some(ref adu) = s.active_doc_uri {
                         logs.push(format!("TUI: new active doc: {:?}", adu.path()));
+                    }
+                    if let Some(file_name_bpm) = s.active_doc_uri.as_ref().and_then(bpm_in_uri) {
+                        settings.bpm = file_name_bpm.clamp(20, 400);
+                        let _ = se_sender.send(NotifyEngine::BPM(settings.bpm));
                     }
                 }
             }

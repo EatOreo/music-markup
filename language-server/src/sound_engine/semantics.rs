@@ -106,9 +106,7 @@ pub fn eval<'a>(
                     Value::Source(path) => {
                         let _ = key_source_map.insert(key, path);
                     }
-                    _ => {
-                        return Err(node_err!(source, "instrument key must map to Source value"));
-                    }
+                    _ => return Err(node_err!(source, "instrument key must map to Source value")),
                 }
             }
             Ok(Value::Instrument(NodeInstrument::new(key_source_map)))
