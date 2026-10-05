@@ -46,11 +46,11 @@ export default grammar({
     sequence_application: $ => prec.left(1, seq($._term, '!', $._term)),
 
     ext_application: $ => seq($._term, '.', $.ext_name, token.immediate('('), optional($.function_args), ')'),
-    ext_name: _ => token.immediate(/[A-Za-z_][A-Za-z0-9_]*/),
+    ext_name: _ => token.immediate(/[a-z_][a-z0-9_]*/),
 
     function_args: $ => seq($._term, repeat(seq(',', $._term))),
 
     function_application: $ => seq($.function_name, token.immediate('('), optional($.function_args), ')'),
-    function_name: _ => /[A-Za-z_][A-Za-z0-9_]*/,
+    function_name: _ => /[a-z_][a-z0-9_]*/,
   }
 });

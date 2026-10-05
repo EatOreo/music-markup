@@ -152,7 +152,7 @@ fn render(
     frame.render_widget(left_block, left);
 
     let top_right_block = Block::bordered()
-        .title("BPM?")
+        .title("BPM")
         .merge_borders(MergeStrategy::Exact);
     {
         frame.render_widget(

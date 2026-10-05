@@ -322,7 +322,7 @@
       "type": "IMMEDIATE_TOKEN",
       "content": {
         "type": "PATTERN",
-        "value": "[A-Za-z_][A-Za-z0-9_]*"
+        "value": "[a-z_][a-z0-9_]*"
       }
     },
     "function_args": {
@@ -384,7 +384,7 @@
     },
     "function_name": {
       "type": "PATTERN",
-      "value": "[A-Za-z_][A-Za-z0-9_]*"
+      "value": "[a-z_][a-z0-9_]*"
     }
   },
   "extras": [
