@@ -1,18 +1,18 @@
 use crate::{
     language::standard_library::{StdLibExtensions, StdLibFunctions},
-    sound_engine::{instrument::BufferedFileCache, semantics::Value},
+    sound_engine::{file_manager::FileManager, semantics::Value},
 };
-use anyhow::{Result, anyhow};
+use anyhow::anyhow;
 use rodio::{
-    Decoder, Source,
+    Source,
     source::{Buffered, SineWave, TriangleWave},
 };
 use rpds::HashTrieMap;
-use std::{fs::File, rc::Rc, time::Duration};
+use std::{rc::Rc, time::Duration};
 use strum::IntoEnumIterator;
 
-type ExtValue = Box<dyn Fn(Value, Vec<Value>) -> Result<Value>>;
-type FunctionValue = Box<dyn Fn(Vec<Value>) -> Result<Value>>;
+type ExtValue = Box<dyn Fn(Value, Vec<Value>) -> anyhow::Result<Value>>;
+type FunctionValue = Box<dyn Fn(Vec<Value>) -> anyhow::Result<Value>>;
 
 pub struct ValueStore {
     extensions: HashTrieMap<String, ExtValue>,
@@ -33,7 +33,7 @@ impl ValueStore {
     pub fn function_get(&self, name: &str) -> Option<&FunctionValue> {
         self.functions.get(name)
     }
-    pub fn default(buffered_file_source_cache: &BufferedFileCache) -> Self {
+    pub fn default(file_manager: &FileManager) -> Self {
         let mut extensions = HashTrieMap::new();
         for ext in StdLibExtensions::iter() {
             let ext_value: ExtValue = match ext {
@@ -77,29 +77,13 @@ impl ValueStore {
         for fun in StdLibFunctions::iter() {
             let fun_value: FunctionValue = match fun {
                 StdLibFunctions::SourceFromFile => {
-                    let buffered_cache = Rc::clone(buffered_file_source_cache);
+                    let file_manager = Rc::clone(file_manager);
                     Box::new(move |args| {
                         let Some(Value::FilePath(path)) = args.get(0) else {
                             return Err(anyhow!("argument error"));
                         };
-                        let mut cache = buffered_cache.borrow_mut();
-                        let src = if let Some(source) = cache.get(path) {
-                            Buffered::clone(source)
-                        } else {
-                            // TODO: this should check relative to the source file not where the server is running!?!
-                            let file = match File::open(&path) {
-                                Ok(file) => file,
-                                Err(err) => {
-                                    return Err(err.into());
-                                }
-                            };
-                            let source = match Decoder::try_from(file) {
-                                Ok(source) => source.buffered(),
-                                Err(err) => return Err(err.into()),
-                            };
-                            cache.insert(path.to_owned(), Buffered::clone(&source));
-                            source
-                        };
+                        let mut files = file_manager.borrow_mut();
+                        let src = files.load_source(path)?;
                         return Ok(Value::Source(Box::new(Buffered::clone(&src))));
                     })
                 }

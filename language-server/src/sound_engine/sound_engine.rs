@@ -1,15 +1,10 @@
 use crate::{
-    Module, NotifyTUI,
-    common::{state::SyncState, util::range_convert},
-    lsp::lsp::NotifyLSP,
-    sound_engine::{
-        instrument::{BufferedFileCache, Instrument},
-        se_diagnostics::{error_diagnostics, play_diagnostics},
-        semantics::{Value, eval},
-        value_store::ValueStore,
+    Module, NotifyTUI, common::{state::SyncState, util::range_convert}, lsp::lsp::NotifyLSP, sound_engine::{
+        file_manager::{FileManager, FileManagerCore}, instrument::Instrument, se_diagnostics::{error_diagnostics, play_diagnostics}, semantics::{Value, eval}, value_store::ValueStore,
     },
 };
 use crossbeam_channel::{Receiver, Sender};
+use lsp_types::Uri;
 use rodio::{MixerDeviceSink, Source, source::Zero};
 use std::{
     cell::RefCell,
@@ -26,6 +21,7 @@ pub enum NotifyEngine {
     Stop,
     Shutdown,
     BPM(u64),
+    UpdateActiveDoc(Option<Uri>)
 }
 
 pub fn spawn_sound_engine(
@@ -35,20 +31,32 @@ pub fn spawn_sound_engine(
     tui_sender: Sender<NotifyTUI>,
 ) -> (JoinHandle<()>, Sender<NotifyEngine>) {
     let (s, r) = crossbeam_channel::unbounded();
-    let mut bpm = bpm;
 
     let handler = thread::spawn(move || {
         let _ = tui_sender.send(NotifyTUI::Log(
             Module::SE,
             "sound engine spawned".to_owned(),
         ));
+        let mut bpm = bpm;
+        let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
+        let value_store = ValueStore::default(&mut file_manager);
         let sink_handle =
             rodio::DeviceSinkBuilder::open_default_sink().expect("open default audio stream");
+
         loop {
             match r.recv() {
                 Ok(NotifyEngine::Start) => {
                     let _ = tui_sender.send(NotifyTUI::Log(Module::SE, "start playing".to_owned()));
-                    if play_loop(&state, &mut bpm, &sink_handle, &lsp_sender, &tui_sender, &r) {
+                    if play_loop(
+                        &state,
+                        &mut bpm,
+                        &sink_handle,
+                        &lsp_sender,
+                        &tui_sender,
+                        &r,
+                        &file_manager,
+                        &value_store,
+                    ) {
                         let _ =
                             tui_sender.send(NotifyTUI::Log(Module::SE, "shutting down".to_owned()));
                         break;
@@ -62,6 +70,11 @@ pub fn spawn_sound_engine(
                 Ok(NotifyEngine::BPM(new_bpm)) => {
                     bpm = new_bpm;
                     let _ = tui_sender.send(NotifyTUI::Log(Module::SE, format!("BPM {}", bpm)));
+                }
+                Ok(NotifyEngine::UpdateActiveDoc(uri)) => {
+                    let mut fm = file_manager.borrow_mut();
+                    fm.update_active_doc(uri.as_ref());
+                    let _ = tui_sender.send(NotifyTUI::Log(Module::SE, format!("file manager relative_to_path {:?}", fm.get_relative_to_path())));
                 }
                 Err(err) => {
                     let _ = tui_sender.send(NotifyTUI::Log(Module::SE, err.to_string()));
@@ -80,9 +93,9 @@ fn play_loop(
     lsp_sender: &Sender<NotifyLSP>,
     tui_sender: &Sender<NotifyTUI>,
     r: &Receiver<NotifyEngine>,
+    file_manager: &FileManager,
+    value_store: &ValueStore,
 ) -> bool {
-    let mut buffered_file_source_cache: BufferedFileCache = Rc::new(RefCell::new(HashMap::new()));
-    let value_store = ValueStore::default(&mut buffered_file_source_cache);
     let (controller, mixer) =
         rodio::mixer::mixer(NonZero::new(2).unwrap(), NonZero::new(44_100).unwrap());
     let player = rodio::Player::connect_new(&sink_handle.mixer());
@@ -185,6 +198,11 @@ fn play_loop(
                     *bpm = new_bpm;
                     let _ = tui_sender.send(NotifyTUI::Log(Module::SE, format!("BPM {}", *bpm)));
                 }
+                NotifyEngine::UpdateActiveDoc(uri) => {
+                    let mut fm = file_manager.borrow_mut();
+                    fm.update_active_doc(uri.as_ref());
+                    let _ = tui_sender.send(NotifyTUI::Log(Module::SE, format!("file manager relative_to_path {:?}", fm.get_relative_to_path())));
+                },
             }
         }
     }

@@ -25,7 +25,7 @@ pub fn spawn_lsp(lsp_connection: Connection, tui_sender: Sender<NotifyTUI>) -> R
     parser
         .set_language(&tree_sitter_muke::LANGUAGE.into())
         .expect("Error loading tree sitter muke grammar");
-    let state = Arc::new(RwLock::new(ServerState { docs, parser }));
+    let state = Arc::new(RwLock::new(ServerState { docs, parser, active_doc_uri: None }));
     let lsp_state = Arc::clone(&state);
     let mut dias: HashMap<Uri, Vec<Diagnostic>> = HashMap::default();
 
@@ -47,7 +47,7 @@ pub fn spawn_lsp(lsp_connection: Connection, tui_sender: Sender<NotifyTUI>) -> R
                     let mut state = lsp_state.write().unwrap();
                     match msg.unwrap() {
                         Message::Notification(note) => {
-                            handle_notification(&lsp_connection, &note, &mut state, &mut dias).unwrap()
+                            handle_notification(&lsp_connection, &note, &mut state, &tui_sender, &mut dias).unwrap()
                         }
                         Message::Request(req) => {
                             if lsp_connection.handle_shutdown(&req).unwrap() {

@@ -1,3 +1,4 @@
+use clap::Parser;
 use crossterm::event::KeyCode;
 use crossterm::execute;
 use crossterm::terminal::{LeaveAlternateScreen, disable_raw_mode};
@@ -13,7 +14,6 @@ use ratatui::widgets::{Block, List, ListState, Paragraph, Wrap};
 use ratatui::{DefaultTerminal, Frame};
 use std::sync::Arc;
 use std::time::Duration;
-use clap::Parser;
 
 #[derive(Parser, Debug)]
 #[command(version = "0.1.0", about = "muke music markup language")]
@@ -72,17 +72,43 @@ fn app(terminal: &mut DefaultTerminal, settings: &mut Settings) -> std::io::Resu
                 KeyCode::Char('k') => {
                     settings.bpm += 1;
                     let _ = se_sender.send(NotifyEngine::BPM(settings.bpm));
-                },
+                }
                 KeyCode::Char('j') => {
                     settings.bpm -= 1;
                     let _ = se_sender.send(NotifyEngine::BPM(settings.bpm));
-                },
+                }
                 _ => (),
             }
         }
         while let Ok(not) = r.try_recv() {
             match not {
                 NotifyTUI::Log(m, msg) => logs.push(format!("{:?}: {}", m, msg)),
+                NotifyTUI::OpenedDoc(uri) => {
+                    let mut s = state.write().unwrap();
+                    s.active_doc_uri = Some(uri);
+                    let _ = se_sender.send(NotifyEngine::UpdateActiveDoc(s.active_doc_uri.clone()));
+                    if let Some(ref adu) = s.active_doc_uri {
+                        logs.push(format!("TUI: new active doc: {:?}", adu.path()));
+                    }
+                }
+                NotifyTUI::ClosedDoc(uri) => {
+                    {
+                        let s = state.read().unwrap();
+                        if s.active_doc_uri
+                            .as_ref()
+                            .map(|a| *a != uri)
+                            .unwrap_or(false)
+                        {
+                            continue;
+                        }
+                    }
+                    let mut s = state.write().unwrap();
+                    s.active_doc_uri = s.docs.iter().next().map(|(uri, _)| uri.clone());
+                    let _ = se_sender.send(NotifyEngine::UpdateActiveDoc(s.active_doc_uri.clone()));
+                    if let Some(ref adu) = s.active_doc_uri {
+                        logs.push(format!("TUI: new active doc: {:?}", adu.path()));
+                    }
+                }
             }
         }
     }

@@ -1,24 +1,23 @@
 mod common;
 use crate::common::parse_tree;
 use language_server::sound_engine::{
-    semantics::{Value, eval},
-    value_store::ValueStore,
+    file_manager::FileManagerCore, semantics::{Value, eval}, value_store::ValueStore,
 };
 use rodio::{Source, source::SineWave};
-use std::{cell::RefCell, collections::HashMap, rc::Rc, time::Duration};
+use std::{cell::RefCell, rc::Rc, time::Duration};
 
 #[test]
 fn eval_sequence() {
     let doc_body = "|ks k| hs |";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let mut buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
     assert!(matches!(
         eval(
             node,
             doc_body,
             &0,
-            &ValueStore::default(&mut buffered_file_source_cache),
+            &ValueStore::default(&mut file_manager),
         ),
         Ok(Value::SeqSlice(_))
     ));
@@ -29,13 +28,13 @@ fn eval_inst() {
     let doc_body = "Inst { s => sine(198), }";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let mut buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
     assert!(matches!(
         eval(
             node,
             doc_body,
             &0,
-            &ValueStore::default(&mut buffered_file_source_cache),
+            &ValueStore::default(&mut file_manager),
         ),
         Ok(Value::Instrument(_))
     ));
@@ -46,12 +45,12 @@ fn eval_sine() {
     let doc_body = "sine(1000)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let mut buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
     let Ok(Value::Source(_)) = eval(
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut buffered_file_source_cache),
+        &ValueStore::default(&mut file_manager),
     ) else {
         panic!("is not Sine value")
     };
@@ -62,12 +61,12 @@ fn eval_sine_zero_arg_error() {
     let doc_body = "sine(0.0)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let mut buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
     let Err(err) = eval(
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut buffered_file_source_cache),
+        &ValueStore::default(&mut file_manager),
     ) else {
         panic!("eval allows negative sine wave frequency")
     };
@@ -79,12 +78,12 @@ fn eval_sine_neg_arg_error() {
     let doc_body = "sine(-1)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let mut buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
     let Err(err) = eval(
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut buffered_file_source_cache),
+        &ValueStore::default(&mut file_manager),
     ) else {
         panic!("eval allows negative sine wave frequency")
     };
@@ -96,12 +95,12 @@ fn eval_float() {
     let doc_body = "0";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let mut buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
     let Ok(Value::Float(float)) = eval(
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut buffered_file_source_cache),
+        &ValueStore::default(&mut file_manager),
     ) else {
         panic!("is not Float value")
     };
@@ -113,12 +112,12 @@ fn eval_float_decimal() {
     let doc_body = "15.2";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let mut buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
     let Ok(Value::Float(float)) = eval(
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut buffered_file_source_cache),
+        &ValueStore::default(&mut file_manager),
     ) else {
         panic!("is not Float value")
     };
@@ -130,7 +129,7 @@ fn eval_seq_application() {
     let doc_body = "Inst { k => sine(100), s => sine(200), } ! |ks k|  s |";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let mut buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
 
     let mut actual = vec![];
     let mut g_beat = 0;
@@ -139,7 +138,7 @@ fn eval_seq_application() {
             node,
             doc_body,
             &g_beat,
-            &ValueStore::default(&mut buffered_file_source_cache),
+            &ValueStore::default(&mut file_manager),
         ) else {
             panic! {"should evaluate to Play value"}
         };
@@ -182,7 +181,7 @@ fn eval_seq_mix_application() {
         "Inst { k => sine(100), s => sine(200), x => sine(10), } ! Seq { |ks k|  s |, |x_ x|, }";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let mut buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
 
     let mut actual = vec![];
     let mut g_beat = 0;
@@ -191,7 +190,7 @@ fn eval_seq_mix_application() {
             node,
             doc_body,
             &g_beat,
-            &ValueStore::default(&mut buffered_file_source_cache),
+            &ValueStore::default(&mut file_manager),
         ) else {
             panic! {"should evaluate to Play value"}
         };
@@ -243,7 +242,7 @@ fn eval_seq_application_with_playtime_error() {
     let doc_body = "Inst { x => sine(100), } ! |x  x|xxx|";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let mut buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
 
     let mut actual = vec![];
     let mut g_beat = 0;
@@ -252,7 +251,7 @@ fn eval_seq_application_with_playtime_error() {
             node,
             doc_body,
             &g_beat,
-            &ValueStore::default(&mut buffered_file_source_cache),
+            &ValueStore::default(&mut file_manager),
         ) {
             Ok(Value::Play(_, key_hits)) => {
                 let hit = key_hits
@@ -293,13 +292,13 @@ fn eval_seq_application_sustain() {
     let doc_body = "Inst { x => sine(100), } ! |x x_|x__ |x___|";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let mut buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
 
     let Value::Play(_, firsts) = eval(
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut buffered_file_source_cache),
+        &ValueStore::default(&mut file_manager),
     )
     .unwrap() else {
         panic!("should evaluate to Play value");
@@ -314,7 +313,7 @@ fn eval_seq_application_sustain() {
         node,
         doc_body,
         &2,
-        &ValueStore::default(&mut buffered_file_source_cache),
+        &ValueStore::default(&mut file_manager),
     )
     .unwrap() else {
         panic!("should evaluate to Play value");
@@ -329,7 +328,7 @@ fn eval_seq_application_sustain() {
         node,
         doc_body,
         &4,
-        &ValueStore::default(&mut buffered_file_source_cache),
+        &ValueStore::default(&mut file_manager),
     )
     .unwrap() else {
         panic!("should evaluate to Play value");
@@ -344,7 +343,7 @@ fn eval_seq_application_sustain() {
         node,
         doc_body,
         &8,
-        &ValueStore::default(&mut buffered_file_source_cache),
+        &ValueStore::default(&mut file_manager),
     )
     .unwrap() else {
         panic!("should evaluate to Play value");
@@ -362,13 +361,13 @@ fn eval_sine_playtime_err() {
     let doc_body = "sine(0)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let mut buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
     assert!(matches!(
         eval(
             node,
             doc_body,
             &0,
-            &ValueStore::default(&mut buffered_file_source_cache),
+            &ValueStore::default(&mut file_manager),
         ),
         Err(_)
     ));
@@ -379,13 +378,13 @@ fn eval_sine_playtime_err_() {
     let doc_body = "sine(-1.0)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let mut buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
     assert!(matches!(
         eval(
             node,
             doc_body,
             &0,
-            &ValueStore::default(&mut buffered_file_source_cache),
+            &ValueStore::default(&mut file_manager),
         ),
         Err(_)
     ));
@@ -396,13 +395,13 @@ fn eval_sine_with_ext() {
     let doc_body = "sine(100.0).amplify(0.5)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let mut buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
     assert!(matches!(
         eval(
             node,
             doc_body,
             &0,
-            &ValueStore::default(&mut buffered_file_source_cache),
+            &ValueStore::default(&mut file_manager),
         ),
         Ok(Value::Source(_))
     ));
@@ -413,13 +412,13 @@ fn eval_sine_with_multi_ext() {
     let doc_body = "sine(100.0).amplify(0.05).skip_secs(1)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let mut buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
     assert!(matches!(
         eval(
             node,
             doc_body,
             &0,
-            &ValueStore::default(&mut buffered_file_source_cache),
+            &ValueStore::default(&mut file_manager),
         ),
         Ok(Value::Source(_))
     ));
@@ -430,12 +429,12 @@ fn eval_sine_source() {
     let doc_body = "sine(67.67)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let mut buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
     match eval(
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut buffered_file_source_cache),
+        &ValueStore::default(&mut file_manager),
     ) {
         Ok(Value::Source(src)) => {
             let mut src = src;
@@ -455,12 +454,12 @@ fn eval_amplify_source() {
     let doc_body = "sine(67.67).amplify(1.06)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let mut buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
     match eval(
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut buffered_file_source_cache),
+        &ValueStore::default(&mut file_manager),
     ) {
         Ok(Value::Source(src)) => {
             let mut src = src;
@@ -479,12 +478,12 @@ fn eval_skip_secs_source() {
     let doc_body = "sine(10).skip_secs(1.06)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let mut buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
     match eval(
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut buffered_file_source_cache),
+        &ValueStore::default(&mut file_manager),
     ) {
         Ok(Value::Source(src)) => {
             let mut src = src;
@@ -505,12 +504,12 @@ fn eval_reverb_source() {
     let doc_body = "sine(99.98).reverb(0.06, 1.2)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let mut buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
     match eval(
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut buffered_file_source_cache),
+        &ValueStore::default(&mut file_manager),
     ) {
         Ok(Value::Source(src)) => {
             let mut src = src;
@@ -531,12 +530,12 @@ fn eval_mix_source() {
     let doc_body = "sine(678).mix(sine(677))";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let mut buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
     match eval(
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut buffered_file_source_cache),
+        &ValueStore::default(&mut file_manager),
     ) {
         Ok(Value::Source(src)) => {
             let mut src = src;
@@ -557,12 +556,12 @@ fn eval_mix_source_chained() {
     let doc_body = "sine(67).mix(sine(67)).mix(sine(120))";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let mut buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
     match eval(
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut buffered_file_source_cache),
+        &ValueStore::default(&mut file_manager),
     ) {
         Ok(Value::Source(src)) => {
             let mut src = src;
@@ -584,12 +583,12 @@ fn eval_file_path() {
     let doc_body = "@bob_file.mp3";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    let mut buffered_file_source_cache = Rc::new(RefCell::new(HashMap::new()));
+    let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
     let Ok(Value::FilePath(file_path)) = eval(
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut buffered_file_source_cache),
+        &ValueStore::default(&mut file_manager),
     ) else {
         panic!("is not FilePath value")
     };

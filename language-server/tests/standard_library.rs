@@ -1,7 +1,5 @@
 use std::{
-    cell::RefCell,
-    collections::{HashMap, LinkedList},
-    rc::Rc,
+    cell::RefCell, collections::{HashMap, LinkedList}, path::PathBuf, rc::Rc,
 };
 
 use language_server::{
@@ -9,13 +7,11 @@ use language_server::{
         standard_library::{StdLibExtensions, StdLibFunctions},
         type_context::TypeContext,
         type_system::Type,
-    },
-    sound_engine::{
-        instrument::{NodeInstrument, SourceBox},
-        semantics::Value,
-        value_store::ValueStore,
+    }, sound_engine::{
+        file_manager::FileManagerCore, instrument::{NodeInstrument, SourceBox}, semantics::Value, value_store::ValueStore,
     },
 };
+use lsp_types::Uri;
 use rodio::source::SineWave;
 use strum::IntoEnumIterator;
 
@@ -60,7 +56,7 @@ fn display_args(args: Vec<Value>) -> String {
 #[test]
 fn default_value_store_matches_type_context_extensions() {
     let type_context = TypeContext::default();
-    let value_store = ValueStore::default(&Rc::new(RefCell::new(HashMap::new())));
+    let value_store = ValueStore::default(&Rc::new(RefCell::new(FileManagerCore::new())));
 
     for ext in StdLibExtensions::iter() {
         let type_signature = type_context.extension_get(ext.name()).unwrap();
@@ -91,7 +87,12 @@ fn default_value_store_matches_type_context_extensions() {
 #[test]
 fn default_value_store_matches_type_context_functions() {
     let type_context = TypeContext::default();
-    let value_store = ValueStore::default(&Rc::new(RefCell::new(HashMap::new())));
+    let mut file_manager_core = FileManagerCore::new();
+    let project_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let active_doc = Uri::from_file_path(project_root.join("test.muke")).ok();
+    file_manager_core.update_active_doc(active_doc.as_ref());
+    // TODO: file manager core could be turned into a trait that could be mocked? or could just add test asset folder
+    let value_store = ValueStore::default(&Rc::new(RefCell::new(file_manager_core)));
 
     for fun in StdLibFunctions::iter() {
         let type_signature = type_context.function_get(fun.name()).unwrap();

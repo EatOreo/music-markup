@@ -1,12 +1,16 @@
 use dyn_clone::DynClone;
 use rodio::{
     Decoder, Source,
-    source::{Buffered, SineWave},
+    source::SineWave,
 };
-use std::{cell::RefCell, collections::HashMap, fs::File, io::BufReader, rc::Rc, time::Duration};
+use std::{
+    collections::HashMap,
+    fs::File,
+    time::Duration,
+};
+use crate::sound_engine::file_manager::BufferedFile;
 
-pub type BufferedFile = Buffered<Decoder<BufReader<File>>>;
-pub type BufferedFileCache = Rc<RefCell<HashMap<String, BufferedFile>>>;
+
 
 pub type SourceBox = Box<dyn CloneSource>;
 pub trait CloneSource: DynClone + Source + Send + Sync + 'static {}

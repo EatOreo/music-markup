@@ -1,19 +1,20 @@
 use std::collections::HashMap;
 use anyhow::Result;
+use crossbeam_channel::Sender;
 use lsp_server::Connection;
 use lsp_types::{
     Diagnostic, DidChangeTextDocumentNotification, DidChangeTextDocumentParams, DidCloseTextDocumentNotification, DidCloseTextDocumentParams, DidOpenTextDocumentNotification, DidOpenTextDocumentParams, LspNotificationMethod, Notification, Uri,
 };
 
 use crate::{
-    lsp::diagnostics::{compute_diagnostics, publish_diagnostics},
-    common::state::{Doc, ServerState},
+    Module, NotifyTUI, common::state::{Doc, ServerState}, lsp::diagnostics::{compute_diagnostics, publish_diagnostics},
 };
 
 pub fn handle_notification(
     conn: &Connection,
     note: &lsp_server::Notification,
     state: &mut ServerState,
+    tui_sender: &Sender<NotifyTUI>,
     dias: &mut HashMap<Uri, Vec<Diagnostic>>
 ) -> Result<()> {
     let method: LspNotificationMethod = note.method.clone().into();
@@ -22,6 +23,7 @@ pub fn handle_notification(
         DidOpenTextDocumentNotification::METHOD => {
             let p: DidOpenTextDocumentParams = serde_json::from_value(note.params.clone())?;
             let uri = p.text_document.uri;
+            let _ = tui_sender.send(NotifyTUI::Log(Module::LSP, format!("opening muke document {}", uri)));
             let tree = state
                 .parser
                 .parse(p.text_document.text.clone(), None)
@@ -34,11 +36,14 @@ pub fn handle_notification(
             publish_diagnostics(&uri, doc_dias.clone(), &conn.sender)?;
             dias.insert(uri.clone(), doc_dias);
             state.docs.insert(uri.clone(), doc);
+            let _ = tui_sender.send(NotifyTUI::OpenedDoc(uri));
         }
         DidCloseTextDocumentNotification::METHOD => {
             let p: DidCloseTextDocumentParams = serde_json::from_value(note.params.clone())?;
             let uri = p.text_document.uri;
+            let _ = tui_sender.send(NotifyTUI::Log(Module::LSP, format!("closing muke document {}", uri)));
             let _ = state.docs.remove(&uri);
+            let _ = tui_sender.send(NotifyTUI::ClosedDoc(uri));
         }
         DidChangeTextDocumentNotification::METHOD => {
             let p: DidChangeTextDocumentParams = serde_json::from_value(note.params.clone())?;
