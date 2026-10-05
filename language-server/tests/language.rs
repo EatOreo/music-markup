@@ -106,9 +106,9 @@ fn lang_seq_mix() {
 #[test]
 fn lang_inst() {
     let doc_body = "Inst { 
-                k => file(@../samples/kick.wav),
-                // c => file(@../samples/clap.wav),
-                s => sine(440.0),
+                k => file(@../samples/kick.wav)
+                // c => file(@../samples/clap.wav)
+                s => sine(440.0)
             }";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -172,7 +172,7 @@ fn lang_seq_app_1() {
 #[test]
 fn lang_seq_app_2() {
     let doc_body = "Inst {
-                k => file(@kick.mp3),
+                k => file(@kick.mp3)
                 s => sine(440.0)
             }
             // apply sequence below

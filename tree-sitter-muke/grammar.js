@@ -36,7 +36,7 @@ export default grammar({
     sustain: _ => token.immediate('_'),
     seq_mix: $ => seq('Seq', '{', repeat(seq($._term, ',')), '}'),
 
-    instrument: $ => seq('Inst', '{', repeat(seq($.instrument_key, ',')), '}'),
+    instrument: $ => seq('Inst', '{', repeat(seq($.instrument_key, optional(','))), '}'),
     instrument_key: $ => seq($.key, '=>', $._term),
     key: _ => /[\p{Ll}\p{Nd}]/u,
 

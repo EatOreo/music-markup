@@ -25,7 +25,7 @@ fn eval_sequence() {
 
 #[test]
 fn eval_inst() {
-    let doc_body = "Inst { s => sine(198), }";
+    let doc_body = "Inst { s => sine(198) }";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
@@ -126,7 +126,7 @@ fn eval_float_decimal() {
 
 #[test]
 fn eval_seq_application() {
-    let doc_body = "Inst { k => sine(100), s => sine(200), } ! |ks k|  s |";
+    let doc_body = "Inst { k => sine(100) s => sine(200) } ! |ks k|  s |";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
@@ -152,21 +152,21 @@ fn eval_seq_application() {
         matches!(
             actual[..],
             [
-                Some(('k', 1, 44)),
-                Some(('s', 1, 45)),
+                Some(('k', 1, 42)),
+                Some(('s', 1, 43)),
                 None,
-                Some(('k', 1, 47)),
-                None,
-                None,
-                Some(('s', 1, 51)),
-                None,
-                Some(('k', 1, 44)),
-                Some(('s', 1, 45)),
-                None,
-                Some(('k', 1, 47)),
+                Some(('k', 1, 45)),
                 None,
                 None,
-                Some(('s', 1, 51)),
+                Some(('s', 1, 49)),
+                None,
+                Some(('k', 1, 42)),
+                Some(('s', 1, 43)),
+                None,
+                Some(('k', 1, 45)),
+                None,
+                None,
+                Some(('s', 1, 49)),
                 None,
             ]
         ),
@@ -178,7 +178,7 @@ fn eval_seq_application() {
 #[test]
 fn eval_seq_mix_application() {
     let doc_body =
-        "Inst { k => sine(100), s => sine(200), x => sine(10), } ! Seq { |ks k|  s |, |x_ x|, }";
+        "Inst { k => sine(100), s => sine(200), x => sine(10) } ! Seq { |ks k|  s |, |x_ x|, }";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
@@ -214,22 +214,22 @@ fn eval_seq_mix_application() {
         matches!(
             actual[..],
             [
-                (Some(('k', 1, 65)), Some(('x', 2, 78))),
-                (Some(('s', 1, 66)), None),
+                (Some(('k', 1, 64)), Some(('x', 2, 77))),
+                (Some(('s', 1, 65)), None),
                 (None, None),
-                (Some(('k', 1, 68)), Some(('x', 1, 81))),
-                (Some(('x', 2, 78)), None),
+                (Some(('k', 1, 67)), Some(('x', 1, 80))),
+                (Some(('x', 2, 77)), None),
                 (None, None),
-                (Some(('s', 1, 72)), None),
-                (Some(('x', 1, 81)), None),
-                (Some(('k', 1, 65)), Some(('x', 2, 78))),
-                (Some(('s', 1, 66)), None),
+                (Some(('s', 1, 71)), None),
+                (Some(('x', 1, 80)), None),
+                (Some(('k', 1, 64)), Some(('x', 2, 77))),
+                (Some(('s', 1, 65)), None),
                 (None, None),
-                (Some(('k', 1, 68)), Some(('x', 1, 81))),
-                (Some(('x', 2, 78)), None),
+                (Some(('k', 1, 67)), Some(('x', 1, 80))),
+                (Some(('x', 2, 77)), None),
                 (None, None),
-                (Some(('s', 1, 72)), None),
-                (Some(('x', 1, 81)), None),
+                (Some(('s', 1, 71)), None),
+                (Some(('x', 1, 80)), None),
             ]
         ),
         "{:?}",
@@ -239,7 +239,7 @@ fn eval_seq_mix_application() {
 
 #[test]
 fn eval_seq_application_with_playtime_error() {
-    let doc_body = "Inst { x => sine(100), } ! |x  x|xxx|";
+    let doc_body = "Inst { x => sine(100) } ! |x  x|xxx|";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
@@ -272,14 +272,14 @@ fn eval_seq_application_with_playtime_error() {
         matches!(
             actual[..],
             [
-                Some(Ok(('x', 1, 28))),
+                Some(Ok(('x', 1, 27))),
                 None,
                 None,
-                Some(Ok(('x', 1, 31))),
+                Some(Ok(('x', 1, 30))),
+                Some(Ok(('x', 1, 32))),
                 Some(Ok(('x', 1, 33))),
                 Some(Ok(('x', 1, 34))),
-                Some(Ok(('x', 1, 35))),
-                Some(Err(27)),
+                Some(Err(26)),
             ]
         ),
         "{:?}",

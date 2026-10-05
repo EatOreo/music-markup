@@ -76,7 +76,7 @@ fn type_seq_mix_error_time_signature_error() {
 
 #[test]
 fn type_instrument() {
-    let doc_body = "Inst { x => sine(100), y => sine(200), }";
+    let doc_body = "Inst { x => sine(100), y => sine(200) }";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
 
@@ -91,11 +91,11 @@ fn type_instrument() {
 
 #[test]
 fn type_instrument_error() {
-    let doc_body = "Inst { x => sine(100), x => sine(200), }";
+    let doc_body = "Inst { x => sine(100) x => sine(200) }";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     if let Err(err) = types(node, doc_body, &TypeContext::default()) {
-        assert!(err.iter().any(|(n, _)| n.start_position().column == 23));
+        assert!(err.iter().any(|(n, _)| n.start_position().column == 22));
     } else {
         assert!(false);
     }
@@ -103,7 +103,7 @@ fn type_instrument_error() {
 
 #[test]
 fn type_playable() {
-    let doc_body = "Inst { x => sine(100), y => sine(200), } ! |xxxx|";
+    let doc_body = "Inst { x => sine(100), y => sine(200) } ! |xxxx|";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
@@ -126,11 +126,11 @@ fn type_playable_error() {
 
 #[test]
 fn type_playable_hit_key_not_in_inst_error() {
-    let doc_body = "Inst { x => sine(100), } ! |x y |";
+    let doc_body = "Inst { x => sine(100) } ! |x y |";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     if let Err(err) = types(node, doc_body, &TypeContext::default()) {
-        assert!(err.iter().any(|(n, _)| n.start_position().column == 30));
+        assert!(err.iter().any(|(n, _)| n.start_position().column == 29));
     } else {
         assert!(false);
     }
@@ -231,9 +231,9 @@ fn type_big() {
         Inst { 
             x => sine(100)
                 .reverb(10, 6.3)
-                .amplify(0.1),
-            y => sine(200.9).skip_secs(5.31),
-            // y => sine(300),
+                .amplify(0.1)
+            y => sine(200.9).skip_secs(5.31)
+            // y => sine(300)
         } 
         ! Seq {
             |x__| y |,
@@ -253,9 +253,9 @@ fn type_big() {
 fn type_inst_with_exts() {
     let doc_body = "
         Inst { 
-            x => sine(100).reverb(10, 6.3).amplify(0.1),
-            y => sine(200.9).skip_secs(5.31),
-            z => sine(300),
+            x => sine(100).reverb(10, 6.3).amplify(0.1)
+            y => sine(200.9).skip_secs(5.31)
+            z => sine(300)
         } 
     ";
     let tree = parse_tree(doc_body);

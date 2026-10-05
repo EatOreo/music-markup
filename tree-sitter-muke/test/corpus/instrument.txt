@@ -29,16 +29,15 @@ Inst {
 Inst missing ","
 ==================
 Inst {
-  k => file(@../samples/kick.mp3),
+  k => file(@../samples/kick.mp3)
   c => file(@../samples/clap.mp3)
-  s => sine(123.45),
+  s => sine(123.45)
 }
 ---
 (source_file
   (instrument
     (instrument_key (key) (function_application (function_name) (function_args (file_path))))
     (instrument_key (key) (function_application (function_name) (function_args (file_path))))
-    (MISSING ",")
     (instrument_key (key) (function_application (function_name) (function_args (float))))
   )
 )
