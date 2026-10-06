@@ -3,6 +3,9 @@ use lsp_types::{SemanticToken, SemanticTokenTypes, SemanticTokens, SemanticToken
 use strum::EnumIter;
 use tree_sitter::{Query, QueryCursor, StreamingIterator};
 
+// the type of each token is assigned in: tree-sitter-muke/queries/highlights.scm
+// cd tree-sitter-muke/ && cat ../muke-examples/c_120bpm.muke | tree-sitter highlight
+
 #[derive(EnumIter, Clone, Copy)]
 pub enum TokenType {
     Type,
@@ -44,6 +47,7 @@ impl Into<String> for TokenType {
 }
 
 impl TokenType {
+    // converts from tree-sitter highlight token names to lsp semantic token types
     fn try_from_tree_sitter_highlight(capture_name: &str) -> anyhow::Result<Self> {
         match capture_name {
             "constructor" => Ok(TokenType::Type),

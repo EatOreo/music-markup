@@ -3,7 +3,7 @@ use std::{
     collections::HashMap,
     sync::{Arc, RwLock},
 };
-use tree_sitter::{Parser, Tree};
+use tree_sitter::Tree;
 
 pub struct Doc {
     pub body: String,
@@ -11,7 +11,6 @@ pub struct Doc {
 }
 pub struct ServerState {
     pub docs: HashMap<Uri, Doc>,
-    pub parser: Parser,
     // the lsp module should not know about the active doc
     // it is the muke document which is currently evaluated by the sound engine and its value is managed by the tui module
     pub active_doc_uri: Option<Uri>,

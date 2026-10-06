@@ -5,26 +5,25 @@ use lsp_server::Connection;
 use lsp_types::{
     Diagnostic, DidChangeTextDocumentNotification, DidChangeTextDocumentParams, DidCloseTextDocumentNotification, DidCloseTextDocumentParams, DidOpenTextDocumentNotification, DidOpenTextDocumentParams, LspNotificationMethod, Notification, Uri,
 };
-
 use crate::{
-    Module, NotifyTUI, common::state::{Doc, ServerState}, lsp::diagnostics::{compute_diagnostics, publish_diagnostics},
+    Module, NotifyTUI, common::state::{Doc, ServerState}, lsp::{diagnostics::{compute_diagnostics, publish_diagnostics}, lsp::MukeParser},
 };
 
 pub fn handle_notification(
     conn: &Connection,
     note: &lsp_server::Notification,
+    muke_parser: &mut MukeParser,
     state: &mut ServerState,
     tui_sender: &Sender<NotifyTUI>,
     dias: &mut HashMap<Uri, Vec<Diagnostic>>
 ) -> Result<()> {
     let method: LspNotificationMethod = note.method.clone().into();
-
     match method {
         DidOpenTextDocumentNotification::METHOD => {
             let p: DidOpenTextDocumentParams = serde_json::from_value(note.params.clone())?;
             let uri = p.text_document.uri;
             let _ = tui_sender.send(NotifyTUI::Log(Module::LSP, format!("opening muke document {}", uri)));
-            let tree = state
+            let tree = muke_parser
                 .parser
                 .parse(p.text_document.text.clone(), None)
                 .unwrap();
@@ -65,7 +64,7 @@ pub fn handle_notification(
                         // (partial.text, state.parser.parse(partial.text, Some(old_tree)).unwrap())
                     },
                     lsp_types::TextDocumentContentChangeEvent::TextDocumentContentChangeWholeDocument(whole) => {
-                        Doc {body: whole.text.clone(), tree: state.parser.parse(whole.text, None).unwrap()}
+                        Doc {body: whole.text.clone(), tree: muke_parser.parser.parse(whole.text, None).unwrap()}
                     },
                 };
                 let doc_dias = compute_diagnostics(&mut doc);

@@ -6,8 +6,8 @@ use crate::{
     common::state::ServerState, lsp::handle_notification::handle_notification,
     lsp::handle_request::handle_request,
 };
-use anyhow::Result;
-use crossbeam_channel::{Sender, select};
+use anyhow::anyhow;
+use crossbeam_channel::{Receiver, Sender, select};
 use lsp_server::{Connection, Message};
 use lsp_types::{
     Diagnostic, InitializeParams, ServerCapabilities, TextDocumentSync, Uri,
@@ -23,10 +23,15 @@ pub enum NotifyLSP {
     Diagnostics(Uri, Vec<Diagnostic>),
 }
 
+pub struct MukeParser {
+    pub parser: Parser,
+    pub highlights_query: Query
+}
+
 pub fn spawn_lsp(
     lsp_connection: Connection,
     tui_sender: Sender<NotifyTUI>,
-) -> Result<(JoinHandle<()>, SyncState, Sender<NotifyLSP>)> {
+) -> anyhow::Result<(JoinHandle<()>, SyncState, Sender<NotifyLSP>)> {
     let (s, r) = crossbeam_channel::unbounded();
     let docs: HashMap<Uri, Doc> = HashMap::default();
     let language: Language = tree_sitter_muke::LANGUAGE.into();
@@ -34,15 +39,15 @@ pub fn spawn_lsp(
     parser
         .set_language(&language)
         .expect("Error loading tree sitter muke grammar");
-    let state = Arc::new(RwLock::new(ServerState {
+    let sync_state = Arc::new(RwLock::new(ServerState {
         docs,
-        parser, // TODO: does this need to be in the synced state?
         active_doc_uri: None,
     }));
     let highlights_query = Query::new(&language, tree_sitter_muke::HIGHLIGHTS_QUERY)
         .expect("Error loading tree sitter muke highlights query");
-    let lsp_state = Arc::clone(&state);
-    let mut dias: HashMap<Uri, Vec<Diagnostic>> = HashMap::default();
+    let mut muke_parser = MukeParser { parser, highlights_query };
+    let mut diagnostics: HashMap<Uri, Vec<Diagnostic>> = HashMap::default();
+    let lsp_sync_state = Arc::clone(&sync_state);
 
     let caps = ServerCapabilities {
         text_document_sync: Some(TextDocumentSync::Kind(
@@ -68,33 +73,66 @@ pub fn spawn_lsp(
         let init_params = lsp_connection.initialize(serde_json::json!(caps)).unwrap();
         let _init: InitializeParams = serde_json::from_value(init_params).unwrap();
         loop {
-            select! {
-                recv(lsp_connection.receiver) -> msg => {
-                    let mut state = lsp_state.write().unwrap();
-                    match msg.unwrap() {
-                        Message::Notification(note) => {
-                            handle_notification(&lsp_connection, &note, &mut state, &tui_sender, &mut dias).unwrap()
-                        }
-                        Message::Request(req) => {
-                            if lsp_connection.handle_shutdown(&req).unwrap() {
-                                break
-                            }
-                            let response = handle_request(&req, &mut state, &highlights_query).unwrap();
-                            lsp_connection.sender.send(response).unwrap()
-                        }
-                        Message::Response(_) => (),
-                    }
-                }
-                recv(r) -> msg => match msg.unwrap() {
-                    NotifyLSP::Diagnostics(uri, mut msg_dias) => {
-                        if let Some(doc_dias) = dias.get(&uri) {
-                            msg_dias.append(&mut doc_dias.clone());
-                            let _ = publish_diagnostics(&uri, msg_dias, &lsp_connection.sender);
-                        }
-                    },
-                }
+            match loop_body(
+                &r,
+                &lsp_connection,
+                &mut muke_parser,
+                &lsp_sync_state,
+                &tui_sender,
+                &mut diagnostics,
+            )
+            .unwrap()
+            {
+                false => continue,
+                true => break,
             }
         }
     });
-    Ok((lsp_main_loop_handler, state, s))
+    Ok((lsp_main_loop_handler, sync_state, s))
+}
+
+fn loop_body(
+    msg_receiver: &Receiver<NotifyLSP>,
+    lsp_connection: &Connection,
+    muke_parser: &mut MukeParser,
+    sync_state: &SyncState,
+    tui_sender: &Sender<NotifyTUI>,
+    diagnostics: &mut HashMap<Uri, Vec<Diagnostic>>,
+) -> anyhow::Result<bool> {
+    select! {
+        recv(msg_receiver) -> msg => match msg? {
+            NotifyLSP::Diagnostics(uri, mut msg_dias) => {
+                if let Some(doc_dias) = diagnostics.get(&uri) {
+                    msg_dias.append(&mut doc_dias.clone());
+                    let _ = publish_diagnostics(&uri, msg_dias, &lsp_connection.sender);
+                }
+            },
+        },
+        recv(lsp_connection.receiver) -> msg => {
+                match msg? {
+                    Message::Notification(note) => {
+                        if let Ok(mut state) = sync_state.write() {
+                            handle_notification(&lsp_connection, &note, muke_parser, &mut state, &tui_sender, diagnostics)?
+                        }
+                        else {
+                            return Err(anyhow!("sync state lock is poisoned! tried to write"))
+                        }
+                    }
+                    Message::Request(req) => {
+                        if lsp_connection.handle_shutdown(&req)? {
+                            return Ok(true)
+                        }
+                        if let Ok(state) = sync_state.read() {
+                            let response = handle_request(&req, &state, muke_parser)?;
+                            lsp_connection.sender.send(response)?
+                        }
+                        else {
+                            return Err(anyhow!("sync state lock is poisoned! tried to read"))
+                        }
+                    }
+                    Message::Response(_) => (),
+            }
+        }
+    }
+    Ok(false)
 }

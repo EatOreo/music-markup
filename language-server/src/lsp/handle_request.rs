@@ -2,22 +2,21 @@ use crate::{
     common::{
         state::ServerState,
         util::{point_to_position, position_to_point},
-    }, language::{type_context::TypeContext, type_system::types}, lsp::semantic_tokens::compute_semantic_tokens,
+    }, language::{type_context::TypeContext, type_system::types}, lsp::{lsp::MukeParser, semantic_tokens::compute_semantic_tokens},
 };
 use anyhow::{Result, anyhow};
 use lsp_server::Message;
 use lsp_types::{
     Hover, HoverParams, HoverRequest, LspRequestMethod, Range, Request, SemanticTokensParams, SemanticTokensRequest,
 };
-use tree_sitter::Query;
 
-pub fn handle_request(req: &lsp_server::Request, state: &mut ServerState, higlights_query: &Query) -> Result<Message> {
+pub fn handle_request(req: &lsp_server::Request, state: &ServerState, muke_parser: &MukeParser) -> Result<Message> {
     let method: LspRequestMethod = req.method.clone().into();
     match method {
         HoverRequest::METHOD => {
-            let paramas: HoverParams = serde_json::from_value(req.params.clone())?;
-            let doc = &state.docs[&paramas.text_document_position_params.text_document.uri];
-            let point = position_to_point(paramas.text_document_position_params.position).unwrap();
+            let params: HoverParams = serde_json::from_value(req.params.clone())?;
+            let doc = &state.docs[&params.text_document_position_params.text_document.uri];
+            let point = position_to_point(params.text_document_position_params.position).unwrap();
             let mut node = doc
                 .tree
                 .root_node()
@@ -51,7 +50,7 @@ pub fn handle_request(req: &lsp_server::Request, state: &mut ServerState, higlig
         SemanticTokensRequest::METHOD => {
             let params: SemanticTokensParams = serde_json::from_value(req.params.clone())?;
             let doc = &state.docs[&params.text_document.uri];
-            let response = compute_semantic_tokens(doc, params, higlights_query);
+            let response = compute_semantic_tokens(doc, params, &muke_parser.highlights_query);
             Ok(Message::Response(lsp_server::Response::new_ok(
                 req.id.clone(),
                 response,
