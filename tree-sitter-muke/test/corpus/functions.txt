@@ -7,7 +7,9 @@ file(@../../files/file.ext)
   (function_application
     (function_name)
     (function_args
-      (file_path)
+      (file_path
+        (file_path_str)
+      )
     )
   )
 )
@@ -54,7 +56,9 @@ file (@..)
     (function_name)
     (UNEXPECTED '(')
   )
-  (file_path)
+  (file_path
+    (file_path_str)
+  )
   (ERROR)
 )
 ==================
@@ -81,7 +85,9 @@ file(@.).amplify(10.3)
     (function_application
       (function_name)
       (function_args
-        (file_path)
+        (file_path
+          (file_path_str)
+        )
       )
     )
     (ext_name)
@@ -98,7 +104,9 @@ file(@file.mp3).amplify()
     (function_application
       (function_name)
       (function_args
-        (file_path)
+        (file_path
+          (file_path_str)
+        )
       )
     )
     (ext_name)
@@ -114,7 +122,9 @@ file(@.).amplify(10.3, |x |, -3.10)
     (function_application
       (function_name)
       (function_args
-        (file_path)
+        (file_path
+          (file_path_str)
+        )
       )
     )
     (ext_name)
@@ -171,7 +181,9 @@ file(@.)
         (function_application
           (function_name)
           (function_args
-            (file_path)
+            (file_path
+              (file_path_str)
+            )
           )
         )
         (ext_name)
@@ -223,7 +235,9 @@ foo(1, 2, @file, 4.123)
     (function_args
       (float)
       (float)
-      (file_path)
+      (file_path
+        (file_path_str)
+      )
       (float)
     )
   )

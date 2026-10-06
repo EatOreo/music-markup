@@ -37,8 +37,8 @@ Inst {
 (source_file
   (sequence_application 
     (instrument
-      (instrument_key (key) (function_application (function_name) (function_args (file_path))))
-      (instrument_key (key) (function_application (function_name) (function_args (file_path))))
+      (instrument_key (key) (function_application (function_name) (function_args (file_path (file_path_str)))))
+      (instrument_key (key) (function_application (function_name) (function_args (file_path (file_path_str)))))
       (instrument_key (key) (function_application (function_name) (function_args (float))))
     ) 
     (seq_mix

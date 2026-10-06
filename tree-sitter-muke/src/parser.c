@@ -35,7 +35,7 @@ enum ts_symbol_identifiers {
   sym_key = 13,
   sym_float = 14,
   anon_sym_AT = 15,
-  aux_sym_file_path_token1 = 16,
+  sym_file_path_str = 16,
   anon_sym_BANG = 17,
   anon_sym_DOT = 18,
   anon_sym_LPAREN = 19,
@@ -79,7 +79,7 @@ static const char * const ts_symbol_names[] = {
   [sym_key] = "key",
   [sym_float] = "float",
   [anon_sym_AT] = "@",
-  [aux_sym_file_path_token1] = "file_path_token1",
+  [sym_file_path_str] = "file_path_str",
   [anon_sym_BANG] = "!",
   [anon_sym_DOT] = ".",
   [anon_sym_LPAREN] = "(",
@@ -123,7 +123,7 @@ static const TSSymbol ts_symbol_map[] = {
   [sym_key] = sym_key,
   [sym_float] = sym_float,
   [anon_sym_AT] = anon_sym_AT,
-  [aux_sym_file_path_token1] = aux_sym_file_path_token1,
+  [sym_file_path_str] = sym_file_path_str,
   [anon_sym_BANG] = anon_sym_BANG,
   [anon_sym_DOT] = anon_sym_DOT,
   [anon_sym_LPAREN] = anon_sym_LPAREN,
@@ -215,9 +215,9 @@ static const TSSymbolMetadata ts_symbol_metadata[] = {
     .visible = true,
     .named = false,
   },
-  [aux_sym_file_path_token1] = {
-    .visible = false,
-    .named = false,
+  [sym_file_path_str] = {
+    .visible = true,
+    .named = true,
   },
   [anon_sym_BANG] = {
     .visible = true,
@@ -685,7 +685,7 @@ static bool ts_lex(TSLexer *lexer, TSStateId state) {
       ACCEPT_TOKEN(anon_sym_AT);
       END_STATE();
     case 35:
-      ACCEPT_TOKEN(aux_sym_file_path_token1);
+      ACCEPT_TOKEN(sym_file_path_str);
       if (lookahead == '/') ADVANCE(37);
       if (('-' <= lookahead && lookahead <= '9') ||
           ('A' <= lookahead && lookahead <= 'Z') ||
@@ -693,14 +693,14 @@ static bool ts_lex(TSLexer *lexer, TSStateId state) {
           ('a' <= lookahead && lookahead <= 'z')) ADVANCE(36);
       END_STATE();
     case 36:
-      ACCEPT_TOKEN(aux_sym_file_path_token1);
+      ACCEPT_TOKEN(sym_file_path_str);
       if (('-' <= lookahead && lookahead <= '9') ||
           ('A' <= lookahead && lookahead <= 'Z') ||
           lookahead == '_' ||
           ('a' <= lookahead && lookahead <= 'z')) ADVANCE(36);
       END_STATE();
     case 37:
-      ACCEPT_TOKEN(aux_sym_file_path_token1);
+      ACCEPT_TOKEN(sym_file_path_str);
       if (('-' <= lookahead && lookahead <= '9') ||
           ('A' <= lookahead && lookahead <= 'Z') ||
           lookahead == '_' ||
@@ -1402,7 +1402,7 @@ static const uint16_t ts_small_parse_table[] = {
     ACTIONS(53), 1,
       sym__comment,
     ACTIONS(143), 1,
-      aux_sym_file_path_token1,
+      sym_file_path_str,
   [750] = 2,
     ACTIONS(3), 1,
       sym__comment,

@@ -5,7 +5,7 @@ Inst {k => file(@../samples/kick.mp3),}
 ---
 (source_file
   (instrument
-    (instrument_key (key) (function_application (function_name) (function_args (file_path))))
+    (instrument_key (key) (function_application (function_name) (function_args (file_path (file_path_str)))))
   )
 )
 ==================
@@ -20,8 +20,8 @@ Inst {
 ---
 (source_file
   (instrument
-    (instrument_key (key) (function_application (function_name) (function_args (file_path))))
-    (instrument_key (key) (function_application (function_name) (function_args (file_path))))
+    (instrument_key (key) (function_application (function_name) (function_args (file_path (file_path_str)))))
+    (instrument_key (key) (function_application (function_name) (function_args (file_path (file_path_str)))))
     (instrument_key (key) (function_application (function_name) (function_args (float))))
   )
 )
@@ -36,8 +36,8 @@ Inst {
 ---
 (source_file
   (instrument
-    (instrument_key (key) (function_application (function_name) (function_args (file_path))))
-    (instrument_key (key) (function_application (function_name) (function_args (file_path))))
+    (instrument_key (key) (function_application (function_name) (function_args (file_path (file_path_str)))))
+    (instrument_key (key) (function_application (function_name) (function_args (file_path (file_path_str)))))
     (instrument_key (key) (function_application (function_name) (function_args (float))))
   )
 )
@@ -48,7 +48,7 @@ Inst {k => file(@.),
 ---
 (source_file
   (instrument
-    (instrument_key (key) (function_application (function_name) (function_args (file_path))))
+    (instrument_key (key) (function_application (function_name) (function_args (file_path (file_path_str)))))
     (MISSING "}")
   )
 )
@@ -64,9 +64,9 @@ Inst {
 ---
 (source_file
   (instrument
-    (instrument_key (key) (function_application (function_name) (function_args (file_path))))
-    (instrument_key (key) (function_application (function_name) (function_args (file_path))))
-    (instrument_key (key) (function_application (function_name) (function_args (file_path))))
+    (instrument_key (key) (function_application (function_name) (function_args (file_path (file_path_str)))))
+    (instrument_key (key) (function_application (function_name) (function_args (file_path (file_path_str)))))
+    (instrument_key (key) (function_application (function_name) (function_args (file_path (file_path_str)))))
   )
 )
 ==================
@@ -83,12 +83,12 @@ Inst {
   (instrument
     (instrument_key (key) 
       (ext_application 
-        (function_application (function_name) (function_args (file_path)))
+        (function_application (function_name) (function_args (file_path (file_path_str))))
         (ext_name)
         (function_args (float))
       )
     )
-    (instrument_key (key) (function_application (function_name) (function_args (file_path))))
+    (instrument_key (key) (function_application (function_name) (function_args (file_path (file_path_str)))))
     (instrument_key (key) (ext_application (function_application (function_name) (function_args (float))) (ext_name)))
   )
 )

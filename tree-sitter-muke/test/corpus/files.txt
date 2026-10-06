@@ -4,7 +4,9 @@ FilePath 1
 @file.txt
 ---
 (source_file
-  (file_path)
+  (file_path
+    (file_path_str)
+  )
 )
 ==================
 FilePath 2
@@ -12,7 +14,9 @@ FilePath 2
 @../../path_to/sound_very_nice.mp3
 ---
 (source_file
-  (file_path)
+  (file_path
+    (file_path_str)
+  )
 )
 ==================
 FilePath 3
@@ -20,7 +24,9 @@ FilePath 3
 @/path_to/hallo/xd
 ---
 (source_file
-  (file_path)
+  (file_path
+    (file_path_str)
+  )
 )
 ==================
 FilePath illegal
@@ -28,7 +34,9 @@ FilePath illegal
 @/::b
 ---
 (source_file
-  (file_path)
+  (file_path
+    (file_path_str)
+  )
   (ERROR
     (UNEXPECTED ':')
     (hit)
@@ -56,7 +64,9 @@ FilePath space error 2
 @path /file.txt
 ---
 (source_file
-  (file_path)
+  (file_path
+    (file_path_str)
+  )
   (ERROR
     (UNEXPECTED 'f')
     (hit)

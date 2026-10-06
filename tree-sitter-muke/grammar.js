@@ -41,7 +41,8 @@ export default grammar({
     key: _ => /[\p{Ll}\p{Nd}]/u,
 
     float: _ => /-?[0-9]+(\.[0-9]+)?/,
-    file_path: _ => seq('@', token.immediate(/[a-zA-Z0-9_./-]+/)),
+    file_path: $ => seq('@', $.file_path_str),
+    file_path_str: _ => token.immediate(/[a-zA-Z0-9_./-]+/),
 
     sequence_application: $ => prec.left(1, seq($._term, '!', $._term)),
 

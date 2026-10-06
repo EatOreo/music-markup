@@ -249,13 +249,17 @@
           "value": "@"
         },
         {
-          "type": "IMMEDIATE_TOKEN",
-          "content": {
-            "type": "PATTERN",
-            "value": "[a-zA-Z0-9_./-]+"
-          }
+          "type": "SYMBOL",
+          "name": "file_path_str"
         }
       ]
+    },
+    "file_path_str": {
+      "type": "IMMEDIATE_TOKEN",
+      "content": {
+        "type": "PATTERN",
+        "value": "[a-zA-Z0-9_./-]+"
+      }
     },
     "sequence_application": {
       "type": "PREC_LEFT",

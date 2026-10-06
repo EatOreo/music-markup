@@ -1,7 +1,4 @@
-use crate::{
-    common::{state::Doc, util::range_convert},
-    language::language::Term,
-};
+use crate::common::{state::Doc, util::range_convert};
 use lsp_types::{SemanticToken, SemanticTokenTypes, SemanticTokens, SemanticTokensParams};
 use strum::EnumIter;
 use tree_sitter::{Query, QueryCursor, StreamingIterator};
@@ -22,6 +19,7 @@ pub enum TokenType {
     String,
     Regexp,
     Namespace,
+    Decorator
 }
 
 impl Into<String> for TokenType {
@@ -40,86 +38,49 @@ impl Into<String> for TokenType {
             TokenType::String => SemanticTokenTypes::String.into(),
             TokenType::Number => SemanticTokenTypes::Number.into(),
             TokenType::Regexp => SemanticTokenTypes::Regexp.into(),
+            TokenType::Decorator => SemanticTokenTypes::Decorator.into(),
         }
     }
 }
 
-pub fn compute_semantic_tokens(doc: &Doc, _params: SemanticTokensParams, highlights_query: &Query) -> SemanticTokens {
-    let mut tokens: Vec<(tree_sitter::Range, TokenType)> = vec![];
-
-    // let mut cursor = QueryCursor::new();
-    // let captures = cursor.captures(&highlights_query, doc.tree.root_node(), doc.body.as_bytes());
-    // captures.for_each(|(query_match, _)| {
-    //     for capture in query_match.captures {
-    //         capture.index;
-    //         capture.node.range();
-    //         tokens.push((capture.node.range(), TokenType::Macro));
-
-    //     }
-    // });
-
-    let mut cursor = doc.tree.root_node().walk();
-
-
-    'outer: loop {
-        if !cursor.goto_first_child() {
-            while !cursor.goto_next_sibling() {
-                if !cursor.goto_parent() {
-                    break 'outer;
-                }
-            }
-        }
-        if let Ok(term) = Term::try_from(cursor.node()){
-            match term {
-                Term::Float(float) => {
-                    tokens.push((float.node.range(), TokenType::Number));
-                }
-                Term::FilePath(fp) => {
-                    if let Some(at_sign) = fp.node.child(0) {
-                        tokens.push((at_sign.range(), TokenType::Macro));
-                        tokens.push((
-                            tree_sitter::Range {
-                                start_byte: at_sign.range().end_byte,
-                                end_byte: fp.node.range().end_byte,
-                                start_point: at_sign.range().end_point,
-                                end_point: fp.node.range().end_point,
-                            },
-                            TokenType::String
-                        ));
-                    }
-                }
-                Term::Sequence(_) => (),
-                Term::SeqMix(seq_mix) => {
-                    if let Some(keyword) = seq_mix.node.child(0) {
-                        tokens.push((keyword.range(), TokenType::Type));
-                    }
-                }
-                Term::Instrument(inst) => {
-                    if let Some(keyword) = inst.node.child(0) {
-                        tokens.push((keyword.range(), TokenType::Type));
-                    }
-                    for k in inst.keys() {
-                        if let Ok(key_node) = k.key_node() {
-                            tokens.push((key_node.range(), TokenType::EnumMember));
-                        }
-                    }
-                }
-                Term::SeqApp(_) => (),
-                Term::ExtApp(ext_app) => {
-                    if let Ok(name) = ext_app.name() {
-                        tokens.push((name.node.range(), TokenType::Method));
-                    }
-                }
-                Term::FunctionApp(fun_app) => {
-                    if let Ok(name) = fun_app.name() {
-                        tokens.push((name.node.range(), TokenType::Variable));
-                    }
-                }
-            }
+impl TokenType {
+    fn try_from_tree_sitter_highlight(capture_name: &str) -> anyhow::Result<Self> {
+        match capture_name {
+            "constructor" => Ok(TokenType::Type),
+            "variable" => Ok(TokenType::Variable),
+            "function" => Ok(TokenType::Method),
+            "number" => Ok(TokenType::Number),
+            "parameter" => Ok(TokenType::Parameter),
+            "punctuation.delimiter" => Ok(TokenType::Decorator),
+            "keyword" => Ok(TokenType::Keyword),
+            undefined => Err(anyhow::anyhow!(
+                "mapping from tree-sitter highlight name to lsp semantic token not implemented {}",
+                undefined
+            )),
         }
     }
+}
 
-    tokens.sort_unstable_by_key(|(r, _)| r.start_byte);
+pub fn compute_semantic_tokens(
+    doc: &Doc,
+    _params: SemanticTokensParams,
+    highlights_query: &Query,
+) -> SemanticTokens {
+    let mut tokens: Vec<(tree_sitter::Range, TokenType)> = vec![];
+    let mut cursor = QueryCursor::new();
+    cursor
+        .matches(&highlights_query, doc.tree.root_node(), doc.body.as_bytes())
+        .for_each(|query_match| {
+            for capture in query_match.captures {
+                capture.index;
+                let capture_name = highlights_query.capture_names()[capture.index as usize];
+                if let Ok(token_type) = TokenType::try_from_tree_sitter_highlight(capture_name) {
+                    tokens.push((capture.node.range(), token_type));
+                }
+            }
+        });
+
+    // tokens.sort_unstable_by_key(|(r, _)| r.start_byte);
     let mut last_line = 0;
     let mut last_start = 0;
 
@@ -151,5 +112,15 @@ pub fn compute_semantic_tokens(doc: &Doc, _params: SemanticTokensParams, highlig
     SemanticTokens {
         result_id: None,
         data,
+    }
+}
+
+#[test]
+fn tree_sitter_highligt_map_to_semantic_token_defined_for_all() {
+    let highlights_query = Query::new(&tree_sitter_muke::LANGUAGE.into(), tree_sitter_muke::HIGHLIGHTS_QUERY)
+        .expect("Error loading tree sitter muke highlights query");
+    for name in highlights_query.capture_names() {
+        let token_type = TokenType::try_from_tree_sitter_highlight(name);
+        assert!(matches!(token_type, Ok(_)), "tree sitter highlight \"{}\"", name)
     }
 }

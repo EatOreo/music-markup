@@ -152,7 +152,8 @@ impl<'a> NodeWrap<'a, InstrumentKey> {
 pub struct FilePath {}
 impl<'a> NodeWrap<'a, FilePath> {
     pub fn path<'b>(&self, doc_body: &'b str) -> Result<&'b str, NodeError<'a>> {
-        Ok(&doc_body[self.node.byte_range()][1..])
+        let file_path_str = self.node.named_child(0).ok_or_else(|| node_err!(self.node, "Parse Error: file path has no file path str"))?;
+        Ok(&doc_body[file_path_str.byte_range()])
     }
 }
 pub struct Float {}
