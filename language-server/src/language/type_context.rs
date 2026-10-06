@@ -60,6 +60,11 @@ impl TypeContext {
                     args: vec![Type::Source],
                     returns: Type::Source,
                 },
+                StdLibExtensions::SourceLowPass => ExtensionTypeSignature {
+                    caller: Type::Source,
+                    args: vec![Type::Float],
+                    returns: Type::Source,
+                },
             };
             extensions.insert_mut(ext.name().to_owned(), type_signature);
         }

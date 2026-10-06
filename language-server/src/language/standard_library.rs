@@ -7,6 +7,7 @@ pub enum StdLibExtensions {
     SourceSkipSecs,
     SourceReverb,
     SourceMix,
+    SourceLowPass,
 }
 
 impl StdLibExtensions {
@@ -16,6 +17,7 @@ impl StdLibExtensions {
             StdLibExtensions::SourceSkipSecs => "skip_secs",
             StdLibExtensions::SourceReverb => "reverb",
             StdLibExtensions::SourceMix => "mix",
+            StdLibExtensions::SourceLowPass => "low_pass",
         }
     }
 }

@@ -8,7 +8,9 @@ Inst {
   7 => sine(494).amplify(0.2)
   k => file(@assets/kick.m4a)
     .skip_secs(0.1)
-    .reverb(0.4, 0.4)
+    .low_pass(300)
+    .amplify(12)
+    .reverb(0.4, 0.1)
 }
 ! Seq {
   // |6___|6___|7___|7___|3___|3___|5___|    |,
