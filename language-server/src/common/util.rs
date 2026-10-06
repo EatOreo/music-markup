@@ -29,7 +29,7 @@ pub fn position_to_point(position: Position) -> Result<Point> {
     ))
 }
 
-pub fn range_convert<'a>(range: tree_sitter::Range) -> Result<Range> {
+pub fn range_convert(range: tree_sitter::Range) -> Result<Range> {
     Ok(Range::new(
         point_to_position(range.start_point)?,
         point_to_position(range.end_point)?,

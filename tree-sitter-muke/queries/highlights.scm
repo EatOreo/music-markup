@@ -1,0 +1,10 @@
+"Inst" @constructor
+"Seq" @constructor
+(function_name) @variable
+(ext_name) @function
+(float) @number
+(file_path) @embedded
+"|" @punctuation
+"@" @tag
+(key) @property
+(hit) @property

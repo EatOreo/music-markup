@@ -1,31 +1,46 @@
-use crate::{Module, NotifyTUI};
-use crate::lsp::diagnostics::publish_diagnostics;
 use crate::common::state::{Doc, SyncState};
+use crate::lsp::diagnostics::publish_diagnostics;
+use crate::lsp::semantic_tokens::TokenType;
+use crate::{Module, NotifyTUI};
 use crate::{
-    lsp::handle_notification::handle_notification, lsp::handle_request::handle_request,
-    common::state::ServerState,
+    common::state::ServerState, lsp::handle_notification::handle_notification,
+    lsp::handle_request::handle_request,
 };
 use anyhow::Result;
 use crossbeam_channel::{Sender, select};
 use lsp_server::{Connection, Message};
-use lsp_types::{Diagnostic, InitializeParams, ServerCapabilities, TextDocumentSync, Uri};
+use lsp_types::{
+    Diagnostic, InitializeParams, ServerCapabilities, TextDocumentSync, Uri,
+    WorkDoneProgressOptions,
+};
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 use std::thread::{self, JoinHandle};
-use tree_sitter::Parser;
+use strum::IntoEnumIterator;
+use tree_sitter::{Language, Parser, Query};
 
 pub enum NotifyLSP {
     Diagnostics(Uri, Vec<Diagnostic>),
 }
 
-pub fn spawn_lsp(lsp_connection: Connection, tui_sender: Sender<NotifyTUI>) -> Result<(JoinHandle<()>, SyncState, Sender<NotifyLSP>)> {
+pub fn spawn_lsp(
+    lsp_connection: Connection,
+    tui_sender: Sender<NotifyTUI>,
+) -> Result<(JoinHandle<()>, SyncState, Sender<NotifyLSP>)> {
     let (s, r) = crossbeam_channel::unbounded();
     let docs: HashMap<Uri, Doc> = HashMap::default();
+    let language: Language = tree_sitter_muke::LANGUAGE.into();
     let mut parser = Parser::new();
     parser
-        .set_language(&tree_sitter_muke::LANGUAGE.into())
+        .set_language(&language)
         .expect("Error loading tree sitter muke grammar");
-    let state = Arc::new(RwLock::new(ServerState { docs, parser, active_doc_uri: None }));
+    let state = Arc::new(RwLock::new(ServerState {
+        docs,
+        parser, // TODO: does this need to be in the synced state?
+        active_doc_uri: None,
+    }));
+    let highlights_query = Query::new(&language, tree_sitter_muke::HIGHLIGHTS_QUERY)
+        .expect("Error loading tree sitter muke highlights query");
     let lsp_state = Arc::clone(&state);
     let mut dias: HashMap<Uri, Vec<Diagnostic>> = HashMap::default();
 
@@ -34,6 +49,17 @@ pub fn spawn_lsp(lsp_connection: Connection, tui_sender: Sender<NotifyTUI>) -> R
             lsp_types::TextDocumentSyncKind::Full,
         )),
         hover_provider: Some(lsp_types::HoverProvider::Bool(true)),
+        semantic_tokens_provider: Some(lsp_types::SemanticTokensProvider::SemanticTokensOptions(
+            lsp_types::SemanticTokensOptions {
+                legend: lsp_types::SemanticTokensLegend {
+                    token_types: TokenType::iter().map(|t| t.into()).collect(),
+                    token_modifiers: vec![],
+                },
+                range: None,
+                full: Some(lsp_types::Full::Bool(true)),
+                work_done_progress_options: WorkDoneProgressOptions::new(None),
+            },
+        )),
         ..Default::default()
     };
 
@@ -53,7 +79,7 @@ pub fn spawn_lsp(lsp_connection: Connection, tui_sender: Sender<NotifyTUI>) -> R
                             if lsp_connection.handle_shutdown(&req).unwrap() {
                                 break
                             }
-                            let response = handle_request(&req, &mut state).unwrap();
+                            let response = handle_request(&req, &mut state, &highlights_query).unwrap();
                             lsp_connection.sender.send(response).unwrap()
                         }
                         Message::Response(_) => (),
