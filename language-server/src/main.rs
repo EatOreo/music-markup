@@ -51,7 +51,7 @@ fn app(terminal: &mut DefaultTerminal, settings: &mut Settings) -> std::io::Resu
             && let Some(key) = crossterm::event::read()?.as_key_press_event()
         {
             match key.code {
-                KeyCode::Char('q') | KeyCode::Esc => {
+                KeyCode::Char('q') => {
                     logs.push("TUI: Quitting".to_owned());
                     let _ = se_sender.send(NotifyEngine::Shutdown);
                     // TODO: should we send shutdown to lsp?

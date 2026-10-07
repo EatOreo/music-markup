@@ -25,7 +25,7 @@ pub enum NotifyLSP {
 
 pub struct MukeParser {
     pub parser: Parser,
-    pub highlights_query: Query
+    pub highlights_query: Query,
 }
 
 pub fn spawn_lsp(
@@ -45,7 +45,10 @@ pub fn spawn_lsp(
     }));
     let highlights_query = Query::new(&language, tree_sitter_muke::HIGHLIGHTS_QUERY)
         .expect("Error loading tree sitter muke highlights query");
-    let mut muke_parser = MukeParser { parser, highlights_query };
+    let mut muke_parser = MukeParser {
+        parser,
+        highlights_query,
+    };
     let mut diagnostics: HashMap<Uri, Vec<Diagnostic>> = HashMap::default();
     let lsp_sync_state = Arc::clone(&sync_state);
 
@@ -65,6 +68,13 @@ pub fn spawn_lsp(
                 work_done_progress_options: WorkDoneProgressOptions::new(None),
             },
         )),
+        completion_provider: Some(lsp_types::CompletionOptions {
+            trigger_characters: Some(vec![".".to_owned()]),
+            all_commit_characters: None,
+            resolve_provider: None,
+            completion_item: None,
+            work_done_progress_options: WorkDoneProgressOptions::new(None),
+        }),
         ..Default::default()
     };
 
@@ -81,10 +91,13 @@ pub fn spawn_lsp(
                 &tui_sender,
                 &mut diagnostics,
             )
-            .unwrap()
             {
-                false => continue,
-                true => break,
+                Ok(false) => continue,
+                Ok(true) => break,
+                Err(err) => {
+                    let _ = tui_sender.send(NotifyTUI::Log(Module::LSP, format!("LSP CRASHED! {}", err)));
+                    break
+                }
             }
         }
     });

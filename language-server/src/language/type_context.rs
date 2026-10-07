@@ -1,9 +1,9 @@
-use rpds::HashTrieMap;
-use strum::IntoEnumIterator;
 use crate::language::{
     standard_library::{StdLibExtensions, StdLibFunctions},
     type_system::Type,
 };
+use rpds::HashTrieMap;
+use strum::IntoEnumIterator;
 
 // TODO: these should be instances of the Type enum? or they should be inside the case for them?
 pub struct ExtensionTypeSignature {
@@ -32,6 +32,12 @@ impl TypeContext {
             extensions,
             functions: self.functions.clone(),
         }
+    }
+    pub fn extensions_for_type(&self, caller_type: Type) -> Vec<(&String, &ExtensionTypeSignature)> {
+        self.extensions
+            .iter()
+            .filter(|(_, sig)| sig.caller == caller_type)
+            .collect()
     }
     pub fn function_get(&self, name: &str) -> Option<&FunctionTypeSignature> {
         self.functions.get(name)

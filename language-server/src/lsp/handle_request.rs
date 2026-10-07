@@ -2,15 +2,20 @@ use crate::{
     common::{
         state::ServerState,
         util::{point_to_position, position_to_point},
-    }, language::{type_context::TypeContext, type_system::types}, lsp::{lsp::MukeParser, semantic_tokens::compute_semantic_tokens},
+    }, language::{type_context::TypeContext, type_system::types}, lsp::{completion::compute_completions, lsp::MukeParser, semantic_tokens::compute_semantic_tokens},
 };
 use anyhow::{Result, anyhow};
 use lsp_server::Message;
 use lsp_types::{
-    Hover, HoverParams, HoverRequest, LspRequestMethod, Range, Request, SemanticTokensParams, SemanticTokensRequest,
+    CompletionParams, CompletionRequest, Hover, HoverParams,
+    HoverRequest, LspRequestMethod, Range, Request, SemanticTokensParams, SemanticTokensRequest,
 };
 
-pub fn handle_request(req: &lsp_server::Request, state: &ServerState, muke_parser: &MukeParser) -> Result<Message> {
+pub fn handle_request(
+    req: &lsp_server::Request,
+    state: &ServerState,
+    muke_parser: &MukeParser,
+) -> Result<Message> {
     let method: LspRequestMethod = req.method.clone().into();
     match method {
         HoverRequest::METHOD => {
@@ -51,6 +56,15 @@ pub fn handle_request(req: &lsp_server::Request, state: &ServerState, muke_parse
             let params: SemanticTokensParams = serde_json::from_value(req.params.clone())?;
             let doc = &state.docs[&params.text_document.uri];
             let response = compute_semantic_tokens(doc, params, &muke_parser.highlights_query);
+            Ok(Message::Response(lsp_server::Response::new_ok(
+                req.id.clone(),
+                response,
+            )))
+        }
+        CompletionRequest::METHOD => {
+            let params: CompletionParams = serde_json::from_value(req.params.clone())?;
+            let doc = &state.docs[&params.text_document_position_params.text_document.uri];
+            let response = compute_completions(doc, params);
             Ok(Message::Response(lsp_server::Response::new_ok(
                 req.id.clone(),
                 response,
