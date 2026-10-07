@@ -1,7 +1,6 @@
 use dyn_clone::DynClone;
 use rodio::{
-    Decoder, Source,
-    source::SineWave,
+    Decoder, Source, source::{SawtoothWave, SineWave},
 };
 use std::{
     collections::HashMap,
@@ -81,6 +80,6 @@ impl Instrument for NodeInstrument {
         if let Some(src) = self.key_source_map.get(key) {
             return Box::new(src.clone());
         }
-        Box::new(SineWave::new(440.0))
+        Box::new(SawtoothWave::new(120.0).amplify(0.01))
     }
 }

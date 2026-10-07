@@ -100,13 +100,11 @@ pub fn eval<'a>(
         Term::Instrument(inst) => {
             let mut key_source_map = HashMap::new();
             for k in inst.keys() {
-                let key = k.key(doc_body)?;
-                let source = k.source()?;
-                match eval(source, doc_body, g_beat, value_store)? {
-                    Value::Source(path) => {
-                        let _ = key_source_map.insert(key, path);
-                    }
-                    _ => return Err(node_err!(source, "instrument key must map to Source value")),
+                if let Ok(key) = k.key(doc_body)
+                    && let Ok(source) = k.source()
+                    && let Ok(Value::Source(path)) = eval(source, doc_body, g_beat, value_store)
+                {
+                    let _ = key_source_map.insert(key, path);
                 }
             }
             Ok(Value::Instrument(NodeInstrument::new(key_source_map)))
