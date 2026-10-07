@@ -1,9 +1,9 @@
 use crate::{common::{state::Doc, util::position_to_point}, language::{type_context::TypeContext, type_system::types}};
-use lsp_types::{CompletionList, CompletionParams};
+use lsp_types::{CompletionItem, CompletionList, CompletionParams};
 use tree_sitter::Point;
 
 pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionList {
-    let mut labels = vec![];
+    let mut items = vec![];
     if let Ok(point) = position_to_point(params.text_document_position_params.position) {
         let root_node = doc.tree.root_node();
         let type_context = TypeContext::default(); // TODO: this needs to be updated when i add variables
@@ -31,46 +31,34 @@ pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionLis
                     // that is already started, so the trigger character is not ".", we can backtrack
                     // and see that there is a "." and before that a term of some type, and then suggest
                     // completions from that (label should show whole extension name but accepting just the remaining characters)
-                    labels.push(format!("{}", before_node.kind()));
+
+                    let mut item = CompletionItem::default();
+                    item.label = format!("{}", before_node.kind());
+                    items.push(item);
                     for (name, _sig) in type_context.extensions_for_type(before_type) {
-                        labels.push(format!("{}()", name));
+                        let mut item = CompletionItem::default();
+                        item.label = format!("{}(…)", name);
+                        item.insert_text_format = Some(lsp_types::InsertTextFormat::Snippet);
+                        item.insert_text = Some(format!("{}($1, $2)", name));
+                        item.kind = Some(lsp_types::CompletionItemKind::Method);
+                        items.push(item);
                     }
                 }
             }
         } else {
             // TODO: suggest things that are valid in this scope with the current type context
-            labels.push(format!("its happening"));
+            let mut item = CompletionItem::default();
+            item.label = format!("its happening");
+            items.push(item);
         }
     }
 
     // TODO: when suggesting functions fill out named? argument placeholders and place cursor inside
-    let items = labels.into_iter().map(|l| lsp_types::CompletionItem {
-        label: l,
-        label_details: None,
-        kind: None,
-        tags: None,
-        detail: None,
-        documentation: None,
-        #[allow(deprecated)]
-        deprecated: None,
-        preselect: None,
-        sort_text: None,
-        filter_text: None,
-        insert_text: None,
-        insert_text_format: None,
-        insert_text_mode: None,
-        text_edit: None,
-        text_edit_text: None,
-        additional_text_edits: None,
-        commit_characters: None,
-        command: None,
-        data: None,
-    });
 
     lsp_types::CompletionList {
         is_incomplete: false,
         item_defaults: None,
         apply_kind: None,
-        items: items.collect(),
+        items
     }
 }

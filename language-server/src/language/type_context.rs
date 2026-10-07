@@ -8,7 +8,7 @@ use strum::IntoEnumIterator;
 // TODO: these should be instances of the Type enum? or they should be inside the case for them?
 pub struct ExtensionTypeSignature {
     pub caller: Type,
-    pub args: Vec<Type>,
+    pub args: Vec<Type>, // TODO: argument names saved in here?
     pub returns: Type,
 }
 

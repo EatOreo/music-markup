@@ -70,6 +70,8 @@ pub fn compute_semantic_tokens(
     _params: SemanticTokensParams,
     highlights_query: &Query,
 ) -> SemanticTokens {
+    // TODO: if optimizations needed it should be pretty straight forward to
+    // implement textDocument/semanticTokens/range, just use the smallest node spanning the range instead of root node
     let mut tokens: Vec<(tree_sitter::Range, TokenType)> = vec![];
     let mut cursor = QueryCursor::new();
     cursor
