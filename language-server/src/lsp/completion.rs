@@ -26,6 +26,11 @@ pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionLis
                     && before_node.end_byte() <= new_node.start_byte()
                     && let Ok(before_type) = types(before_node, &doc.body, &type_context)
                 {
+                    // just typed "." after a term of type before_type, so suggesting extensions
+                    // TODO: there is also a case where the user is picking up typing an extension
+                    // that is already started, so the trigger character is not ".", we can backtrack
+                    // and see that there is a "." and before that a term of some type, and then suggest
+                    // completions from that (label should show whole extension name but accepting just the remaining characters)
                     labels.push(format!("{}", before_node.kind()));
                     for (name, _sig) in type_context.extensions_for_type(before_type) {
                         labels.push(format!("{}()", name));
@@ -33,10 +38,12 @@ pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionLis
                 }
             }
         } else {
+            // TODO: suggest things that are valid in this scope with the current type context
             labels.push(format!("its happening"));
         }
     }
 
+    // TODO: when suggesting functions fill out named? argument placeholders and place cursor inside
     let items = labels.into_iter().map(|l| lsp_types::CompletionItem {
         label: l,
         label_details: None,
