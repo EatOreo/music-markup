@@ -229,6 +229,7 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
                     let expected_type = sig
                         .args
                         .get(i)
+                        .map(|(_, t)| t)
                         .ok_or_else(|| node_err!(*arg, "too many arguments"))?;
                     let arg_type = types(*arg, doc_body, ctx)?;
                     if arg_type != *expected_type {
@@ -240,7 +241,7 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
                     }
                     i += 1;
                 }
-                if let Some(missing_arg) = sig.args.get(i) {
+                if let Some((_, missing_arg)) = sig.args.get(i) {
                     return Err(node_err!(
                         name_node.node,
                         "missing argument of type {}",
@@ -276,6 +277,7 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
                     let expected_type = sig
                         .args
                         .get(i)
+                        .map(|(_, t)| t)
                         .ok_or_else(|| node_err!(*arg, "too many arguments"))?;
                     let arg_type = types(*arg, doc_body, ctx)?;
                     if arg_type != *expected_type {
@@ -287,7 +289,7 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
                     }
                     i += 1;
                 }
-                if let Some(missing_arg) = sig.args.get(i) {
+                if let Some((_, missing_arg)) = sig.args.get(i) {
                     return Err(node_err!(
                         name_node.node,
                         "missing argument of type {}",

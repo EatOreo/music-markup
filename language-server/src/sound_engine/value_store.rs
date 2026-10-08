@@ -71,11 +71,11 @@ impl ValueStore {
                     Ok(Value::Source(Box::new(src.mix(other.clone()))))
                 }),
                 StdLibExtensions::SourceLowPass => Box::new(|caller, args| {
-                    let (Value::Source(src), Some(Value::Float(secs))) = (caller, args.get(0))
+                    let (Value::Source(src), Some(Value::Float(freq))) = (caller, args.get(0))
                     else {
                         return Err(anyhow!("argument error"));
                     };
-                    Ok(Value::Source(Box::new(src.low_pass(*secs as u32))))
+                    Ok(Value::Source(Box::new(src.low_pass(*freq as u32))))
                 }),
             };
             extensions.insert_mut(ext.name().to_owned(), ext_value);

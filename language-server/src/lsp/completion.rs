@@ -81,10 +81,10 @@ pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionLis
     }
 }
 
-fn args_snippet(args: &Vec<Type>) -> String {
+fn args_snippet(args: &Vec<(String, Type)>) -> String {
     args.iter()
         .enumerate()
-        .map(|(i, arg_type)| format!("${{{}:{}}}", i + 1, arg_type))
+        .map(|(i, (name, _type))| format!("${{{}:{}}}", i + 1, name))
         .collect::<Vec<String>>()
         .join(", ")
 }

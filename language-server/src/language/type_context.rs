@@ -8,12 +8,12 @@ use strum::IntoEnumIterator;
 // TODO: these should be instances of the Type enum? or they should be inside the case for them?
 pub struct ExtensionTypeSignature {
     pub caller: Type,
-    pub args: Vec<Type>, // TODO: argument names saved in here?
+    pub args: Vec<(String, Type)>,
     pub returns: Type,
 }
 
 pub struct FunctionTypeSignature {
-    pub args: Vec<Type>,
+    pub args: Vec<(String, Type)>,
     pub returns: Type,
 }
 
@@ -53,27 +53,27 @@ impl TypeContext {
             let type_signature = match ext {
                 StdLibExtensions::SourceAmplify => ExtensionTypeSignature {
                     caller: Type::Source,
-                    args: vec![Type::Float],
+                    args: vec![("value".to_owned(), Type::Float)],
                     returns: Type::Source,
                 },
                 StdLibExtensions::SourceSkipSecs => ExtensionTypeSignature {
                     caller: Type::Source,
-                    args: vec![Type::Float],
+                    args: vec![("seconds".to_owned(), Type::Float)],
                     returns: Type::Source,
                 },
                 StdLibExtensions::SourceReverb => ExtensionTypeSignature {
                     caller: Type::Source,
-                    args: vec![Type::Float, Type::Float],
+                    args: vec![("seconds".to_owned(), Type::Float), ("amplitude".to_owned(), Type::Float)],
                     returns: Type::Source,
                 },
                 StdLibExtensions::SourceMix => ExtensionTypeSignature {
                     caller: Type::Source,
-                    args: vec![Type::Source],
+                    args: vec![("other".to_owned(), Type::Source)],
                     returns: Type::Source,
                 },
                 StdLibExtensions::SourceLowPass => ExtensionTypeSignature {
                     caller: Type::Source,
-                    args: vec![Type::Float],
+                    args: vec![("frequency".to_owned(), Type::Float)],
                     returns: Type::Source,
                 },
             };
@@ -83,15 +83,15 @@ impl TypeContext {
         for fun in StdLibFunctions::iter() {
             let type_signature = match fun {
                 StdLibFunctions::SourceFromFile => FunctionTypeSignature {
-                    args: vec![Type::FilePath],
+                    args: vec![("file_path".to_owned(), Type::FilePath)],
                     returns: Type::Source,
                 },
                 StdLibFunctions::SourceFromSineWave => FunctionTypeSignature {
-                    args: vec![Type::Float],
+                    args: vec![("frequency".to_owned(), Type::Float)],
                     returns: Type::Source,
                 },
                 StdLibFunctions::SourceFromTriangleWave => FunctionTypeSignature {
-                    args: vec![Type::Float],
+                    args: vec![("frequency".to_owned(), Type::Float)],
                     returns: Type::Source,
                 },
             };

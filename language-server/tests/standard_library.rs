@@ -63,7 +63,7 @@ fn default_value_store_matches_type_context_extensions() {
         let ext_value = value_store.extension_get(ext.name()).unwrap();
         let caller = some_value(&type_signature.caller);
         let caller_string = display_value(&caller);
-        let args = type_signature.args.iter().map(|a| some_value(a));
+        let args = type_signature.args.iter().map(|(_, t)| some_value(t));
         let result = ext_value(caller, args.clone().collect());
         assert!(
             matches!(result, Ok(_)),
@@ -97,7 +97,7 @@ fn default_value_store_matches_type_context_functions() {
     for fun in StdLibFunctions::iter() {
         let type_signature = type_context.function_get(fun.name()).unwrap();
         let fun_value = value_store.function_get(fun.name()).unwrap();
-        let args = type_signature.args.iter().map(|a| some_value(a));
+        let args = type_signature.args.iter().map(|(_, t)| some_value(t));
         let result = fun_value(args.clone().collect());
         assert!(
             matches!(result, Ok(_)),
