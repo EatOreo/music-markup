@@ -1,4 +1,7 @@
-use crate::{common::{state::Doc, util::position_to_point}, language::{type_context::TypeContext, type_system::types}};
+use crate::{
+    common::{state::Doc, util::position_to_point},
+    language::{type_context::TypeContext, type_system::types},
+};
 use lsp_types::{CompletionItem, CompletionList, CompletionParams};
 use tree_sitter::Point;
 
@@ -35,11 +38,18 @@ pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionLis
                     let mut item = CompletionItem::default();
                     item.label = format!("{}", before_node.kind());
                     items.push(item);
-                    for (name, _sig) in type_context.extensions_for_type(before_type) {
+                    for (name, sig) in type_context.extensions_for_type(before_type) {
                         let mut item = CompletionItem::default();
                         item.label = format!("{}(…)", name);
                         item.insert_text_format = Some(lsp_types::InsertTextFormat::Snippet);
-                        item.insert_text = Some(format!("{}($1, $2)", name));
+                        // https://microsoft.github.io/language-server-protocol/specifications/lsp/3.18/specification/#insertTextFormat
+                        let args_snippet: Vec<String> = sig
+                            .args
+                            .iter()
+                            .enumerate()
+                            .map(|(i, arg_type)| format!("${{{}:{}}}", i + 1, arg_type))
+                            .collect();
+                        item.insert_text = Some(format!("{}({})", name, args_snippet.join(", ")));
                         item.kind = Some(lsp_types::CompletionItemKind::Method);
                         items.push(item);
                     }
@@ -59,6 +69,6 @@ pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionLis
         is_incomplete: false,
         item_defaults: None,
         apply_kind: None,
-        items
+        items,
     }
 }
