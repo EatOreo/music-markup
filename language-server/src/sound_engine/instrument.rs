@@ -10,7 +10,6 @@ use std::{
 use crate::sound_engine::file_manager::BufferedFile;
 
 
-
 pub type SourceBox = Box<dyn CloneSource>;
 pub trait CloneSource: DynClone + Source + Send + Sync + 'static {}
 dyn_clone::clone_trait_object!(CloneSource); // TODO: without this dependency?
@@ -81,5 +80,7 @@ impl Instrument for NodeInstrument {
             return Box::new(src.clone());
         }
         Box::new(SawtoothWave::new(120.0).amplify(0.01))
+        // TODO: find nice error tone, it could be an argument whether it is silent
+        // Box::new(Zero::new(NonZero::new(2).unwrap(), NonZero::new(44_100).unwrap()))
     }
 }

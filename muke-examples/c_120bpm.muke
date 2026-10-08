@@ -9,7 +9,7 @@ Inst {
   k => file(@assets/kick.m4a)
     .skip_secs(0.1)
     .low_pass(300)
-    .amplify(12)
+    .amplify(14)
     .reverb(0.4, 0.1)
 }
 ! Seq {

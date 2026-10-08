@@ -127,21 +127,24 @@ pub fn eval<'a>(
             Ok(Value::FilePath(path.to_owned()))
         }
         Term::ExtApp(ext_app) => {
-            let name_node = ext_app.name()?;
-            let name = name_node.value(doc_body);
-            let ext = value_store
-                .extension_get(name)
-                .ok_or_else(|| node_err!(name_node.node, "extension not defined"))?;
-            let caller_value = eval(ext_app.caller()?, doc_body, g_beat, value_store)?;
-            let mut arg_values = vec![];
-            if let Some(args) = ext_app.args() {
-                for arg in args.all() {
-                    let arg_value = eval(arg, doc_body, g_beat, value_store)?;
-                    arg_values.push(arg_value);
-                }
-            }
-            let result =
-                ext(caller_value, arg_values).map_err(|e| node_err!(name_node.node, "{:?}", e))?;
+            let result = ext_app
+                .name()
+                .and_then(|name_node| {
+                    let name = name_node.value(doc_body);
+                    let ext = value_store
+                        .extension_get(name)
+                        .ok_or_else(|| node_err!(name_node.node, "extension not defined"))?;
+                    let mut arg_values = vec![];
+                    if let Some(args) = ext_app.args() {
+                        for arg in args.all() {
+                            let arg_value = eval(arg, doc_body, g_beat, value_store)?;
+                            arg_values.push(arg_value);
+                        }
+                    }
+                    let caller_value = eval(ext_app.caller()?, doc_body, g_beat, value_store)?;
+                    ext(caller_value, arg_values).map_err(|e| node_err!(name_node.node, "{:?}", e))
+                })
+                .unwrap_or(eval(ext_app.caller()?, doc_body, g_beat, value_store)?);
             Ok(result)
         }
         Term::FunctionApp(fun_app) => {
