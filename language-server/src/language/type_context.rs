@@ -42,6 +42,11 @@ impl TypeContext {
     pub fn function_get(&self, name: &str) -> Option<&FunctionTypeSignature> {
         self.functions.get(name)
     }
+    pub fn functions(&self) -> Vec<(&String, &FunctionTypeSignature)> {
+        self.functions
+            .iter()
+            .collect()
+    }
     pub fn default() -> Self {
         let mut extensions = HashTrieMap::new();
         for ext in StdLibExtensions::iter() {
