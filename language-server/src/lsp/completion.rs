@@ -51,8 +51,18 @@ pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionLis
             }
         }
     }
-    // TODO: completion for when writing an instrument key
+    // TODO: completion for when writing an instrument key, recommend functions with type source after key arrow?
+    // TODO: add trigger character "@" after that suggest files?
     else {
+        for (labl, snip) in [("Inst {…}", "Inst {$1}"), ("Seq {…}", "Seq {$1}")] {
+            let mut item = CompletionItem::default();
+            item.label = format!("{}", labl);
+            item.insert_text_format = Some(lsp_types::InsertTextFormat::Snippet);
+            item.insert_text = Some(format!("{}", snip));
+            item.kind = Some(lsp_types::CompletionItemKind::Constructor);
+            items.push(item);
+
+        }
         for (name, sig) in type_context.functions() {
             let mut item = CompletionItem::default();
             item.label = format!("{}(…)", name);

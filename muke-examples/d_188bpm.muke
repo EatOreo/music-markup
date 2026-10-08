@@ -9,7 +9,6 @@ Inst {
   7 => triangle(464)
   8 => triangle(524)
   9 => triangle(585)
-  k => triangle(Float)
 }
 // eh eh
 ! |4656|1545|0427|4845|
