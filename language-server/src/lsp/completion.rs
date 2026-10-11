@@ -1,59 +1,133 @@
 use crate::{
-    common::{state::Doc, util::position_to_point},
+    common::{
+        state::Doc,
+        util::{position_to_point, range_convert},
+    },
     language::{
         type_context::TypeContext,
         type_system::{Type, types},
     },
 };
-use lsp_types::{CompletionItem, CompletionList, CompletionParams};
+use lsp_types::{Command, CompletionItem, CompletionList, CompletionParams, TextEdit};
 use tree_sitter::Point;
 
 pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionList {
     let mut items = vec![];
     let root_node = doc.tree.root_node();
     let type_context = TypeContext::default(); // TODO: this needs to be updated when i add variables
+    let trigger_character = params.context.and_then(|c| c.trigger_character);
+
+    let mut suggest_general_completions = true;
 
     if let Ok(point) = position_to_point(params.text_document_position_params.position)
-        && let Some(new_node) = root_node
-            .named_descendant_for_point_range(Point::new(point.row, point.column.saturating_sub(1)), point)
-        && params
-            .context
-            .and_then(|c| c.trigger_character)
-            .map(|c| c == ".")
-            .unwrap_or(new_node.kind() == "ext_name")
+        && let Some(new_node) = root_node.named_descendant_for_point_range(
+            Point::new(point.row, point.column.saturating_sub(1)),
+            point,
+        )
     {
-        let mut b = if new_node.kind() == "ext_name" {
-            new_node.start_byte()
-        } else {
-            new_node.end_byte()
-        }
-        .saturating_sub(1);
-        while b > 0 && doc.body[b - 1..b].trim().is_empty() {
-            b -= 1;
-        }
-        if b > 0
-            && let Some(before_node) = root_node.named_descendant_for_byte_range(b - 1, b)
-            && before_node.end_byte() <= new_node.start_byte()
-            && let Ok(before_type) = types(before_node, &doc.body, &type_context)
-        {
-            // the user is likely writing an extension "term.e<cursor>"
-
-            // let mut item = CompletionItem::default();
-            // item.label = format!("{}", before_node.kind()); // debug node before extension
-            // items.push(item);
-            for (name, sig) in type_context.extensions_for_type(before_type) {
-                let mut item = CompletionItem::default();
-                item.label = format!("{}(…)", name);
-                item.insert_text_format = Some(lsp_types::InsertTextFormat::Snippet);
-                item.insert_text = Some(format!("{}({})", name, args_snippet(&sig.args)));
-                item.kind = Some(lsp_types::CompletionItemKind::Method);
-                items.push(item);
+        if trigger_character.as_ref().is_some_and(|c| c == ".") || new_node.kind() == "ext_name" {
+            let mut b = if new_node.kind() == "ext_name" {
+                new_node.start_byte()
+            } else {
+                new_node.end_byte()
             }
+            .saturating_sub(1);
+            while b > 0 && doc.body[b - 1..b].trim().is_empty() {
+                b -= 1;
+            }
+            if b > 0
+                && let Some(before_node) = root_node.named_descendant_for_byte_range(b - 1, b)
+                && before_node.end_byte() <= new_node.start_byte()
+                && let Ok(before_type) = types(before_node, &doc.body, &type_context)
+            {
+                // the user is likely writing an extension "term.e<cursor>"
+
+                // let mut item = CompletionItem::default();
+                // item.label = format!("{}", before_node.kind()); // debug node before extension
+                // items.push(item);
+                for (name, sig) in type_context.extensions_for_type(before_type) {
+                    let mut item = CompletionItem::default();
+                    item.label = format!("{}(…)", name);
+                    item.insert_text_format = Some(lsp_types::InsertTextFormat::Snippet);
+                    item.insert_text = Some(format!("{}({})", name, args_snippet(&sig.args)));
+                    item.kind = Some(lsp_types::CompletionItemKind::Method);
+                    items.push(item);
+                }
+            }
+            suggest_general_completions = false;
+        }
+        if (trigger_character.as_ref().is_some_and(|c| c == "@")
+            || new_node.kind() == "file_path_str")
+            && let Some(base_path) = Some(params.text_document_position_params.text_document.uri)
+                .filter(|u| u.scheme() == "file")
+                .and_then(|u| u.to_file_path().ok())
+                .and_then(|p| p.parent().map(|p| p.to_path_buf()))
+        {
+            let mut base_pattern = format!("{}/", base_path.to_string_lossy());
+            if new_node.kind() == "file_path_str" {
+                base_pattern.push_str(&doc.body[new_node.byte_range()]);
+            }
+            // TODO: check cache of file_manager?
+            for file in ["*.m4a", "*.mp3", "*.wav", "*.muke"] {
+                if let Ok(paths) = glob::glob(&format!("{}{}", base_pattern, file)) {
+                    for path in paths {
+                        if let Ok(path) = path
+                            && let Ok(path) = path.strip_prefix(&base_path)
+                        {
+                            let mut item = CompletionItem::default();
+                            item.label = format!("{}", path.to_string_lossy());
+                            if new_node.kind() == "file_path_str"
+                                && let Ok(range) = range_convert(new_node.range())
+                            {
+                                item.text_edit =
+                                    Some(lsp_types::CompletionItemTextEdit::TextEdit(TextEdit {
+                                        new_text: path.to_string_lossy().to_string(),
+                                        range,
+                                    }));
+                            }
+                            item.kind = Some(lsp_types::CompletionItemKind::File);
+                            items.push(item);
+                        }
+                    }
+                }
+            }
+            if let Ok(paths) = glob::glob(&format!("{}*", base_pattern)) { // dirs
+                for path in paths {
+                    if let Ok(path) = path
+                        && path.is_dir()
+                        && let Ok(path) = path.strip_prefix(&base_path)
+                        && !path.is_empty()
+                    {
+                        let mut item = CompletionItem::default();
+                        item.label = format!("{}/", path.to_string_lossy());
+                        if new_node.kind() == "file_path_str"
+                            && let Ok(range) = range_convert(new_node.range())
+                        {
+                            item.text_edit =
+                                Some(lsp_types::CompletionItemTextEdit::TextEdit(TextEdit {
+                                    new_text: format!("{}/", path.to_string_lossy()),
+                                    range,
+                                }));
+                        }
+                        item.kind = Some(lsp_types::CompletionItemKind::Folder);
+                        // this is VSCODE EXCLUSIVE! vvv
+                        // when accepting a folder immediately trigger another completion
+                        item.command = Some(Command {
+                            title: "Trigger another completion".into(),
+                            command: "editor.action.triggerSuggest".into(),
+                            arguments: None,
+                            tooltip: None,
+                        });
+                        items.push(item);
+                    }
+                }
+            }
+            suggest_general_completions = false;
         }
     }
     // TODO: completion for when writing an instrument key, recommend functions with type source after key arrow?
-    // TODO: add trigger character "@" after that suggest files?
-    else {
+    // completions to suggest in general
+    if suggest_general_completions {
         for (labl, snip) in [("Inst {…}", "Inst {$1}"), ("Seq {…}", "Seq {$1}")] {
             let mut item = CompletionItem::default();
             item.label = format!("{}", labl);
@@ -61,7 +135,6 @@ pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionLis
             item.insert_text = Some(format!("{}", snip));
             item.kind = Some(lsp_types::CompletionItemKind::Constructor);
             items.push(item);
-
         }
         for (name, sig) in type_context.functions() {
             let mut item = CompletionItem::default();

@@ -69,7 +69,7 @@ pub fn spawn_lsp(
             },
         )),
         completion_provider: Some(lsp_types::CompletionOptions {
-            trigger_characters: Some(vec![".".to_owned()]),
+            trigger_characters: Some(vec![".".to_owned(), "@".to_owned(), "/".to_owned()]),
             all_commit_characters: None,
             resolve_provider: None,
             completion_item: None,

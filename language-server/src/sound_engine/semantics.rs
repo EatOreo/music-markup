@@ -26,7 +26,7 @@ pub struct KeyHit {
 }
 
 // The global beat (g_beat) has an effect on evaluation on terms but still all well typed terms should evaluate to a value
-pub fn eval<'a>(
+pub fn eval<'a>( // TODO: always return a value ?? and put runtime errors in array?
     node: Node<'a>,
     doc_body: &'a str,
     g_beat: &u32,
@@ -91,7 +91,7 @@ pub fn eval<'a>(
                     return Err(node_err!(
                         s,
                         "seq mix contains something that is not a sequence"
-                    ));
+                    )); // TODO: if sequence is failing just skip it
                 };
                 key_hits.append(&mut _key_hits);
             }
@@ -101,7 +101,7 @@ pub fn eval<'a>(
             let mut key_source_map = HashMap::new();
             for k in inst.keys() {
                 if let Ok(key) = k.key(doc_body)
-                    && let Ok(source) = k.source()
+                    && let Ok(source) = k.source() // TODO: file not found errors are being ignored! could also just query all file paths on start sound engine and see if load is success?
                     && let Ok(Value::Source(path)) = eval(source, doc_body, g_beat, value_store)
                 {
                     let _ = key_source_map.insert(key, path);
