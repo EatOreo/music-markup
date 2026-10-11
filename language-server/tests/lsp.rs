@@ -211,8 +211,8 @@ fn lsp_integration() {
             );
             let h: Hover = serde_json::from_value(hover_type.result.unwrap()).unwrap();
             assert!(
-                format!("{:?}", h.contents).contains("Sequence 2/4"),
-                "expect hover response to contain the type of the term (Sequence 2/4): \n {:?}",
+                format!("{:?}", h.contents).contains("Sequence<2/4"),
+                "expect hover response to contain the type of the term (Sequence<2/4, (...)>): \n {:?}",
                 h.contents
             );
         } else {
