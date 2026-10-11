@@ -60,6 +60,8 @@ pub fn spawn_sound_engine(
                         let _ =
                             tui_sender.send(NotifyTUI::Log(Module::SE, "shutting down".to_owned()));
                         break;
+                    } else {
+                        let _ = tui_sender.send(NotifyTUI::StoppedPlaying);
                     }
                 }
                 Ok(NotifyEngine::Stop) => continue,

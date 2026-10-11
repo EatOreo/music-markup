@@ -8,6 +8,7 @@ pub enum NotifyTUI {
     Log(Module, String),
     OpenedDoc(Uri),
     ClosedDoc(Uri),
+    StoppedPlaying,
 }
 #[derive(Debug)]
 pub enum Module {

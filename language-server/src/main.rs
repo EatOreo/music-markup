@@ -118,6 +118,7 @@ fn app(terminal: &mut DefaultTerminal, settings: &mut Settings) -> std::io::Resu
                         let _ = se_sender.send(NotifyEngine::BPM(settings.bpm));
                     }
                 }
+                NotifyTUI::StoppedPlaying => playing = false,
             }
         }
     }
