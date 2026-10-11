@@ -69,6 +69,7 @@ pub fn compute_hover(doc: &Doc, params: HoverParams) -> Option<Hover> {
                 }
             }
             Term::Sequence(seq) => {
+                // TODO: maybe this logic should be in goto instead?
                 if hover_node.kind() == "hit" {
                     let mut node = seq.node;
                     while let Some(parent) = node.parent()

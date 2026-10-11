@@ -24,13 +24,13 @@ impl Display for Type {
                 let mut keys = keys.iter().map(|key| key.to_string()).collect::<Vec<_>>();
                 keys.sort();
                 let keys = keys.join(" ");
-                write!(f, "Sequence {sig}/4, keys: {keys}")
+                write!(f, "Sequence<{sig}/4, ({keys})>")
             }
             Type::Instrument(keys) => {
                 let mut keys = keys.iter().map(|key| key.to_string()).collect::<Vec<_>>();
                 keys.sort();
                 let keys = keys.join(" ");
-                write!(f, "Instrument, keys: {keys}")
+                write!(f, "Instrument<({keys})>")
             }
             Type::Playable => write!(f, "Playable"),
             Type::Source => write!(f, "Source"),
