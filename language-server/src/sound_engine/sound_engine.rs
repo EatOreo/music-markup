@@ -156,11 +156,14 @@ fn play_loop(
                         }
                         error_diagnostics(uri, &errors, lsp_sender);
                     }
-                    _ => error_diagnostics(
+                    _ => {
+                        let _ = tui_sender.send(NotifyTUI::Log(Module::SE, format!("this term can not be played")));
+                        error_diagnostics(
                         uri,
                         &vec![(root.range(), "this term can not be played".to_owned())],
                         lsp_sender,
-                    ),
+                        )
+                    }
                 }
             }
 

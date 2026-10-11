@@ -52,17 +52,17 @@ impl TypeContext {
             let type_signature = match ext {
                 StdLibExtensions::SourceAmplify => ExtensionTypeSignature {
                     caller: Type::Source,
-                    args: vec![("value".to_owned(), Type::Float)],
+                    args: vec![("val".to_owned(), Type::Float)],
                     returns: Type::Source,
                 },
                 StdLibExtensions::SourceSkipSecs => ExtensionTypeSignature {
                     caller: Type::Source,
-                    args: vec![("seconds".to_owned(), Type::Float)],
+                    args: vec![("secs".to_owned(), Type::Float)],
                     returns: Type::Source,
                 },
                 StdLibExtensions::SourceReverb => ExtensionTypeSignature {
                     caller: Type::Source,
-                    args: vec![("seconds".to_owned(), Type::Float), ("amplitude".to_owned(), Type::Float)],
+                    args: vec![("secs".to_owned(), Type::Float), ("amplitude".to_owned(), Type::Float)],
                     returns: Type::Source,
                 },
                 StdLibExtensions::SourceMix => ExtensionTypeSignature {
@@ -72,7 +72,7 @@ impl TypeContext {
                 },
                 StdLibExtensions::SourceLowPass => ExtensionTypeSignature {
                     caller: Type::Source,
-                    args: vec![("frequency".to_owned(), Type::Float)],
+                    args: vec![("freq".to_owned(), Type::Float)],
                     returns: Type::Source,
                 },
             };
@@ -86,11 +86,11 @@ impl TypeContext {
                     returns: Type::Source,
                 },
                 StdLibFunctions::SourceFromSineWave => FunctionTypeSignature {
-                    args: vec![("frequency".to_owned(), Type::Float)],
+                    args: vec![("freq".to_owned(), Type::Float)],
                     returns: Type::Source,
                 },
                 StdLibFunctions::SourceFromTriangleWave => FunctionTypeSignature {
-                    args: vec![("frequency".to_owned(), Type::Float)],
+                    args: vec![("freq".to_owned(), Type::Float)],
                     returns: Type::Source,
                 },
             };
