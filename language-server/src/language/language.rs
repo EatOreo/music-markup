@@ -18,16 +18,16 @@ impl<'a> TryFrom<Node<'a>> for Term<'a> {
 
     fn try_from(node: Node<'a>) -> Result<Self, Self::Error> {
         match node.kind() {
-            "sequence" => Ok(Term::Sequence(NodeWrap::<'a, Sequence>::new(node))),
-            "seq_mix" => Ok(Term::SeqMix(NodeWrap::<'a, SeqMix>::new(node))),
-            "instrument" => Ok(Term::Instrument(NodeWrap::<'a, Instrument>::new(node))),
+            "sequence" => Ok(Term::Sequence(NodeWrap::<Sequence>::new(node))),
+            "seq_mix" => Ok(Term::SeqMix(NodeWrap::<SeqMix>::new(node))),
+            "instrument" => Ok(Term::Instrument(NodeWrap::<Instrument>::new(node))),
             "sequence_application" => {
-                Ok(Term::SeqApp(NodeWrap::<'a, SequenceApplication>::new(node)))
+                Ok(Term::SeqApp(NodeWrap::<SequenceApplication>::new(node)))
             }
-            "float" => Ok(Term::Float(NodeWrap::<'a, Float>::new(node))),
-            "file_path" => Ok(Term::FilePath(NodeWrap::<'a, FilePath>::new(node))),
-            "ext_application" => Ok(Term::ExtApp(NodeWrap::<'a, ExtApplication>::new(node))),
-            "function_application" => Ok(Term::FunctionApp(NodeWrap::<'a, FunctionApplication>::new(node))),
+            "float" => Ok(Term::Float(NodeWrap::<Float>::new(node))),
+            "file_path" => Ok(Term::FilePath(NodeWrap::<FilePath>::new(node))),
+            "ext_application" => Ok(Term::ExtApp(NodeWrap::<ExtApplication>::new(node))),
+            "function_application" => Ok(Term::FunctionApp(NodeWrap::<FunctionApplication>::new(node))),
             unimplemented => Err(node_err!(
                 node,
                 "Parse Error: {unimplemented} node is unimplemented!"

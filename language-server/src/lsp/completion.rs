@@ -8,7 +8,9 @@ use crate::{
         type_system::{Type, types},
     },
 };
-use lsp_types::{Command, CompletionItem, CompletionList, CompletionParams, TextEdit};
+use lsp_types::{
+    Command, CompletionItem, CompletionItemLabelDetails, CompletionList, CompletionParams, TextEdit,
+};
 use tree_sitter::Point;
 
 pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionList {
@@ -25,8 +27,9 @@ pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionLis
             point,
         )
     {
-        if trigger_character.as_ref().is_some_and(|c| c == ".") || new_node.kind() == "ext_name" {
-            let mut b = if new_node.kind() == "ext_name" {
+        let in_ext_name = new_node.kind() == "ext_name";
+        if trigger_character.as_ref().is_some_and(|c| c == ".") || in_ext_name {
+            let mut b = if in_ext_name {
                 new_node.start_byte()
             } else {
                 new_node.end_byte()
@@ -48,6 +51,10 @@ pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionLis
                 for (name, sig) in type_context.extensions_for_type(before_type) {
                     let mut item = CompletionItem::default();
                     item.label = format!("{}(…)", name);
+                    item.label_details = Some(CompletionItemLabelDetails {
+                        detail: None,
+                        description: Some(fun_display_details(&sig.args, &sig.returns)),
+                    });
                     item.insert_text_format = Some(lsp_types::InsertTextFormat::Snippet);
                     item.insert_text = Some(format!("{}({})", name, args_snippet(&sig.args)));
                     item.kind = Some(lsp_types::CompletionItemKind::Method);
@@ -56,15 +63,15 @@ pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionLis
             }
             suggest_general_completions = false;
         }
-        if (trigger_character.as_ref().is_some_and(|c| c == "@")
-            || new_node.kind() == "file_path_str")
+        let in_file_path_str = new_node.kind() == "file_path_str";
+        if (trigger_character.as_ref().is_some_and(|c| c == "@") || in_file_path_str)
             && let Some(base_path) = Some(params.text_document_position_params.text_document.uri)
                 .filter(|u| u.scheme() == "file")
                 .and_then(|u| u.to_file_path().ok())
                 .and_then(|p| p.parent().map(|p| p.to_path_buf()))
         {
             let mut base_pattern = format!("{}/", base_path.to_string_lossy());
-            if new_node.kind() == "file_path_str" {
+            if in_file_path_str {
                 base_pattern.push_str(&doc.body[new_node.byte_range()]);
             }
             // TODO: check cache of file_manager?
@@ -76,9 +83,7 @@ pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionLis
                         {
                             let mut item = CompletionItem::default();
                             item.label = format!("{}", path.to_string_lossy());
-                            if new_node.kind() == "file_path_str"
-                                && let Ok(range) = range_convert(new_node.range())
-                            {
+                            if in_file_path_str && let Ok(range) = range_convert(new_node.range()) {
                                 item.text_edit =
                                     Some(lsp_types::CompletionItemTextEdit::TextEdit(TextEdit {
                                         new_text: path.to_string_lossy().to_string(),
@@ -91,7 +96,8 @@ pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionLis
                     }
                 }
             }
-            if let Ok(paths) = glob::glob(&format!("{}*", base_pattern)) { // dirs
+            if let Ok(paths) = glob::glob(&format!("{}*", base_pattern)) {
+                // dirs
                 for path in paths {
                     if let Ok(path) = path
                         && path.is_dir()
@@ -100,9 +106,7 @@ pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionLis
                     {
                         let mut item = CompletionItem::default();
                         item.label = format!("{}/", path.to_string_lossy());
-                        if new_node.kind() == "file_path_str"
-                            && let Ok(range) = range_convert(new_node.range())
-                        {
+                        if in_file_path_str && let Ok(range) = range_convert(new_node.range()) {
                             item.text_edit =
                                 Some(lsp_types::CompletionItemTextEdit::TextEdit(TextEdit {
                                     new_text: format!("{}/", path.to_string_lossy()),
@@ -139,6 +143,10 @@ pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionLis
         for (name, sig) in type_context.functions() {
             let mut item = CompletionItem::default();
             item.label = format!("{}(…)", name);
+            item.label_details = Some(CompletionItemLabelDetails {
+                detail: None,
+                description: Some(fun_display_details(&sig.args, &sig.returns)),
+            });
             item.insert_text_format = Some(lsp_types::InsertTextFormat::Snippet);
             item.insert_text = Some(format!("{}({})", name, args_snippet(&sig.args)));
             item.kind = Some(lsp_types::CompletionItemKind::Function);
@@ -160,4 +168,16 @@ fn args_snippet(args: &Vec<(String, Type)>) -> String {
         .map(|(i, (name, _type))| format!("${{{}:{}}}", i + 1, name))
         .collect::<Vec<String>>()
         .join(", ")
+}
+
+fn fun_display_details(args: &Vec<(String, Type)>, returns: &Type) -> String {
+    let mut arg_str = args
+        .iter()
+        .map(|(_, typ)| format!("{}", typ))
+        .collect::<Vec<String>>()
+        .join(", ");
+    if args.len() != 1 {
+        arg_str = format!("({})", arg_str);
+    }
+    format!("{} -> {}", arg_str, returns)
 }

@@ -5,7 +5,6 @@ use crate::language::{
 use rpds::HashTrieMap;
 use strum::IntoEnumIterator;
 
-// TODO: these should be instances of the Type enum? or they should be inside the case for them?
 pub struct ExtensionTypeSignature {
     pub caller: Type,
     pub args: Vec<(String, Type)>,
