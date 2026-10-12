@@ -10,7 +10,7 @@ use anyhow::anyhow;
 use crossbeam_channel::{Receiver, Sender, select};
 use lsp_server::{Connection, Message};
 use lsp_types::{
-    Diagnostic, InitializeParams, ServerCapabilities, TextDocumentSync, Uri,
+    Diagnostic, ServerCapabilities, TextDocumentSync, Uri,
     WorkDoneProgressOptions,
 };
 use std::collections::HashMap;
@@ -31,7 +31,7 @@ pub struct MukeParser {
 pub fn spawn_lsp(
     lsp_connection: Connection,
     tui_sender: Sender<NotifyTUI>,
-) -> anyhow::Result<(JoinHandle<()>, SyncState, Sender<NotifyLSP>)> {
+) -> (JoinHandle<()>, SyncState, Sender<NotifyLSP>) {
     let (s, r) = crossbeam_channel::unbounded();
     let docs: HashMap<Uri, Doc> = HashMap::default();
     let language: Language = tree_sitter_muke::LANGUAGE.into();
@@ -82,8 +82,17 @@ pub fn spawn_lsp(
 
     let lsp_main_loop_handler = thread::spawn(move || {
         let _ = tui_sender.send(NotifyTUI::Log(Module::LSP, "lsp spawned".to_owned()));
-        let init_params = lsp_connection.initialize(serde_json::json!(caps)).unwrap();
-        let _init: InitializeParams = serde_json::from_value(init_params).unwrap();
+        let _init_params = match lsp_connection.initialize(serde_json::json!(caps)) {
+            Ok(init_params) => init_params,
+            Err(err) => {
+                let _ = tui_sender.send(NotifyTUI::Log(
+                    Module::LSP,
+                    format!("ERROR initializing lsp: {}", err),
+                ));
+                return;
+            }
+        };
+        // let _init: InitializeParams = serde_json::from_value(init_params).unwrap();
         loop {
             match loop_body(
                 &r,
@@ -92,18 +101,18 @@ pub fn spawn_lsp(
                 &lsp_sync_state,
                 &tui_sender,
                 &mut diagnostics,
-            )
-            {
+            ) {
                 Ok(false) => continue,
                 Ok(true) => break,
                 Err(err) => {
-                    let _ = tui_sender.send(NotifyTUI::Log(Module::LSP, format!("LSP CRASHED! {}", err)));
-                    break
+                    let _ = tui_sender
+                        .send(NotifyTUI::Log(Module::LSP, format!("LSP CRASHED! {}", err)));
+                    break;
                 }
             }
         }
     });
-    Ok((lsp_main_loop_handler, sync_state, s))
+    (lsp_main_loop_handler, sync_state, s)
 }
 
 fn loop_body(

@@ -19,7 +19,7 @@ fn lsp_integration() {
     let timer_thread_handler = thread::spawn(move || {
         let (s, _r) = crossbeam_channel::unbounded();
         let (server_conn, client_conn) = Connection::memory();
-        let (lsp_thread_handler, _state, lsp_sender) = spawn_lsp(server_conn, s.clone()).unwrap();
+        let (lsp_thread_handler, _state, lsp_sender) = spawn_lsp(server_conn, s.clone());
 
         // initialize LSP
         client_conn

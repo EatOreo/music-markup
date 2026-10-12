@@ -1,11 +1,11 @@
 use crate::{
-    common::{state::Doc, util::point_to_position}, language::{parses::parses, type_context::TypeContext, type_system::types},
+    common::{state::Doc, util::range_convert}, language::{parses::parses, type_context::TypeContext, type_system::types},
 };
 use anyhow::Result;
 use crossbeam_channel::Sender;
 use lsp_server::Message;
 use lsp_types::{
-    Diagnostic, Notification, PublishDiagnosticsNotification, PublishDiagnosticsParams, Range, Uri,
+    Diagnostic, Notification, PublishDiagnosticsNotification, PublishDiagnosticsParams, Uri,
 };
 
 pub fn compute_diagnostics(doc: &mut Doc) -> Vec<Diagnostic> {
@@ -16,25 +16,18 @@ pub fn compute_diagnostics(doc: &mut Doc) -> Vec<Diagnostic> {
         .named_child(0)
         .map(|n| types(n, &doc.body, &TypeContext::default()));
     if let Some(Err(node_err)) = typ {
-        for (node, msg) in node_err.into_iter() {
+        for (node, msg) in node_err {
             errors.push((node, format!("Type Error: {}", msg)));
         }
     }
     errors
         .into_iter()
-        .map(|err| Diagnostic {
-            range: Range::new(
-                point_to_position(err.0.start_position()).unwrap(),
-                point_to_position(err.0.end_position()).unwrap(),
-            ),
-            severity: Some(lsp_types::DiagnosticSeverity::Error),
-            code: None,
-            code_description: None,
-            source: None,
-            message: err.1,
-            tags: None,
-            related_information: None,
-            data: None,
+        .filter_map(|(node, msg)| {
+            let mut dia = Diagnostic::default();
+            dia.range = range_convert(node.range()).ok()?;
+            dia.severity = Some(lsp_types::DiagnosticSeverity::Error);
+            dia.message = msg;
+            Some(dia)
         })
         .collect()
 }

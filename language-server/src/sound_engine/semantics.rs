@@ -76,7 +76,7 @@ pub fn eval<'a>(
                 }
                 let key_hit = KeyHit {
                     key,
-                    duration: NonZero::new(dura).unwrap(),
+                    duration: NonZero::new(dura).ok_or_else(|| node_err!(beat.node, "beat duration == (/<?) 0"))?,
                     document_range: Range {
                         start_byte: beat.node.start_byte(),
                         end_byte: at.end_byte(),

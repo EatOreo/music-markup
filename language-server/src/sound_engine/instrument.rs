@@ -1,14 +1,11 @@
 use dyn_clone::DynClone;
 use rodio::{
-    Decoder, Source, source::{SawtoothWave, SineWave},
+    Source, source::SawtoothWave,
 };
 use std::{
     collections::HashMap,
-    fs::File,
     time::Duration,
 };
-use crate::sound_engine::file_manager::BufferedFile;
-
 
 pub type SourceBox = Box<dyn CloneSource>;
 pub trait CloneSource: DynClone + Source + Send + Sync + 'static {}
@@ -30,40 +27,6 @@ impl Source for Box<dyn CloneSource> {
     }
 }
 
-pub trait Instrument {
-    fn play_key(&self, key: &char) -> SourceBox;
-}
-
-pub struct _DefaultKit {
-    kick: BufferedFile,
-    snare: BufferedFile,
-    hihat: BufferedFile,
-}
-
-impl Instrument for _DefaultKit {
-    fn play_key(&self, key: &char) -> SourceBox {
-        match key {
-            'k' => Box::new(self.kick.clone()),
-            's' => Box::new(self.snare.clone()),
-            'h' => Box::new(self.hihat.clone()),
-            _ => Box::new(SineWave::new(440.0)),
-        }
-    }
-}
-
-impl _DefaultKit {
-    pub fn _new() -> _DefaultKit {
-        let kick_file = File::open("../samples/NY_PREKICK.wav").unwrap();
-        let kick = Decoder::try_from(kick_file).unwrap().buffered();
-        let snare_file = File::open("../samples/GSHS_SNR.wav").unwrap();
-        let snare = Decoder::try_from(snare_file).unwrap().buffered();
-        let hihat_file = File::open("../samples/AGSH_HAT_4.wav").unwrap();
-        let hihat = Decoder::try_from(hihat_file).unwrap().buffered();
-
-        _DefaultKit { kick, snare, hihat }
-    }
-}
-
 #[derive(Clone)]
 pub struct NodeInstrument {
     key_source_map: HashMap<char, SourceBox>,
@@ -73,10 +36,8 @@ impl<'a> NodeInstrument {
     pub fn new(key_source_map: HashMap<char, SourceBox>) -> Self {
         NodeInstrument { key_source_map }
     }
-}
 
-impl Instrument for NodeInstrument {
-    fn play_key(&self, key: &char) -> SourceBox {
+    pub fn play_key(&self, key: &char) -> SourceBox {
         if let Some(src) = self.key_source_map.get(key) {
             return Box::new(src.clone());
         }

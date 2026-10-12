@@ -4,7 +4,6 @@ use crate::{
     lsp::lsp::NotifyLSP,
     sound_engine::{
         file_manager::{FileManager, FileManagerCore},
-        instrument::Instrument,
         se_diagnostics::SeDiagnostics,
         semantics::{Value, eval},
         value_store::ValueStore,
@@ -121,6 +120,7 @@ fn play_loop(
     file_manager: &FileManager,
     value_store: &ValueStore,
 ) -> bool {
+    // unwraps below never panic since Nonzero arguments are constants and not 0
     let (controller, mixer) =
         rodio::mixer::mixer(NonZero::new(2).unwrap(), NonZero::new(44_100).unwrap());
     let player = rodio::Player::connect_new(&sink_handle.mixer());
@@ -128,9 +128,8 @@ fn play_loop(
     controller.add(zero_source);
     player.append(mixer);
 
-    let active_doc_uri = {
-        let state = state.read().unwrap();
-        match state.active_doc() {
+    let active_doc_uri = match state.read() {
+        Ok(state) => match state.active_doc() {
             Some((uri, _)) => uri.clone(),
             None => {
                 let _ = tui_sender.send(NotifyTUI::Log(
@@ -139,6 +138,13 @@ fn play_loop(
                 ));
                 return false;
             }
+        },
+        Err(err) => {
+            let _ = tui_sender.send(NotifyTUI::Log(
+                Module::SE,
+                format!("failed to read synced state at loop start, shutting down sound engine: {}", err),
+            ));
+            return true;
         }
     };
     let mut g_beat = 0;
@@ -149,7 +155,16 @@ fn play_loop(
         let beat_starts = millis_per_beat * g_beat;
         if player.get_pos() + wait_threshold > beat_starts {
             // check if sounds to play
-            let state = state.read().unwrap();
+            let state = match state.read() {
+                Ok(state) => state,
+                Err(err) => {
+                    let _ = tui_sender.send(NotifyTUI::Log(
+                        Module::SE,
+                        format!("failed to read synced state inside loop, shutting down sound engine: {}", err),
+                    ));
+                    return true;
+                }
+            };
             if let Some((uri, doc)) = state.active_doc()
                 && let Some(root) = doc.tree.root_node().named_child(0)
             {
@@ -191,8 +206,7 @@ fn play_loop(
                             err.into_iter().map(|(n, msg)| (n.range(), msg)).collect();
                     }
                     _ => {
-                        diagnostics.errors =
-                            vec![(root.range(), "this term can not be played".to_owned())];
+                        warnings.push((root, "this term can not be played".to_owned()));
                     }
                 }
                 diagnostics.warnings = warnings
