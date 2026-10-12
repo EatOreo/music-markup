@@ -46,8 +46,19 @@ pub fn spawn_sound_engine(
         let mut bpm = bpm;
         let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
         let value_store = ValueStore::default(&mut file_manager);
-        let sink_handle =
-            rodio::DeviceSinkBuilder::open_default_sink().expect("open default audio stream");
+        let sink_handle = match rodio::DeviceSinkBuilder::open_default_sink() {
+            Ok(mut sink_handle) => {
+                sink_handle.log_on_drop(false);
+                sink_handle
+            }
+            Err(err) => {
+                let _ = tui_sender.send(NotifyTUI::Log(
+                    Module::SE,
+                    format!("ERROR opening default audio stream: {}", err),
+                ));
+                return;
+            }
+        };
 
         loop {
             match r.recv() {

@@ -40,7 +40,6 @@ impl FileManagerCore {
             .ok_or_else(|| anyhow!("active doc not set in file manager"))?;
         let path = relative_to.join(Path::new(&source_path));
 
-        // TODO: use where server is running as root as backup?
         let src = if let Some(source) = self.buffered_file_cache.get(&path) {
             Buffered::clone(source)
         } else {

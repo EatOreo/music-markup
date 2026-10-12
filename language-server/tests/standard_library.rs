@@ -15,7 +15,6 @@ use lsp_types::Uri;
 use rodio::source::SineWave;
 use strum::IntoEnumIterator;
 
-// TODO: fuzz?
 fn some_value(of_type: &Type) -> Value {
     match of_type {
         Type::Sequence(_, _) => Value::SeqSlice(LinkedList::new()),

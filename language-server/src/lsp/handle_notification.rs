@@ -50,6 +50,7 @@ pub fn handle_notification(
             if let Some(change) = p.content_changes.into_iter().next() {
                 let mut doc = match change {
                     lsp_types::TextDocumentContentChangeEvent::TextDocumentContentChangePartial(_partial) => {
+                        // TODO: when optimizations needed
                         panic!("INCREMENTAL textDocumentSync not implemented!!!");
                         // let (old_body, old_tree) = state.docs.get_mut(&uri).unwrap();
                         // let line_index = LineIndex::new(&partial.text);

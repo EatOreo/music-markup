@@ -36,15 +36,17 @@ pub fn spawn_lsp(
     let docs: HashMap<Uri, Doc> = HashMap::default();
     let language: Language = tree_sitter_muke::LANGUAGE.into();
     let mut parser = Parser::new();
+    // the expects will either never fail or there will be an error in tree-sitter-muke,
+    // in that case it will be found instantly when running the server
     parser
         .set_language(&language)
         .expect("Error loading tree sitter muke grammar");
+    let highlights_query = Query::new(&language, tree_sitter_muke::HIGHLIGHTS_QUERY)
+        .expect("Error loading tree sitter muke highlights query");
     let sync_state = Arc::new(RwLock::new(ServerState {
         docs,
         active_doc_uri: None,
     }));
-    let highlights_query = Query::new(&language, tree_sitter_muke::HIGHLIGHTS_QUERY)
-        .expect("Error loading tree sitter muke highlights query");
     let mut muke_parser = MukeParser {
         parser,
         highlights_query,
