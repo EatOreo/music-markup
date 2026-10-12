@@ -64,6 +64,7 @@ impl _DefaultKit {
     }
 }
 
+#[derive(Clone)]
 pub struct NodeInstrument {
     key_source_map: HashMap<char, SourceBox>,
 }

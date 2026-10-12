@@ -1,6 +1,13 @@
 use crate::{
-    Module, NotifyTUI, common::{state::SyncState, util::range_convert}, lsp::lsp::NotifyLSP, sound_engine::{
-        file_manager::{FileManager, FileManagerCore}, instrument::Instrument, se_diagnostics::{error_diagnostics, play_diagnostics}, semantics::{Value, eval}, value_store::ValueStore,
+    Module, NotifyTUI,
+    common::state::SyncState,
+    lsp::lsp::NotifyLSP,
+    sound_engine::{
+        file_manager::{FileManager, FileManagerCore},
+        instrument::Instrument,
+        se_diagnostics::SeDiagnostics,
+        semantics::{Value, eval},
+        value_store::ValueStore,
     },
 };
 use crossbeam_channel::{Receiver, Sender};
@@ -8,7 +15,6 @@ use lsp_types::Uri;
 use rodio::{MixerDeviceSink, Source, source::Zero};
 use std::{
     cell::RefCell,
-    collections::HashMap,
     num::NonZero,
     rc::Rc,
     thread::{self, JoinHandle},
@@ -21,7 +27,7 @@ pub enum NotifyEngine {
     Stop,
     Shutdown,
     BPM(u64),
-    UpdateActiveDoc(Option<Uri>)
+    UpdateActiveDoc(Option<Uri>),
 }
 
 pub fn spawn_sound_engine(
@@ -76,7 +82,13 @@ pub fn spawn_sound_engine(
                 Ok(NotifyEngine::UpdateActiveDoc(uri)) => {
                     let mut fm = file_manager.borrow_mut();
                     fm.update_active_doc(uri.as_ref());
-                    let _ = tui_sender.send(NotifyTUI::Log(Module::SE, format!("file manager relative_to_path {:?}", fm.get_relative_to_path())));
+                    let _ = tui_sender.send(NotifyTUI::Log(
+                        Module::SE,
+                        format!(
+                            "file manager relative_to_path {:?}",
+                            fm.get_relative_to_path()
+                        ),
+                    ));
                 }
                 Err(err) => {
                     let _ = tui_sender.send(NotifyTUI::Log(Module::SE, err.to_string()));
@@ -105,8 +117,21 @@ fn play_loop(
     controller.add(zero_source);
     player.append(mixer);
 
+    let active_doc_uri = {
+        let state = state.read().unwrap();
+        match state.active_doc() {
+            Some((uri, _)) => uri.clone(),
+            None => {
+                let _ = tui_sender.send(NotifyTUI::Log(
+                    Module::SE,
+                    "tried start playing but no active doc!".to_string(),
+                ));
+                return false;
+            }
+        }
+    };
     let mut g_beat = 0;
-    let mut highlighted_ranges = HashMap::new();
+    let mut diagnostics = SeDiagnostics::new();
     loop {
         let millis_per_beat = Duration::from_micros((60 * 1_000_002) / *bpm); // BPM 158
         let wait_threshold = millis_per_beat - Duration::from_millis(20);
@@ -117,16 +142,13 @@ fn play_loop(
             if let Some((uri, doc)) = state.active_doc()
                 && let Some(root) = doc.tree.root_node().named_child(0)
             {
-                let highlights = match highlighted_ranges.get_mut(uri) {
-                    Some(hs) => hs,
-                    None => {
-                        let hs = vec![];
-                        highlighted_ranges.insert(uri.clone(), hs);
-                        highlighted_ranges.get_mut(uri).unwrap()
-                    }
-                };
-                // TODO: check if it is well typed as playable first?
-                let mut errors = vec![];
+                if *uri != active_doc_uri {
+                    let _ = tui_sender.send(NotifyTUI::Log(
+                        Module::SE,
+                        "active doc changed during playing, stopping playing".to_string(),
+                    ));
+                    return false;
+                }
                 let mut warnings = vec![];
                 match eval(root, &doc.body, &g_beat, &value_store, &mut warnings) {
                     Ok(Value::Play(inst, key_hits)) => {
@@ -147,47 +169,34 @@ fn play_loop(
                                     millis_per_beat * h.duration.get() - (player_pos - beat_starts),
                                 ));
                             }
-                            highlights.push((g_beat + h.duration.get() - 1, h.document_range));
+                            diagnostics
+                                .highlights
+                                .push((g_beat + h.duration.get() - 1, h.document_range));
                         }
                     }
                     Err(err) => {
-                        let _ = tui_sender.send(NotifyTUI::Log(Module::SE, format!("{:#}", err)));
-                        for (node, msg) in err.iter() {
-                            errors.push((node.range(), format! {"Playtime Error: {}", msg}))
-                        }
+                        diagnostics.errors =
+                            err.into_iter().map(|(n, msg)| (n.range(), msg)).collect();
                     }
                     _ => {
-                        let _ = tui_sender.send(NotifyTUI::Log(Module::SE, format!("this term can not be played")));
-                        error_diagnostics(
-                        uri,
-                        &vec![(root.range(), "this term can not be played".to_owned())],
-                        lsp_sender,
-                        )
+                        diagnostics.errors =
+                            vec![(root.range(), "this term can not be played".to_owned())];
                     }
                 }
-                error_diagnostics(uri, &warnings.into_iter().map(|(n, m)| (n.range(), m)).chain(errors).collect(), lsp_sender);
+                diagnostics.warnings = warnings
+                    .into_iter()
+                    .map(|(n, msg)| (n.range(), msg))
+                    .collect();
             }
+            diagnostics.log_errors_and_warnings(tui_sender);
 
-            // highlight played ranges in document
-            for (_, highlights) in highlighted_ranges.iter_mut() {
-                highlights.sort_unstable_by_key(|(last_beat, _)| *last_beat);
-                highlights.reverse();
-                while highlights.pop_if(|(lb, _)| *lb < g_beat).is_some() {}
-            }
+            diagnostics.rm_expired_highlights(g_beat);
             let player_pos = player.get_pos();
             if player_pos < beat_starts {
                 thread::sleep(beat_starts - player_pos)
             };
-            for (uri, highlights) in highlighted_ranges.iter_mut() {
-                play_diagnostics(
-                    &uri,
-                    highlights
-                        .iter()
-                        .filter_map(|(_, r)| range_convert(*r).ok())
-                        .collect(),
-                    lsp_sender,
-                );
-            }
+            diagnostics.send(active_doc_uri.clone(), lsp_sender);
+
             g_beat += 1;
         }
 
@@ -207,9 +216,15 @@ fn play_loop(
                 NotifyEngine::UpdateActiveDoc(uri) => {
                     let mut fm = file_manager.borrow_mut();
                     fm.update_active_doc(uri.as_ref());
-                    let _ = tui_sender.send(NotifyTUI::Log(Module::SE, format!("file manager relative_to_path {:?}", fm.get_relative_to_path())));
+                    let _ = tui_sender.send(NotifyTUI::Log(
+                        Module::SE,
+                        format!(
+                            "file manager relative_to_path {:?}",
+                            fm.get_relative_to_path()
+                        ),
+                    ));
                     return false;
-                },
+                }
             }
         }
     }

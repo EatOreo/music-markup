@@ -1,43 +1,63 @@
+use crate::{Module, NotifyTUI, common::util::range_convert, lsp::lsp::NotifyLSP};
 use crossbeam_channel::Sender;
-use lsp_types::{Diagnostic, Range, Uri};
+use lsp_types::{Diagnostic, Uri};
+use tree_sitter::Range;
 
-use crate::{common::util::range_convert, lsp::lsp::NotifyLSP};
-
-pub fn play_diagnostics(uri: &Uri, ranges: Vec<Range>, lsp_sender: &Sender<NotifyLSP>) {
-    let dias = ranges.iter().map(|range| Diagnostic {
-        range: *range,
-        severity: Some(lsp_types::DiagnosticSeverity::Information),
-        code: None,
-        code_description: None,
-        source: None,
-        message: "swag".to_owned(),
-        tags: None,
-        related_information: None,
-        data: None,
-    });
-    let _ = lsp_sender.send(NotifyLSP::Diagnostics(uri.clone(), dias.collect()));
+pub struct SeDiagnostics {
+    pub highlights: Vec<(u32, Range)>,
+    pub errors: Vec<(Range, String)>,
+    pub warnings: Vec<(Range, String)>,
 }
 
-pub fn error_diagnostics<'a>(
-    uri: &Uri,
-    errors: &Vec<(tree_sitter::Range, String)>,
-    lsp_sender: &Sender<NotifyLSP>,
-) {
-    if errors.len() == 0 {
-        return;
+impl SeDiagnostics {
+    pub fn new() -> Self {
+        SeDiagnostics {
+            highlights: vec![],
+            errors: vec![],
+            warnings: vec![],
+        }
     }
-    let dias = errors.iter().filter_map(|err| {
-        Some(Diagnostic {
-            range: range_convert(err.0).ok()?,
-            severity: Some(lsp_types::DiagnosticSeverity::Error),
-            code: None,
-            code_description: None,
-            source: None,
-            message: err.1.clone(),
-            tags: None,
-            related_information: None,
-            data: None,
-        })
-    });
-    let _ = lsp_sender.send(NotifyLSP::Diagnostics(uri.clone(), dias.collect()));
+    pub fn send(&self, uri: Uri, lsp_sender: &Sender<NotifyLSP>) {
+        let highlight_dias = self.highlights.iter().filter_map(|(_, range)| {
+            let mut dia = Diagnostic::default();
+            dia.range = range_convert(*range).ok()?;
+            dia.severity = Some(lsp_types::DiagnosticSeverity::Information);
+            dia.message = "swag".to_owned();
+            Some(dia)
+        });
+        let err_dias = self.errors.iter().filter_map(|(range, msg)| {
+            let mut dia = Diagnostic::default();
+            dia.range = range_convert(*range).ok()?;
+            dia.severity = Some(lsp_types::DiagnosticSeverity::Error);
+            dia.message = format!("Playtime Error: {}", msg);
+            Some(dia)
+        });
+        let warning_dias = self.warnings.iter().filter_map(|(range, msg)| {
+            let mut dia = Diagnostic::default();
+            dia.range = range_convert(*range).ok()?;
+            dia.severity = Some(lsp_types::DiagnosticSeverity::Warning);
+            dia.message = format!("Playtime Warning: {}", msg);
+            Some(dia)
+        });
+        let _ = lsp_sender.send(NotifyLSP::Diagnostics(
+            uri.clone(),
+            highlight_dias.chain(err_dias).chain(warning_dias).collect(),
+        ));
+    }
+
+    pub fn rm_expired_highlights(&mut self, g_beat: u32) {
+        self.highlights
+            .sort_unstable_by_key(|(last_beat, _)| *last_beat);
+        self.highlights.reverse();
+        while self.highlights.pop_if(|(lb, _)| *lb < g_beat).is_some() {}
+    }
+
+    pub fn log_errors_and_warnings(&self, tui_sender: &Sender<NotifyTUI>) {
+        for (_, msg) in &self.errors {
+            let _ = tui_sender.send(NotifyTUI::Log(Module::SE, format!("Error: {}", msg)));
+        }
+        for (_, msg) in &self.warnings {
+            let _ = tui_sender.send(NotifyTUI::Log(Module::SE, format!("Warning: {}", msg)));
+        }
+    }
 }

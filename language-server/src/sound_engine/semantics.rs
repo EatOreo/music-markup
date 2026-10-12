@@ -8,7 +8,7 @@ use std::{collections::LinkedList, num::NonZero};
 use tree_sitter::Node;
 use tree_sitter::Range;
 
-// TODO: implement Display for this for hover information and tests?
+#[derive(Clone)]
 pub enum Value {
     Play(NodeInstrument, LinkedList<KeyHit>),
     SeqSlice(LinkedList<KeyHit>), // the slice of a sequence which is playing at the global beat
@@ -94,7 +94,7 @@ pub fn eval<'a>(
             for s in seq_mix.seqs() {
                 // FALLBACK! if a sequence of a sequence mix fails to evaluate,
                 // we just skip it and add the error as a warning, returning an sequence mix missing that sequence
-                if let Err(e) = (|| {
+                if let Err(err) = (|| {
                     let Value::SeqSlice(mut _key_hits) =
                         eval(s, doc_body, g_beat, value_store, warnings)?
                     else {
@@ -106,7 +106,9 @@ pub fn eval<'a>(
                     key_hits.append(&mut _key_hits);
                     Ok(())
                 })() {
-                    warnings.push((s, e.to_string()));
+                    for (node, msg) in err {
+                        warnings.push((node, msg));
+                    }
                 }
             }
             Ok(Value::SeqSlice(key_hits))
@@ -116,7 +118,7 @@ pub fn eval<'a>(
             for k in inst.keys() {
                 // FALLBACK! if a key of an instrument fails to evaluate, we just skip it and add the error as a warning,
                 // returning an instrument missing that key
-                if let Err(e) = (|| {
+                if let Err(err) = (|| {
                     let key = k.key(doc_body)?;
                     let source = k.source()?;
                     if let Value::Source(source) =
@@ -137,7 +139,9 @@ pub fn eval<'a>(
                     }
                     Ok::<(), NodeError<'a>>(())
                 })() {
-                    warnings.push((k.node, e.to_string()));
+                    for (node, msg) in err {
+                        warnings.push((node, msg));
+                    }
                 }
             }
             Ok(Value::Instrument(NodeInstrument::new(key_source_map)))
@@ -159,35 +163,34 @@ pub fn eval<'a>(
             Ok(Value::FilePath(path.to_owned()))
         }
         Term::ExtApp(ext_app) => {
-            let result = ext_app
-                .name()
-                .and_then(|name_node| {
-                    let name = name_node.value(doc_body);
-                    let ext = value_store
-                        .extension_get(name)
-                        .ok_or_else(|| node_err!(name_node.node, "extension not defined"))?;
-                    let mut arg_values = vec![];
-                    if let Some(args) = ext_app.args() {
-                        for arg in args.all() {
-                            let arg_value = eval(arg, doc_body, g_beat, value_store, warnings)?;
-                            arg_values.push(arg_value);
-                        }
+            let caller_value =
+                eval(ext_app.caller()?, doc_body, g_beat, value_store, warnings)?;
+            match ext_app.name().and_then(|name_node| {
+                let name = name_node.value(doc_body);
+                let ext = value_store
+                    .extension_get(name)
+                    .ok_or_else(|| node_err!(name_node.node, "extension not defined"))?;
+                let mut arg_values = vec![];
+                if let Some(args) = ext_app.args() {
+                    for arg in args.all() {
+                        let arg_value = eval(arg, doc_body, g_beat, value_store, warnings)?;
+                        arg_values.push(arg_value);
                     }
-                    let caller_value =
-                        eval(ext_app.caller()?, doc_body, g_beat, value_store, warnings)?;
-                    ext(caller_value, arg_values).map_err(|e| node_err!(name_node.node, "{:?}", e))
-                })
-                // FALLBACK! if an extension method fails to evaluate, we return the value of the caller
-                // (which in turn might fail) this is especially so partial sounds are still produced when chaining
-                // extension methods that produce Sources in instrument keys
-                .unwrap_or(eval(
-                    ext_app.caller()?,
-                    doc_body,
-                    g_beat,
-                    value_store,
-                    warnings,
-                )?);
-            Ok(result)
+                }
+                ext(caller_value.clone(), arg_values).map_err(|e| node_err!(name_node.node, "{:?}", e))
+            }) {
+                Ok(result) => Ok(result),
+                Err(err) => {
+                    // FALLBACK! if an extension method fails to evaluate, we return the value of the caller
+                    // (which in turn might fail) this is especially so partial sounds are still produced when chaining
+                    // extension methods that produce Sources in instrument keys.
+                    // this also has as consequence that we always clone the value to keep it as backup to return
+                    for (node, msg) in err {
+                        warnings.push((node, msg));
+                    }
+                    Ok(caller_value)
+                }
+            }
         }
         Term::FunctionApp(fun_app) => {
             let name_node = fun_app.name()?;
