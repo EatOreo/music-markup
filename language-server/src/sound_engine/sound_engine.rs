@@ -173,6 +173,7 @@ fn play_loop(
                                 .highlights
                                 .push((g_beat + h.duration.get() - 1, h.document_range));
                         }
+                        diagnostics.errors.clear();
                     }
                     Err(err) => {
                         diagnostics.errors =
