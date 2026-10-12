@@ -26,11 +26,16 @@ pub struct KeyHit {
 }
 
 // The global beat (g_beat) has an effect on evaluation on terms but still all well typed terms should evaluate to a value
-pub fn eval<'a>( // TODO: always return a value ?? and put runtime errors in array?
+// for programs that are ill formed we still try to return something as fallback instead of returning immediately
+// when a playtime error occurs. Instead we add the errors to the warnings vector?
+// Comments should be placed below in cases where errors do not stop evaluation with reasoning for why
+// the fallback behaviour makes sense
+pub fn eval<'a>(
     node: Node<'a>,
     doc_body: &'a str,
     g_beat: &u32,
     value_store: &ValueStore,
+    warnings: &mut Vec<(Node<'a>, String)>,
 ) -> Result<Value, NodeError<'a>> {
     match Term::try_from(node)? {
         Term::Sequence(seq) => {
@@ -87,32 +92,60 @@ pub fn eval<'a>( // TODO: always return a value ?? and put runtime errors in arr
         Term::SeqMix(seq_mix) => {
             let mut key_hits: LinkedList<KeyHit> = LinkedList::new();
             for s in seq_mix.seqs() {
-                let Value::SeqSlice(mut _key_hits) = eval(s, doc_body, g_beat, value_store)? else {
-                    return Err(node_err!(
-                        s,
-                        "seq mix contains something that is not a sequence"
-                    )); // TODO: if sequence is failing just skip it
-                };
-                key_hits.append(&mut _key_hits);
+                // FALLBACK! if a sequence of a sequence mix fails to evaluate,
+                // we just skip it and add the error as a warning, returning an sequence mix missing that sequence
+                if let Err(e) = (|| {
+                    let Value::SeqSlice(mut _key_hits) =
+                        eval(s, doc_body, g_beat, value_store, warnings)?
+                    else {
+                        return Err(node_err!(
+                            s,
+                            "seq mix contains something that is not a sequence"
+                        ));
+                    };
+                    key_hits.append(&mut _key_hits);
+                    Ok(())
+                })() {
+                    warnings.push((s, e.to_string()));
+                }
             }
             Ok(Value::SeqSlice(key_hits))
         }
         Term::Instrument(inst) => {
             let mut key_source_map = HashMap::new();
             for k in inst.keys() {
-                if let Ok(key) = k.key(doc_body)
-                    && let Ok(source) = k.source() // TODO: file not found errors are being ignored! could also just query all file paths on start sound engine and see if load is success?
-                    && let Ok(Value::Source(path)) = eval(source, doc_body, g_beat, value_store)
-                {
-                    let _ = key_source_map.insert(key, path);
+                // FALLBACK! if a key of an instrument fails to evaluate, we just skip it and add the error as a warning,
+                // returning an instrument missing that key
+                if let Err(e) = (|| {
+                    let key = k.key(doc_body)?;
+                    let source = k.source()?;
+                    if let Value::Source(source) =
+                        eval(source, doc_body, g_beat, value_store, warnings)?
+                    {
+                        match key_source_map.entry(key) {
+                            std::collections::hash_map::Entry::Occupied(_) => {
+                                return Err(node_err!(
+                                    k.node,
+                                    "key {} is already mapped to a Source",
+                                    key
+                                ));
+                            }
+                            std::collections::hash_map::Entry::Vacant(vacant_entry) => {
+                                vacant_entry.insert(source);
+                            }
+                        }
+                    }
+                    Ok::<(), NodeError<'a>>(())
+                })() {
+                    warnings.push((k.node, e.to_string()));
                 }
             }
             Ok(Value::Instrument(NodeInstrument::new(key_source_map)))
         }
         Term::SeqApp(seq_app) => {
             match (
-                eval(seq_app.left()?, doc_body, g_beat, value_store)?,
-                eval(seq_app.right()?, doc_body, g_beat, value_store)?,
+                eval(seq_app.left()?, doc_body, g_beat, value_store, warnings)?,
+                eval(seq_app.right()?, doc_body, g_beat, value_store, warnings)?,
             ) {
                 (Value::Instrument(inst), Value::SeqSlice(key_hits)) => {
                     Ok(Value::Play(inst, key_hits))
@@ -122,7 +155,6 @@ pub fn eval<'a>( // TODO: always return a value ?? and put runtime errors in arr
         }
         Term::Float(float) => Ok(Value::Float(float.value(doc_body)?)),
         Term::FilePath(file_path) => {
-            // TODO: in future the File value could hold an actual file and use asset manager crate to cache?
             let path = file_path.path(doc_body)?;
             Ok(Value::FilePath(path.to_owned()))
         }
@@ -137,14 +169,24 @@ pub fn eval<'a>( // TODO: always return a value ?? and put runtime errors in arr
                     let mut arg_values = vec![];
                     if let Some(args) = ext_app.args() {
                         for arg in args.all() {
-                            let arg_value = eval(arg, doc_body, g_beat, value_store)?;
+                            let arg_value = eval(arg, doc_body, g_beat, value_store, warnings)?;
                             arg_values.push(arg_value);
                         }
                     }
-                    let caller_value = eval(ext_app.caller()?, doc_body, g_beat, value_store)?;
+                    let caller_value =
+                        eval(ext_app.caller()?, doc_body, g_beat, value_store, warnings)?;
                     ext(caller_value, arg_values).map_err(|e| node_err!(name_node.node, "{:?}", e))
                 })
-                .unwrap_or(eval(ext_app.caller()?, doc_body, g_beat, value_store)?);
+                // FALLBACK! if an extension method fails to evaluate, we return the value of the caller
+                // (which in turn might fail) this is especially so partial sounds are still produced when chaining
+                // extension methods that produce Sources in instrument keys
+                .unwrap_or(eval(
+                    ext_app.caller()?,
+                    doc_body,
+                    g_beat,
+                    value_store,
+                    warnings,
+                )?);
             Ok(result)
         }
         Term::FunctionApp(fun_app) => {
@@ -156,7 +198,7 @@ pub fn eval<'a>( // TODO: always return a value ?? and put runtime errors in arr
             let mut arg_values = vec![];
             if let Some(args) = fun_app.args() {
                 for arg in args.all() {
-                    let arg_value = eval(arg, doc_body, g_beat, value_store)?;
+                    let arg_value = eval(arg, doc_body, g_beat, value_store, warnings)?;
                     arg_values.push(arg_value);
                 }
             }

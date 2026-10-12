@@ -126,7 +126,9 @@ fn play_loop(
                     }
                 };
                 // TODO: check if it is well typed as playable first?
-                match eval(root, &doc.body, &g_beat, &value_store) {
+                let mut errors = vec![];
+                let mut warnings = vec![];
+                match eval(root, &doc.body, &g_beat, &value_store, &mut warnings) {
                     Ok(Value::Play(inst, key_hits)) => {
                         for h in key_hits {
                             // schedule sound
@@ -150,11 +152,9 @@ fn play_loop(
                     }
                     Err(err) => {
                         let _ = tui_sender.send(NotifyTUI::Log(Module::SE, format!("{:#}", err)));
-                        let mut errors = vec![];
                         for (node, msg) in err.iter() {
                             errors.push((node.range(), format! {"Playtime Error: {}", msg}))
                         }
-                        error_diagnostics(uri, &errors, lsp_sender);
                     }
                     _ => {
                         let _ = tui_sender.send(NotifyTUI::Log(Module::SE, format!("this term can not be played")));
@@ -165,6 +165,7 @@ fn play_loop(
                         )
                     }
                 }
+                error_diagnostics(uri, &warnings.into_iter().map(|(n, m)| (n.range(), m)).chain(errors).collect(), lsp_sender);
             }
 
             // highlight played ranges in document

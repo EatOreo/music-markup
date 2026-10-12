@@ -1,7 +1,9 @@
 mod common;
 use crate::common::parse_tree;
 use language_server::sound_engine::{
-    file_manager::FileManagerCore, semantics::{Value, eval}, value_store::ValueStore,
+    file_manager::FileManagerCore,
+    semantics::{Value, eval},
+    value_store::ValueStore,
 };
 use rodio::{Source, source::SineWave};
 use std::{cell::RefCell, rc::Rc, time::Duration};
@@ -18,6 +20,7 @@ fn eval_sequence() {
             doc_body,
             &0,
             &ValueStore::default(&mut file_manager),
+            &mut vec![]
         ),
         Ok(Value::SeqSlice(_))
     ));
@@ -35,6 +38,7 @@ fn eval_inst() {
             doc_body,
             &0,
             &ValueStore::default(&mut file_manager),
+            &mut vec![]
         ),
         Ok(Value::Instrument(_))
     ));
@@ -51,6 +55,7 @@ fn eval_sine() {
         doc_body,
         &0,
         &ValueStore::default(&mut file_manager),
+        &mut vec![],
     ) else {
         panic!("is not Sine value")
     };
@@ -67,6 +72,7 @@ fn eval_sine_zero_arg_error() {
         doc_body,
         &0,
         &ValueStore::default(&mut file_manager),
+        &mut vec![],
     ) else {
         panic!("eval allows negative sine wave frequency")
     };
@@ -84,6 +90,7 @@ fn eval_sine_neg_arg_error() {
         doc_body,
         &0,
         &ValueStore::default(&mut file_manager),
+        &mut vec![],
     ) else {
         panic!("eval allows negative sine wave frequency")
     };
@@ -101,6 +108,7 @@ fn eval_float() {
         doc_body,
         &0,
         &ValueStore::default(&mut file_manager),
+        &mut vec![],
     ) else {
         panic!("is not Float value")
     };
@@ -118,6 +126,7 @@ fn eval_float_decimal() {
         doc_body,
         &0,
         &ValueStore::default(&mut file_manager),
+        &mut vec![],
     ) else {
         panic!("is not Float value")
     };
@@ -139,6 +148,7 @@ fn eval_seq_application() {
             doc_body,
             &g_beat,
             &ValueStore::default(&mut file_manager),
+            &mut vec![],
         ) else {
             panic! {"should evaluate to Play value"}
         };
@@ -191,6 +201,7 @@ fn eval_seq_mix_application() {
             doc_body,
             &g_beat,
             &ValueStore::default(&mut file_manager),
+            &mut vec![],
         ) else {
             panic! {"should evaluate to Play value"}
         };
@@ -252,6 +263,7 @@ fn eval_seq_application_with_playtime_error() {
             doc_body,
             &g_beat,
             &ValueStore::default(&mut file_manager),
+            &mut vec![],
         ) {
             Ok(Value::Play(_, key_hits)) => {
                 let hit = key_hits
@@ -299,6 +311,7 @@ fn eval_seq_application_sustain() {
         doc_body,
         &0,
         &ValueStore::default(&mut file_manager),
+        &mut vec![],
     )
     .unwrap() else {
         panic!("should evaluate to Play value");
@@ -314,6 +327,7 @@ fn eval_seq_application_sustain() {
         doc_body,
         &2,
         &ValueStore::default(&mut file_manager),
+        &mut vec![],
     )
     .unwrap() else {
         panic!("should evaluate to Play value");
@@ -329,6 +343,7 @@ fn eval_seq_application_sustain() {
         doc_body,
         &4,
         &ValueStore::default(&mut file_manager),
+        &mut vec![],
     )
     .unwrap() else {
         panic!("should evaluate to Play value");
@@ -344,6 +359,7 @@ fn eval_seq_application_sustain() {
         doc_body,
         &8,
         &ValueStore::default(&mut file_manager),
+        &mut vec![],
     )
     .unwrap() else {
         panic!("should evaluate to Play value");
@@ -368,6 +384,7 @@ fn eval_sine_playtime_err() {
             doc_body,
             &0,
             &ValueStore::default(&mut file_manager),
+            &mut vec![]
         ),
         Err(_)
     ));
@@ -385,6 +402,7 @@ fn eval_sine_playtime_err_() {
             doc_body,
             &0,
             &ValueStore::default(&mut file_manager),
+            &mut vec![]
         ),
         Err(_)
     ));
@@ -402,6 +420,7 @@ fn eval_sine_with_ext() {
             doc_body,
             &0,
             &ValueStore::default(&mut file_manager),
+            &mut vec![]
         ),
         Ok(Value::Source(_))
     ));
@@ -419,6 +438,7 @@ fn eval_sine_with_multi_ext() {
             doc_body,
             &0,
             &ValueStore::default(&mut file_manager),
+            &mut vec![]
         ),
         Ok(Value::Source(_))
     ));
@@ -435,6 +455,7 @@ fn eval_sine_source() {
         doc_body,
         &0,
         &ValueStore::default(&mut file_manager),
+        &mut vec![],
     ) {
         Ok(Value::Source(src)) => {
             let mut src = src;
@@ -460,6 +481,7 @@ fn eval_amplify_source() {
         doc_body,
         &0,
         &ValueStore::default(&mut file_manager),
+        &mut vec![],
     ) {
         Ok(Value::Source(src)) => {
             let mut src = src;
@@ -484,6 +506,7 @@ fn eval_skip_secs_source() {
         doc_body,
         &0,
         &ValueStore::default(&mut file_manager),
+        &mut vec![],
     ) {
         Ok(Value::Source(src)) => {
             let mut src = src;
@@ -510,6 +533,7 @@ fn eval_reverb_source() {
         doc_body,
         &0,
         &ValueStore::default(&mut file_manager),
+        &mut vec![],
     ) {
         Ok(Value::Source(src)) => {
             let mut src = src;
@@ -536,6 +560,7 @@ fn eval_mix_source() {
         doc_body,
         &0,
         &ValueStore::default(&mut file_manager),
+        &mut vec![],
     ) {
         Ok(Value::Source(src)) => {
             let mut src = src;
@@ -562,6 +587,7 @@ fn eval_mix_source_chained() {
         doc_body,
         &0,
         &ValueStore::default(&mut file_manager),
+        &mut vec![],
     ) {
         Ok(Value::Source(src)) => {
             let mut src = src;
@@ -589,6 +615,7 @@ fn eval_file_path() {
         doc_body,
         &0,
         &ValueStore::default(&mut file_manager),
+        &mut vec![],
     ) else {
         panic!("is not FilePath value")
     };
