@@ -31,15 +31,15 @@ pub fn spawn_lsp(
 ) -> (JoinHandle<()>, SyncState, Sender<NotifyLSP>) {
     let (s, r) = crossbeam_channel::unbounded();
     let docs: HashMap<Uri, Doc> = HashMap::default();
-    let language: Language = tree_sitter_muke::LANGUAGE.into();
+    let language: Language = tree_sitter_muma::LANGUAGE.into();
     let mut parser = Parser::new();
-    // the expects will either never fail or there will be an error in tree-sitter-muke,
+    // the expects will either never fail or there will be an error in tree-sitter-muma,
     // in that case it will be found instantly when running the server
     parser
         .set_language(&language)
-        .expect("Error loading tree sitter muke grammar");
-    let highlights_query = Query::new(&language, tree_sitter_muke::HIGHLIGHTS_QUERY)
-        .expect("Error loading tree sitter muke highlights query");
+        .expect("Error loading tree sitter muma grammar");
+    let highlights_query = Query::new(&language, tree_sitter_muma::HIGHLIGHTS_QUERY)
+        .expect("Error loading tree sitter muma highlights query");
     let sync_state = Arc::new(RwLock::new(ServerState {
         docs,
         active_doc_uri: None,

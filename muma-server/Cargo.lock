@@ -1343,7 +1343,7 @@ dependencies = [
  "strum",
  "textwrap",
  "tree-sitter",
- "tree-sitter-muke",
+ "tree-sitter-muma",
 ]
 
 [[package]]
@@ -2748,7 +2748,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "009994f150cc0cd50ff54917d5bc8bffe8cad10ca10d81c34da2ec421ae61782"
 
 [[package]]
-name = "tree-sitter-muke"
+name = "tree-sitter-muma"
 version = "0.1.0"
 dependencies = [
  "cc",

@@ -7,7 +7,7 @@ fn parser() -> &'static Mutex<Parser> {
     PARSER.get_or_init(|| {
         let mut parser = Parser::new();
         parser
-            .set_language(&tree_sitter_muke::LANGUAGE.into())
+            .set_language(&tree_sitter_muma::LANGUAGE.into())
             .unwrap();
         Mutex::new(parser)
     })

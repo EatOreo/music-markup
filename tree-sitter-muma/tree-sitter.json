@@ -2,30 +2,30 @@
   "$schema": "https://tree-sitter.github.io/tree-sitter/assets/schemas/config.schema.json",
   "grammars": [
     {
-      "name": "muke",
-      "camelcase": "Muke",
-      "title": "Muke",
-      "scope": "source.muke",
+      "name": "muma",
+      "camelcase": "Muma",
+      "title": "music-markup",
+      "scope": "source.muma",
       "file-types": [
-        "muke"
+        "muma"
       ],
-      "injection-regex": "^muke$",
-      "class-name": "TreeSitterMuke"
+      "injection-regex": "^muma$",
+      "class-name": "TreeSitterMuma"
     }
   ],
   "metadata": {
     "version": "0.1.0",
     "license": "MIT",
-    "description": "music markup",
+    "description": "markup language for music compositions",
     "authors": [
       {
-        "name": "Lukas",
+        "name": "Lukas Hjelmstrand",
         "url": ""
       }
     ],
     "links": {
-      "repository": "no",
-      "funding": "no"
+      "repository": "https://github.com/EatOreo/music-markup",
+      "funding": ""
     }
   },
   "bindings": {

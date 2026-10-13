@@ -1,16 +1,16 @@
 {
-  "name": "tree-sitter-muke",
+  "name": "tree-sitter-muma",
   "version": "0.1.0",
-  "description": "music markup",
+  "description": "markup language for music compositions",
   "type": "module",
   "repository": {
     "type": "git",
-    "url": "git+no.git"
+    "url": "git+https://github.com/eatoreo/music-markup.git"
   },
-  "funding": "no",
+  "funding": "",
   "license": "MIT",
   "author": {
-    "name": "Lukas",
+    "name": "Lukas Hjelmstrand",
     "url": ""
   },
   "main": "bindings/node",
@@ -19,7 +19,7 @@
     "incremental",
     "parsing",
     "tree-sitter",
-    "muke"
+    "muma"
   ],
   "files": [
     "grammar.js",

@@ -124,8 +124,8 @@ pub fn compute_semantic_tokens(
 
 #[test]
 fn tree_sitter_highligt_map_to_semantic_token_defined_for_all() {
-    let highlights_query = Query::new(&tree_sitter_muke::LANGUAGE.into(), tree_sitter_muke::HIGHLIGHTS_QUERY)
-        .expect("Error loading tree sitter muke highlights query");
+    let highlights_query = Query::new(&tree_sitter_muma::LANGUAGE.into(), tree_sitter_muma::HIGHLIGHTS_QUERY)
+        .expect("Error loading tree sitter muma highlights query");
     for name in highlights_query.capture_names() {
         let token_type = TokenType::try_from_tree_sitter_highlight(name);
         assert!(matches!(token_type, Ok(_)), "tree sitter highlight \"{}\"", name)

@@ -14,7 +14,7 @@ lsp-types = { version = "0.4.0", package = "gen-lsp-types", features = [
 ] }
 lsp-server = "0.8.0"
 line-index = "0.1.2"
-tree-sitter-muke = {path = "../tree-sitter-muke"}
+tree-sitter-muma = {path = "../tree-sitter-muma"}
 rpds = "1.2.1"
 color-eyre = "0.6.5"
 crossterm = "0.29.0"

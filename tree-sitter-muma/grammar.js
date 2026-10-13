@@ -1,8 +1,15 @@
+/**
+ * @file markup language for music compositions
+ * @author Lukas Hjelmstrand
+ * @license MIT
+ */
+
 /// <reference types="tree-sitter-cli/dsl" />
+// @ts-check
 
 // tree-sitter generate && tree-sitter test
 export default grammar({
-  name: "muke",
+  name: "muma",
 
   extras: ($) => [
     /\s/,

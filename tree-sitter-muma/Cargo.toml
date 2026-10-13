@@ -1,13 +1,13 @@
 [package]
-name = "tree-sitter-muke"
-description = "music markup"
+name = "tree-sitter-muma"
+description = "markup language for music compositions"
 version = "0.1.0"
-authors = ["Lukas"]
+authors = ["Lukas Hjelmstrand"]
 license = "MIT"
 readme = "README.md"
-keywords = ["incremental", "parsing", "tree-sitter", "muke"]
+keywords = ["incremental", "parsing", "tree-sitter", "muma"]
 categories = ["parser-implementations", "parsing", "text-editors"]
-repository = "no"
+repository = "https://github.com/eatoreo/music-markup"
 edition = "2021"
 autoexamples = false
 
