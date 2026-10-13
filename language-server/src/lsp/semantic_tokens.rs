@@ -1,4 +1,5 @@
 use crate::common::{state::Doc, util::range_convert};
+use color_eyre::eyre::eyre;
 use lsp_types::{SemanticToken, SemanticTokenTypes, SemanticTokens, SemanticTokensParams};
 use strum::EnumIter;
 use tree_sitter::{Query, QueryCursor, StreamingIterator};
@@ -48,7 +49,7 @@ impl Into<String> for TokenType {
 
 impl TokenType {
     // converts from tree-sitter highlight token names to lsp semantic token types
-    fn try_from_tree_sitter_highlight(capture_name: &str) -> anyhow::Result<Self> {
+    fn try_from_tree_sitter_highlight(capture_name: &str) -> color_eyre::Result<Self> {
         match capture_name {
             "constructor" => Ok(TokenType::Type),
             "variable" => Ok(TokenType::Variable),
@@ -57,7 +58,7 @@ impl TokenType {
             "parameter" => Ok(TokenType::Parameter),
             "punctuation.delimiter" => Ok(TokenType::Decorator),
             "keyword" => Ok(TokenType::Keyword),
-            undefined => Err(anyhow::anyhow!(
+            undefined => Err(eyre!(
                 "mapping from tree-sitter highlight name to lsp semantic token not implemented {}",
                 undefined
             )),

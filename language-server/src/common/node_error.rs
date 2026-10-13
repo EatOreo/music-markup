@@ -1,4 +1,5 @@
 use std::{error::Error, fmt};
+use color_eyre::eyre::eyre;
 use tree_sitter::Node;
 
 #[macro_export]
@@ -93,12 +94,12 @@ impl<'a> Iterator for IntoIter<'a> {
 }
 
 impl<'a> TryFrom<Vec<NodeError<'a>>> for NodeError<'a> {
-    type Error = anyhow::Error;
+    type Error = color_eyre::Report;
 
     fn try_from(node_erros: Vec<NodeError<'a>>) -> Result<Self, Self::Error> {
         node_erros
             .into_iter()
             .reduce(|errs, err| err.merge(errs))
-            .ok_or_else(|| anyhow::anyhow!("tried to create empty node error"))
+            .ok_or_else(|| eyre!("tried to create empty node error"))
     }
 }

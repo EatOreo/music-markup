@@ -1,7 +1,6 @@
 use crate::{
     common::{state::Doc, util::range_convert}, language::{parses::parses, type_context::TypeContext, type_system::types},
 };
-use anyhow::Result;
 use crossbeam_channel::Sender;
 use lsp_server::Message;
 use lsp_types::{
@@ -36,7 +35,7 @@ pub fn publish_diagnostics(
     uri: &Uri,
     diagnostics: Vec<Diagnostic>,
     sender: &Sender<Message>,
-) -> Result<()> {
+) -> color_eyre::Result<()> {
     sender.send(Message::Notification(lsp_server::Notification::new(
         PublishDiagnosticsNotification::METHOD.into(),
         PublishDiagnosticsParams {

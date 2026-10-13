@@ -5,7 +5,7 @@ use crate::{
         semantic_tokens::compute_semantic_tokens,
     },
 };
-use anyhow::{Result, anyhow};
+use color_eyre::eyre::eyre;
 use lsp_server::Message;
 use lsp_types::{
     CompletionParams, CompletionRequest, HoverParams, HoverRequest, LspRequestMethod, Request,
@@ -16,7 +16,7 @@ pub fn handle_request(
     req: &lsp_server::Request,
     state: &ServerState,
     muke_parser: &MukeParser,
-) -> Result<Message> {
+) -> color_eyre::Result<Message> {
     let method: LspRequestMethod = req.method.clone().into();
     match method {
         HoverRequest::METHOD => {
@@ -52,7 +52,7 @@ pub fn handle_request(
                 response,
             )))
         }
-        unimplemented => Err(anyhow!(
+        unimplemented => Err(eyre!(
             "request method not implemented by language server!: {unimplemented}. Either client should not send request or server should not advertise the capability."
         )),
     }

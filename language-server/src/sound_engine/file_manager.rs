@@ -1,4 +1,4 @@
-use anyhow::anyhow;
+use color_eyre::eyre::eyre;
 use lsp_types::Uri;
 use rodio::{Decoder, Source, source::Buffered};
 use std::{
@@ -33,11 +33,11 @@ impl FileManagerCore {
             .and_then(|p| p.parent().map(|p| p.to_path_buf()));
         self.relative_to_path = relative_to_path
     }
-    pub fn load_source(&mut self, source_path: &str) -> anyhow::Result<BufferedFile> {
+    pub fn load_source(&mut self, source_path: &str) -> color_eyre::Result<BufferedFile> {
         let relative_to = self
             .relative_to_path
             .as_ref()
-            .ok_or_else(|| anyhow!("active doc not set in file manager"))?;
+            .ok_or_else(|| eyre!("active doc not set in file manager"))?;
         let path = relative_to.join(Path::new(&source_path));
 
         let src = if let Some(source) = self.buffered_file_cache.get(&path) {
@@ -45,11 +45,11 @@ impl FileManagerCore {
         } else {
             let file = match File::open(&path) {
                 Ok(file) => file,
-                Err(err) => return Err(anyhow!("{:#?}, {}", path, err)),
+                Err(err) => return Err(eyre!("{:#?}, {}", path, err)),
             };
             let source = match Decoder::try_from(file) {
                 Ok(source) => source.buffered(),
-                Err(err) => return Err(anyhow!("{:#?}, {}", path, err)),
+                Err(err) => return Err(eyre!("{:#?}, {}", path, err)),
             };
             self.buffered_file_cache
                 .insert(path.to_owned(), Buffered::clone(&source));

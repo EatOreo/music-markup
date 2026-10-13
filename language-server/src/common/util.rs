@@ -1,4 +1,4 @@
-use anyhow::Result;
+use color_eyre::Result;
 use crossbeam_channel::Sender;
 use lsp_server::Message;
 use lsp_types::{LogMessageNotification, LogMessageParams, Notification, Position, Range, Uri};

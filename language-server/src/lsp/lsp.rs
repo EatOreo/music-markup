@@ -6,13 +6,10 @@ use crate::{
     common::state::ServerState, lsp::handle_notification::handle_notification,
     lsp::handle_request::handle_request,
 };
-use anyhow::anyhow;
+use color_eyre::eyre::eyre;
 use crossbeam_channel::{Receiver, Sender, select};
 use lsp_server::{Connection, Message};
-use lsp_types::{
-    Diagnostic, ServerCapabilities, TextDocumentSync, Uri,
-    WorkDoneProgressOptions,
-};
+use lsp_types::{Diagnostic, ServerCapabilities, TextDocumentSync, Uri, WorkDoneProgressOptions};
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 use std::thread::{self, JoinHandle};
@@ -94,7 +91,7 @@ pub fn spawn_lsp(
         };
         // let _init: InitializeParams = serde_json::from_value(init_params).unwrap();
         loop {
-            match loop_body(
+            match lsp_loop(
                 &r,
                 &lsp_connection,
                 &mut muke_parser,
@@ -103,7 +100,15 @@ pub fn spawn_lsp(
                 &mut diagnostics,
             ) {
                 Ok(false) => continue,
-                Ok(true) => break,
+                Ok(true) => {
+                    let _ = tui_sender.send(NotifyTUI::Log(
+                        Module::LSP,
+                        format!(
+                            "lsp received shutdown request from client and shut down succesfully"
+                        ),
+                    ));
+                    break;
+                }
                 Err(err) => {
                     let _ = tui_sender
                         .send(NotifyTUI::Log(Module::LSP, format!("LSP CRASHED! {}", err)));
@@ -115,14 +120,14 @@ pub fn spawn_lsp(
     (lsp_main_loop_handler, sync_state, s)
 }
 
-fn loop_body(
+fn lsp_loop(
     msg_receiver: &Receiver<NotifyLSP>,
     lsp_connection: &Connection,
     muke_parser: &mut MukeParser,
     sync_state: &SyncState,
     tui_sender: &Sender<NotifyTUI>,
     diagnostics: &mut HashMap<Uri, Vec<Diagnostic>>,
-) -> anyhow::Result<bool> {
+) -> color_eyre::Result<bool> {
     select! {
         recv(msg_receiver) -> msg => match msg? {
             NotifyLSP::Diagnostics(uri, mut msg_dias) => {
@@ -135,24 +140,16 @@ fn loop_body(
         recv(lsp_connection.receiver) -> msg => {
                 match msg? {
                     Message::Notification(note) => {
-                        if let Ok(mut state) = sync_state.write() {
-                            handle_notification(&lsp_connection, &note, muke_parser, &mut state, &tui_sender, diagnostics)?
-                        }
-                        else {
-                            return Err(anyhow!("sync state lock is poisoned! tried to write"))
-                        }
+                        let mut state = sync_state.write().map_err(|e| eyre!("sync state lock is poisoned! tried to write: {}", e))?;
+                        handle_notification(&lsp_connection, &note, muke_parser, &mut state, &tui_sender, diagnostics)?
                     }
                     Message::Request(req) => {
                         if lsp_connection.handle_shutdown(&req)? {
                             return Ok(true)
                         }
-                        if let Ok(state) = sync_state.read() {
-                            let response = handle_request(&req, &state, muke_parser)?;
-                            lsp_connection.sender.send(response)?
-                        }
-                        else {
-                            return Err(anyhow!("sync state lock is poisoned! tried to read"))
-                        }
+                        let state = sync_state.read().map_err(|e| eyre!("sync state lock is poisoned! tried to read: {}", e))?;
+                        let response = handle_request(&req, &state, muke_parser)?;
+                        lsp_connection.sender.send(response)?
                     }
                     Message::Response(_) => (),
             }

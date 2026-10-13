@@ -6,7 +6,7 @@ use crate::{
         lsp::MukeParser,
     },
 };
-use anyhow::anyhow;
+use color_eyre::eyre::eyre;
 use crossbeam_channel::Sender;
 use lsp_server::Connection;
 use lsp_types::{
@@ -23,7 +23,7 @@ pub fn handle_notification(
     state: &mut ServerState,
     tui_sender: &Sender<NotifyTUI>,
     dias: &mut HashMap<Uri, Vec<Diagnostic>>,
-) -> anyhow::Result<()> {
+) -> color_eyre::Result<()> {
     let method: LspNotificationMethod = note.method.clone().into();
     match method {
         DidOpenTextDocumentNotification::METHOD => {
@@ -37,7 +37,7 @@ pub fn handle_notification(
                 .parser
                 .parse(p.text_document.text.clone(), None)
                 .ok_or_else(|| {
-                    anyhow!(
+                    eyre!(
                         "muke parser failed to parse! doc body:\n{}",
                         p.text_document.text
                     )
@@ -88,7 +88,7 @@ pub fn handle_notification(
                             tree: muke_parser
                                 .parser
                                 .parse(whole.text, None)
-                                .ok_or_else(|| anyhow!("muke parser failed to parse! at TextDocumentContentChangeWholeDocument"))?
+                                .ok_or_else(|| eyre!("muke parser failed to parse! at TextDocumentContentChangeWholeDocument"))?
                         }
                     },
                 };

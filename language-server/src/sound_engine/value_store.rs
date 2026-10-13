@@ -2,7 +2,7 @@ use crate::{
     language::standard_library::{StdLibExtensions, StdLibFunctions},
     sound_engine::{file_manager::FileManager, semantics::Value},
 };
-use anyhow::anyhow;
+use color_eyre::eyre::eyre;
 use rodio::{
     Source,
     source::{Buffered, SineWave, TriangleWave},
@@ -11,8 +11,8 @@ use rpds::HashTrieMap;
 use std::{rc::Rc, time::Duration};
 use strum::IntoEnumIterator;
 
-type ExtValue = Box<dyn Fn(Value, Vec<Value>) -> anyhow::Result<Value>>;
-type FunctionValue = Box<dyn Fn(Vec<Value>) -> anyhow::Result<Value>>;
+type ExtValue = Box<dyn Fn(Value, Vec<Value>) -> color_eyre::Result<Value>>;
+type FunctionValue = Box<dyn Fn(Vec<Value>) -> color_eyre::Result<Value>>;
 
 pub struct ValueStore {
     extensions: HashTrieMap<String, ExtValue>,
@@ -40,14 +40,14 @@ impl ValueStore {
                 StdLibExtensions::SourceAmplify => Box::new(|caller, args| {
                     let (Value::Source(src), Some(Value::Float(val))) = (caller, args.get(0))
                     else {
-                        return Err(anyhow!("argument error"));
+                        return Err(eyre!("argument error"));
                     };
                     Ok(Value::Source(Box::new(src.amplify(*val))))
                 }),
                 StdLibExtensions::SourceSkipSecs => Box::new(|caller, args| {
                     let (Value::Source(src), Some(Value::Float(secs))) = (caller, args.get(0))
                     else {
-                        return Err(anyhow!("argument error"));
+                        return Err(eyre!("argument error"));
                     };
                     Ok(Value::Source(Box::new(
                         src.skip_duration(Duration::from_secs_f32(*secs)),
@@ -57,7 +57,7 @@ impl ValueStore {
                     let (Value::Source(src), Some(Value::Float(secs)), Some(Value::Float(ampli))) =
                         (caller, args.get(0), args.get(1))
                     else {
-                        return Err(anyhow!("argument error"));
+                        return Err(eyre!("argument error"));
                     };
                     Ok(Value::Source(Box::new(
                         src.reverb(Duration::from_secs_f32(*secs), *ampli),
@@ -66,14 +66,14 @@ impl ValueStore {
                 StdLibExtensions::SourceMix => Box::new(|caller, args| {
                     let (Value::Source(src), Some(Value::Source(other))) = (caller, args.get(0))
                     else {
-                        return Err(anyhow!("argument error"));
+                        return Err(eyre!("argument error"));
                     };
                     Ok(Value::Source(Box::new(src.mix(other.clone()))))
                 }),
                 StdLibExtensions::SourceLowPass => Box::new(|caller, args| {
                     let (Value::Source(src), Some(Value::Float(freq))) = (caller, args.get(0))
                     else {
-                        return Err(anyhow!("argument error"));
+                        return Err(eyre!("argument error"));
                     };
                     Ok(Value::Source(Box::new(src.low_pass(*freq as u32))))
                 }),
@@ -87,7 +87,7 @@ impl ValueStore {
                     let file_manager = Rc::clone(file_manager);
                     Box::new(move |args| {
                         let Some(Value::FilePath(path)) = args.get(0) else {
-                            return Err(anyhow!("argument error"));
+                            return Err(eyre!("argument error"));
                         };
                         let mut files = file_manager.borrow_mut();
                         let src = files.load_source(path)?;
@@ -96,26 +96,26 @@ impl ValueStore {
                 }
                 StdLibFunctions::SourceFromSineWave => Box::new(|args| {
                     let Some(Value::Float(freq)) = args.get(0) else {
-                        return Err(anyhow!("argument error"));
+                        return Err(eyre!("argument error"));
                     };
                     if *freq > 0.0 {
                         Ok(Value::Source(Box::new(SineWave::new(*freq).amplify(0.08))))
                     } else {
-                        Err(anyhow!(
+                        Err(eyre!(
                             "sine constructor argument must be positive Float value"
                         ))
                     }
                 }),
                 StdLibFunctions::SourceFromTriangleWave => Box::new(|args| {
                     let Some(Value::Float(freq)) = args.get(0) else {
-                        return Err(anyhow!("argument error"));
+                        return Err(eyre!("argument error"));
                     };
                     if *freq > 0.0 {
                         Ok(Value::Source(Box::new(
                             TriangleWave::new(*freq).amplify(0.06),
                         )))
                     } else {
-                        Err(anyhow!(
+                        Err(eyre!(
                             "triangle constructor argument must be positive Float value"
                         ))
                     }
