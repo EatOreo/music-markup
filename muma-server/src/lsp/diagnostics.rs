@@ -1,5 +1,6 @@
 use crate::{
-    common::{state::Doc, util::range_convert}, language::{parses::parses, type_context::TypeContext, type_system::types},
+    common::{state::Doc, util::range_convert},
+    language::{parses::parses, type_context::TypeContext, type_system::types},
 };
 use crossbeam_channel::Sender;
 use lsp_server::Message;
@@ -22,11 +23,12 @@ pub fn compute_diagnostics(doc: &mut Doc) -> Vec<Diagnostic> {
     errors
         .into_iter()
         .filter_map(|(node, msg)| {
-            let mut dia = Diagnostic::default();
-            dia.range = range_convert(node.range()).ok()?;
-            dia.severity = Some(lsp_types::DiagnosticSeverity::Error);
-            dia.message = msg;
-            Some(dia)
+            Some(Diagnostic {
+                range: range_convert(node.range()).ok()?,
+                severity: Some(lsp_types::DiagnosticSeverity::Error),
+                message: msg,
+                ..Default::default()
+            })
         })
         .collect()
 }

@@ -49,16 +49,17 @@ pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionLis
                 // item.label = format!("{}", before_node.kind()); // debug node before extension
                 // items.push(item);
                 for (name, sig) in type_context.extensions_for_type(before_type) {
-                    let mut item = CompletionItem::default();
-                    item.label = format!("{}(…)", name);
-                    item.label_details = Some(CompletionItemLabelDetails {
-                        detail: None,
-                        description: Some(fun_display_details(&sig.args, &sig.returns)),
+                    items.push(CompletionItem {
+                        label: format!("{}(…)", name),
+                        label_details: Some(CompletionItemLabelDetails {
+                            detail: None,
+                            description: Some(fun_display_details(&sig.args, &sig.returns)),
+                        }),
+                        insert_text_format: Some(lsp_types::InsertTextFormat::Snippet),
+                        insert_text: Some(format!("{}({})", name, args_snippet(&sig.args))),
+                        kind: Some(lsp_types::CompletionItemKind::Method),
+                        ..Default::default()
                     });
-                    item.insert_text_format = Some(lsp_types::InsertTextFormat::Snippet);
-                    item.insert_text = Some(format!("{}({})", name, args_snippet(&sig.args)));
-                    item.kind = Some(lsp_types::CompletionItemKind::Method);
-                    items.push(item);
                 }
             }
             suggest_general_completions = false;
@@ -81,8 +82,11 @@ pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionLis
                         if let Ok(path) = path
                             && let Ok(path) = path.strip_prefix(&base_path)
                         {
-                            let mut item = CompletionItem::default();
-                            item.label = format!("{}", path.to_string_lossy());
+                            let mut item = CompletionItem {
+                                label: format!("{}", path.to_string_lossy()),
+                                kind: Some(lsp_types::CompletionItemKind::File),
+                                ..Default::default()
+                            };
                             if in_file_path_str && let Ok(range) = range_convert(new_node.range()) {
                                 item.text_edit =
                                     Some(lsp_types::CompletionItemTextEdit::TextEdit(TextEdit {
@@ -90,7 +94,6 @@ pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionLis
                                         range,
                                     }));
                             }
-                            item.kind = Some(lsp_types::CompletionItemKind::File);
                             items.push(item);
                         }
                     }
@@ -104,8 +107,11 @@ pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionLis
                         && let Ok(path) = path.strip_prefix(&base_path)
                         && !path.is_empty()
                     {
-                        let mut item = CompletionItem::default();
-                        item.label = format!("{}/", path.to_string_lossy());
+                        let mut item = CompletionItem {
+                            label: format!("{}/", path.to_string_lossy()),
+                            kind: Some(lsp_types::CompletionItemKind::Folder),
+                            ..Default::default()
+                        };
                         if in_file_path_str && let Ok(range) = range_convert(new_node.range()) {
                             item.text_edit =
                                 Some(lsp_types::CompletionItemTextEdit::TextEdit(TextEdit {
@@ -113,7 +119,6 @@ pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionLis
                                     range,
                                 }));
                         }
-                        item.kind = Some(lsp_types::CompletionItemKind::Folder);
                         // this is VSCODE EXCLUSIVE! vvv
                         // when accepting a folder immediately trigger another completion
                         item.command = Some(Command {
@@ -133,24 +138,26 @@ pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionLis
     // completions to suggest in general
     if suggest_general_completions {
         for (labl, snip) in [("Inst {…}", "Inst {$1}"), ("Seq {…}", "Seq {$1}")] {
-            let mut item = CompletionItem::default();
-            item.label = format!("{}", labl);
-            item.insert_text_format = Some(lsp_types::InsertTextFormat::Snippet);
-            item.insert_text = Some(format!("{}", snip));
-            item.kind = Some(lsp_types::CompletionItemKind::Constructor);
-            items.push(item);
+            items.push(CompletionItem {
+                label: format!("{}", labl),
+                insert_text_format: Some(lsp_types::InsertTextFormat::Snippet),
+                insert_text: Some(format!("{}", snip)),
+                kind: Some(lsp_types::CompletionItemKind::Constructor),
+                ..Default::default()
+            });
         }
         for (name, sig) in type_context.functions() {
-            let mut item = CompletionItem::default();
-            item.label = format!("{}(…)", name);
-            item.label_details = Some(CompletionItemLabelDetails {
-                detail: None,
-                description: Some(fun_display_details(&sig.args, &sig.returns)),
+            items.push(CompletionItem {
+                label: format!("{}(…)", name),
+                label_details: Some(CompletionItemLabelDetails {
+                    detail: None,
+                    description: Some(fun_display_details(&sig.args, &sig.returns)),
+                }),
+                insert_text_format: Some(lsp_types::InsertTextFormat::Snippet),
+                insert_text: Some(format!("{}({})", name, args_snippet(&sig.args))),
+                kind: Some(lsp_types::CompletionItemKind::Function),
+                ..Default::default()
             });
-            item.insert_text_format = Some(lsp_types::InsertTextFormat::Snippet);
-            item.insert_text = Some(format!("{}({})", name, args_snippet(&sig.args)));
-            item.kind = Some(lsp_types::CompletionItemKind::Function);
-            items.push(item);
         }
     }
 

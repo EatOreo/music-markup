@@ -30,7 +30,7 @@ pub fn spawn_lsp(
     tui_sender: Sender<NotifyTUI>,
 ) -> (JoinHandle<()>, SyncState, Sender<NotifyLSP>) {
     let (s, r) = crossbeam_channel::unbounded();
-    let docs: HashMap<Uri, Doc> = HashMap::default();
+    let docs: HashMap<Uri, Doc> = HashMap::new();
     let language: Language = tree_sitter_muma::LANGUAGE.into();
     let mut parser = Parser::new();
     // the expects will either never fail or there will be an error in tree-sitter-muma,
@@ -48,7 +48,7 @@ pub fn spawn_lsp(
         parser,
         highlights_query,
     };
-    let mut diagnostics: HashMap<Uri, Vec<Diagnostic>> = HashMap::default();
+    let mut diagnostics: HashMap<Uri, Vec<Diagnostic>> = HashMap::new();
     let lsp_sync_state = Arc::clone(&sync_state);
 
     let caps = ServerCapabilities {

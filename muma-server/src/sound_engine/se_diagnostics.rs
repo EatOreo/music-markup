@@ -19,25 +19,28 @@ impl SeDiagnostics {
     }
     pub fn send(&self, uri: Uri, lsp_sender: &Sender<NotifyLSP>) {
         let highlight_dias = self.highlights.iter().filter_map(|(_, range)| {
-            let mut dia = Diagnostic::default();
-            dia.range = range_convert(*range).ok()?;
-            dia.severity = Some(lsp_types::DiagnosticSeverity::Information);
-            dia.message = "swag".to_owned();
-            Some(dia)
+            Some(Diagnostic {
+                range: range_convert(*range).ok()?,
+                severity: Some(lsp_types::DiagnosticSeverity::Information),
+                message: "swag".to_owned(),
+                ..Default::default()
+            })
         });
         let err_dias = self.errors.iter().filter_map(|(range, msg)| {
-            let mut dia = Diagnostic::default();
-            dia.range = range_convert(*range).ok()?;
-            dia.severity = Some(lsp_types::DiagnosticSeverity::Error);
-            dia.message = format!("Playtime Error: {}", msg);
-            Some(dia)
+            Some(Diagnostic {
+                range: range_convert(*range).ok()?,
+                severity: Some(lsp_types::DiagnosticSeverity::Error),
+                message: format!("Playtime Error: {}", msg),
+                ..Default::default()
+            })
         });
         let warning_dias = self.warnings.iter().filter_map(|(range, msg)| {
-            let mut dia = Diagnostic::default();
-            dia.range = range_convert(*range).ok()?;
-            dia.severity = Some(lsp_types::DiagnosticSeverity::Warning);
-            dia.message = format!("Playtime Warning: {}", msg);
-            Some(dia)
+            Some(Diagnostic {
+                range: range_convert(*range).ok()?,
+                severity: Some(lsp_types::DiagnosticSeverity::Warning),
+                message: format!("Playtime Warning: {}", msg),
+                ..Default::default()
+            })
         });
         let _ = lsp_sender.send(NotifyLSP::Diagnostics(
             uri.clone(),
