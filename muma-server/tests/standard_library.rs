@@ -1,8 +1,7 @@
 use std::{
     cell::RefCell, collections::{HashMap, LinkedList}, path::PathBuf, rc::Rc,
 };
-
-use language_server::{
+use muma_server::{
     language::{
         standard_library::{StdLibExtensions, StdLibFunctions},
         type_context::TypeContext,
@@ -28,7 +27,7 @@ fn some_value(of_type: &Type) -> Value {
         Type::Playable => Value::Play(NodeInstrument::new(HashMap::new()), LinkedList::new()),
         Type::Source => Value::Source(Box::new(SineWave::new(1.0))),
         Type::Float => Value::Float(1.0),
-        Type::FilePath => Value::FilePath("../muke-examples/assets/kick.m4a".to_owned()), // depends on file existing!
+        Type::FilePath => Value::FilePath("../muma-examples/assets/kick.m4a".to_owned()), // depends on file existing!
     }
 }
 
@@ -88,7 +87,7 @@ fn default_value_store_matches_type_context_functions() {
     let type_context = TypeContext::default();
     let mut file_manager_core = FileManagerCore::new();
     let project_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let active_doc = Uri::from_file_path(project_root.join("test.muke")).ok();
+    let active_doc = Uri::from_file_path(project_root.join("test.muma")).ok();
     file_manager_core.update_active_doc(active_doc.as_ref());
     // TODO: file manager core could be turned into a trait that could be mocked? or could just add test asset folder
     let value_store = ValueStore::default(&Rc::new(RefCell::new(file_manager_core)));

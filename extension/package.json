@@ -1,6 +1,6 @@
 {
-  "name": "muke",
-  "displayName": "muke",
+  "name": "muma",
+  "displayName": "music-markup",
   "version": "0.0.1",
   "engines": {
     "vscode": "^1.82.0"
@@ -12,18 +12,18 @@
   "contributes": {
     "languages": [
       {
-        "id": "muke",
+        "id": "muma",
         "extensions": [
-          ".muke"
+          ".muma"
         ],
         "configuration": "./language-configuration.json"
       }
     ],
     "grammars": [
       {
-        "language": "muke",
-        "scopeName": "source.muke",
-        "path": "./muke.tmLanguage.json"
+        "language": "muma",
+        "scopeName": "source.muma",
+        "path": "./muma.tmLanguage.json"
       }
     ],
     "configuration": {}

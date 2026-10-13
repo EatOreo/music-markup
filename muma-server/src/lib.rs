@@ -7,7 +7,7 @@ pub mod sound_engine;
 pub mod tui;
 
 #[derive(Parser, Debug)]
-#[command(version = "0.1.0", about = "muke music markup language")]
+#[command(version = "0.1.0", about = "music-markup")]
 pub struct Settings {
     #[arg(long, default_value_t = 158, value_parser = clap::value_parser!(u64).range(20..=400))]
     pub bpm: u64,

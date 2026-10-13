@@ -27,7 +27,7 @@ pub fn render(
     {
         let t = match state.active_doc() {
             Some((_, doc)) => doc.tree.root_node().to_sexp(),
-            None => "no mukes".to_owned(),
+            None => "no active music-markup (.muma) document".to_owned(),
         };
         let p = Paragraph::new(t).wrap(Wrap { trim: true });
         frame.render_widget(p, left_block.inner(left));

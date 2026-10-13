@@ -1,7 +1,7 @@
 mod common;
 
 use crate::common::parse_tree;
-use language_server::language::language::{Beat, Term};
+use muma_server::language::language::{Beat, Term};
 
 #[test]
 fn lang_sequence() {

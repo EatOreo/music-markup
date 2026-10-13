@@ -1,6 +1,6 @@
 mod common;
 use crate::common::parse_tree;
-use language_server::sound_engine::{
+use muma_server::sound_engine::{
     file_manager::FileManagerCore,
     semantics::{Value, eval},
     value_store::ValueStore,

@@ -1,6 +1,6 @@
 mod common;
 use crate::common::parse_tree;
-use language_server::language::{type_context::TypeContext, type_system::{Type, types}};
+use muma_server::language::{type_context::TypeContext, type_system::{Type, types}};
 use std::matches;
 
 #[test]

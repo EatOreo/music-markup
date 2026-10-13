@@ -1,0 +1,9 @@
+{
+  "scopeName": "source.muma",
+  "patterns": [
+    {
+      "name": "comment.line.muma",
+      "match": "//.*$"
+    }
+  ]
+}

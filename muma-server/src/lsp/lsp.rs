@@ -20,7 +20,7 @@ pub enum NotifyLSP {
     Diagnostics(Uri, Vec<Diagnostic>),
 }
 
-pub struct MukeParser {
+pub struct MumaParser {
     pub parser: Parser,
     pub highlights_query: Query,
 }
@@ -44,7 +44,7 @@ pub fn spawn_lsp(
         docs,
         active_doc_uri: None,
     }));
-    let mut muke_parser = MukeParser {
+    let mut muma_parser = MumaParser {
         parser,
         highlights_query,
     };
@@ -94,7 +94,7 @@ pub fn spawn_lsp(
             match lsp_loop(
                 &r,
                 &lsp_connection,
-                &mut muke_parser,
+                &mut muma_parser,
                 &lsp_sync_state,
                 &tui_sender,
                 &mut diagnostics,
@@ -123,7 +123,7 @@ pub fn spawn_lsp(
 fn lsp_loop(
     msg_receiver: &Receiver<NotifyLSP>,
     lsp_connection: &Connection,
-    muke_parser: &mut MukeParser,
+    muma_parser: &mut MumaParser,
     sync_state: &SyncState,
     tui_sender: &Sender<NotifyTUI>,
     diagnostics: &mut HashMap<Uri, Vec<Diagnostic>>,
@@ -141,14 +141,14 @@ fn lsp_loop(
                 match msg? {
                     Message::Notification(note) => {
                         let mut state = sync_state.write().map_err(|e| eyre!("sync state lock is poisoned! tried to write: {}", e))?;
-                        handle_notification(&lsp_connection, &note, muke_parser, &mut state, &tui_sender, diagnostics)?
+                        handle_notification(&lsp_connection, &note, muma_parser, &mut state, &tui_sender, diagnostics)?
                     }
                     Message::Request(req) => {
                         if lsp_connection.handle_shutdown(&req)? {
                             return Ok(true)
                         }
                         let state = sync_state.read().map_err(|e| eyre!("sync state lock is poisoned! tried to read: {}", e))?;
-                        let response = handle_request(&req, &state, muke_parser)?;
+                        let response = handle_request(&req, &state, muma_parser)?;
                         lsp_connection.sender.send(response)?
                     }
                     Message::Response(_) => (),

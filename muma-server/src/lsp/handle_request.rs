@@ -1,7 +1,7 @@
 use crate::{
     common::state::ServerState,
     lsp::{
-        completion::compute_completions, hover::compute_hover, lsp::MukeParser,
+        completion::compute_completions, hover::compute_hover, lsp::MumaParser,
         semantic_tokens::compute_semantic_tokens,
     },
 };
@@ -15,7 +15,7 @@ use lsp_types::{
 pub fn handle_request(
     req: &lsp_server::Request,
     state: &ServerState,
-    muke_parser: &MukeParser,
+    muma_parser: &MumaParser,
 ) -> color_eyre::Result<Message> {
     let method: LspRequestMethod = req.method.clone().into();
     match method {
@@ -37,7 +37,7 @@ pub fn handle_request(
         SemanticTokensRequest::METHOD => {
             let params: SemanticTokensParams = serde_json::from_value(req.params.clone())?;
             let doc = &state.docs[&params.text_document.uri];
-            let response = compute_semantic_tokens(doc, params, &muke_parser.highlights_query);
+            let response = compute_semantic_tokens(doc, params, &muma_parser.highlights_query);
             Ok(Message::Response(lsp_server::Response::new_ok(
                 req.id.clone(),
                 response,

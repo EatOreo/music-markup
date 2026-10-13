@@ -43,7 +43,7 @@ pub fn range_of_node<'a>(node: Node<'a>) -> Result<Range> {
 // ignores digits if more than 3
 pub fn bpm_in_uri(uri: &Uri) -> Option<u64> {
     let path = uri.path();
-    if path.ends_with("bpm.muke") {
+    if path.ends_with("bpm.muma") {
         let mut bpm_suffix = &path[path.len() - 11..path.len() - 8];
         while bpm_suffix.len() > 0 {
             if let Ok(bpm) = bpm_suffix.parse::<u64>() && bpm > 0 {
@@ -58,20 +58,20 @@ pub fn bpm_in_uri(uri: &Uri) -> Option<u64> {
 #[test]
 fn bpm_in_uri_test() {
     let cases = vec![
-        ("/tmp/bob_134bpm.muke", Some(134)),
-        ("/tmp/x_1bpm.muke", Some(1)),
-        ("/tmp/123213_91bpm.muke", Some(91)),
-        ("/tmp/123213bpm.muke", Some(213)),
-        ("/tmp/1xbpm.muke", None),
-        ("/tmp/100bpm.muke", Some(100)),
-        ("/tmp/10bpm.muke", Some(10)),
+        ("/tmp/bob_134bpm.muma", Some(134)),
+        ("/tmp/x_1bpm.muma", Some(1)),
+        ("/tmp/123213_91bpm.muma", Some(91)),
+        ("/tmp/123213bpm.muma", Some(213)),
+        ("/tmp/1xbpm.muma", None),
+        ("/tmp/100bpm.muma", Some(100)),
+        ("/tmp/10bpm.muma", Some(10)),
         ("/tmp/music_10bpm.muk", None),
         ("/tmp/music_10.muk", None),
-        ("/tmp/music10bpm.muke", Some(10)),
-        ("/tmp/music1.muke", None),
-        ("/tmp/bob_-34bpm.muke", Some(34)),
-        ("/tmp/bob_0bpm.muke", None),
-        ("/tmp/bob_00bpm.muke", None),
+        ("/tmp/music10bpm.muma", Some(10)),
+        ("/tmp/music1.muma", None),
+        ("/tmp/bob_-34bpm.muma", Some(34)),
+        ("/tmp/bob_0bpm.muma", None),
+        ("/tmp/bob_00bpm.muma", None),
     ];
     for (path, expected) in cases {
         let uri = Uri::from_file_path(path).unwrap();

@@ -1,9 +1,0 @@
-{
-  "scopeName": "source.muke",
-  "patterns": [
-    {
-      "name": "comment.line.muke",
-      "match": "//.*$"
-    }
-  ]
-}

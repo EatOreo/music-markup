@@ -1,5 +1,5 @@
 use crossbeam_channel::select;
-use language_server::lsp::lsp::spawn_lsp;
+use muma_server::lsp::lsp::spawn_lsp;
 use lsp_server::Connection;
 use lsp_types::{
     Diagnostic, DiagnosticSeverity, DidChangeTextDocumentNotification, DidChangeTextDocumentParams,
@@ -51,8 +51,8 @@ fn lsp_integration() {
                 lsp_server::Notification::new(
                     DidOpenTextDocumentNotification::METHOD.into(),
                     DidOpenTextDocumentParams::new(TextDocumentItem::new(
-                        "file:///tmp/a.muke".parse::<Uri>().unwrap(),
-                        LanguageKind::new("muke"),
+                        "file:///tmp/a.muma".parse::<Uri>().unwrap(),
+                        LanguageKind::new("muma"),
                         1,
                         "|x|xx|".to_owned(),
                     )),
@@ -98,8 +98,8 @@ fn lsp_integration() {
             None,
             None,
         );
-        lsp_sender.send(language_server::lsp::lsp::NotifyLSP::Diagnostics(
-            "file:///tmp/a.muke".parse::<Uri>().unwrap(),
+        lsp_sender.send(muma_server::lsp::lsp::NotifyLSP::Diagnostics(
+            "file:///tmp/a.muma".parse::<Uri>().unwrap(),
             vec![dia],
         )).unwrap();
         // expect highlight diagnostic as well as keeping the type error diagnostic
@@ -153,7 +153,7 @@ fn lsp_integration() {
                         VersionedTextDocumentIdentifier::new(
                             1,
                             TextDocumentIdentifier::new(
-                                "file:///tmp/a.muke".parse::<Uri>().unwrap(),
+                                "file:///tmp/a.muma".parse::<Uri>().unwrap(),
                             ),
                         ),
                         vec![edit],
@@ -192,7 +192,7 @@ fn lsp_integration() {
                     WorkDoneProgressParams::new(None),
                     TextDocumentPositionParams::new(
                         TextDocumentIdentifier {
-                            uri: "file:///tmp/a.muke".parse::<Uri>().unwrap(),
+                            uri: "file:///tmp/a.muma".parse::<Uri>().unwrap(),
                         },
                         Position::new(0, 2),
                     ),

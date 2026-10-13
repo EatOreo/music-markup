@@ -4,8 +4,8 @@ use lsp_types::{SemanticToken, SemanticTokenTypes, SemanticTokens, SemanticToken
 use strum::EnumIter;
 use tree_sitter::{Query, QueryCursor, StreamingIterator};
 
-// the type of each token is assigned in: tree-sitter-muke/queries/highlights.scm
-// cd tree-sitter-muke/ && cat ../muke-examples/c_120bpm.muke | tree-sitter highlight
+// the type of each token is assigned in: tree-sitter-muma/queries/highlights.scm
+// cd tree-sitter-muma/ && cat ../muma-examples/c_120bpm.muma | tree-sitter highlight
 
 #[derive(EnumIter, Clone, Copy)]
 pub enum TokenType {

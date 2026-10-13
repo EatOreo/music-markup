@@ -10,7 +10,7 @@ import {
 install:
   npm install -g @vscode/vsce (first time)
   vsce package
-  code-insiders code --install-extension muke-0.0.1.vsix
+  code-insiders code --install-extension muma-0.0.1.vsix
 */
 
 export function activate(context: vscode.ExtensionContext) {
@@ -43,21 +43,21 @@ function connect_lsp() {
   };
 
   const outputChannel = vscode.window.createOutputChannel(
-    "muke Language Server",
+    "music-markup language server",
   );
   const clientOptions: LanguageClientOptions = {
-    documentSelector: [{ scheme: "file", language: "muke" }], // here and in package.json activation event select the language we are providing features for
+    documentSelector: [{ scheme: "file", language: "muma" }], // here and in package.json activation event select the language we are providing features for
     progressOnInitialization: true,
     connectionOptions: { maxRestartCount: 20},
     // synchronize: {           use this to monitor changes in other files, like when files depend on the contents of eachother
-    //   configurationSection: "muke",
+    //   configurationSection: "muma",
     //   fileEvents: vscode.workspace.createFileSystemWatcher("**/*.jso"),
     // },
     outputChannel: outputChannel,
   };
   client = new LanguageClient(
-    "muke",
-    "muke Language Server",
+    "muma",
+    "music-markup language client",
     serverOptions,
     clientOptions,
   );

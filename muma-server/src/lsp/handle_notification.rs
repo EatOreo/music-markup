@@ -3,7 +3,7 @@ use crate::{
     common::state::{Doc, ServerState},
     lsp::{
         diagnostics::{compute_diagnostics, publish_diagnostics},
-        lsp::MukeParser,
+        lsp::MumaParser,
     },
 };
 use color_eyre::eyre::eyre;
@@ -19,7 +19,7 @@ use std::collections::HashMap;
 pub fn handle_notification(
     conn: &Connection,
     note: &lsp_server::Notification,
-    muke_parser: &mut MukeParser,
+    muma_parser: &mut MumaParser,
     state: &mut ServerState,
     tui_sender: &Sender<NotifyTUI>,
     dias: &mut HashMap<Uri, Vec<Diagnostic>>,
@@ -31,14 +31,14 @@ pub fn handle_notification(
             let uri = p.text_document.uri;
             let _ = tui_sender.send(NotifyTUI::Log(
                 Module::LSP,
-                format!("opening muke document {}", uri),
+                format!("opening muma document {}", uri),
             ));
-            let tree = muke_parser
+            let tree = muma_parser
                 .parser
                 .parse(p.text_document.text.clone(), None)
                 .ok_or_else(|| {
                     eyre!(
-                        "muke parser failed to parse! doc body:\n{}",
+                        "muma parser failed to parse! doc body:\n{}",
                         p.text_document.text
                     )
                 })?;
@@ -57,7 +57,7 @@ pub fn handle_notification(
             let uri = p.text_document.uri;
             let _ = tui_sender.send(NotifyTUI::Log(
                 Module::LSP,
-                format!("closing muke document {}", uri),
+                format!("closing muma document {}", uri),
             ));
             let _ = state.docs.remove(&uri);
             let _ = tui_sender.send(NotifyTUI::ClosedDoc(uri));
@@ -85,10 +85,10 @@ pub fn handle_notification(
                     lsp_types::TextDocumentContentChangeEvent::TextDocumentContentChangeWholeDocument(whole) => {
                         Doc {
                             body: whole.text.clone(),
-                            tree: muke_parser
+                            tree: muma_parser
                                 .parser
                                 .parse(whole.text, None)
-                                .ok_or_else(|| eyre!("muke parser failed to parse! at TextDocumentContentChangeWholeDocument"))?
+                                .ok_or_else(|| eyre!("muma parser failed to parse! at TextDocumentContentChangeWholeDocument"))?
                         }
                     },
                 };
