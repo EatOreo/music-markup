@@ -1,10 +1,11 @@
+use crate::Settings;
+use crate::common::state::ServerState;
+use ratatui::Frame;
 use ratatui::layout::{Constraint, Layout, Rect, Spacing};
 use ratatui::style::Color;
 use ratatui::symbols::merge::MergeStrategy;
+use ratatui::text::Line;
 use ratatui::widgets::{Block, List, ListState, Paragraph, Wrap};
-use ratatui::Frame;
-use crate::Settings;
-use crate::common::state::ServerState;
 
 pub fn render(
     frame: &mut Frame,
@@ -54,7 +55,18 @@ pub fn render(
 }
 
 pub fn render_logs(frame: &mut Frame, area: Rect, logs: &Vec<String>) {
-    let list = List::new(logs.iter().map(String::as_str)).style(Color::White);
+    let list = List::new(
+        logs.iter()
+            .flat_map(|l| {
+                textwrap::wrap(
+                    l,
+                    textwrap::Options::new(area.width as usize).subsequent_indent("  "),
+                )
+                .into_iter()
+            })
+            .map(Line::from),
+    )
+    .style(Color::White);
 
     let mut list_state = ListState::default();
     list_state.select_last();

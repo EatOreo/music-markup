@@ -99,7 +99,12 @@ fn main_loop_body(
     }
     while let Ok(not) = tui_receiver.try_recv() {
         match not {
-            NotifyTUI::Log(m, msg) => logs.push(format!("{:?}: {}", m, msg)),
+            NotifyTUI::Log(m, msg) => {
+                let log_msg = format!("{:?}: {}", m, msg);
+                if logs.last().map(|l| *l != log_msg).unwrap_or(true) {
+                    logs.push(log_msg)
+                }
+            },
             NotifyTUI::OpenedDoc(uri) => {
                 let mut s = state.write().map_err(|e| eyre!("failed to write state 1, shutting down: {}", e))?;
                 s.active_doc_uri = Some(uri);
