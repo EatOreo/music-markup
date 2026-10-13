@@ -177,7 +177,7 @@ pub fn eval<'a>(
                         arg_values.push(arg_value);
                     }
                 }
-                ext(caller_value.clone(), arg_values).map_err(|e| node_err!(name_node.node, "{:?}", e))
+                ext(caller_value.clone(), arg_values).map_err(|e| node_err!(name_node.node, "{}", e))
             }) {
                 Ok(result) => Ok(result),
                 Err(err) => {
@@ -205,7 +205,7 @@ pub fn eval<'a>(
                     arg_values.push(arg_value);
                 }
             }
-            let result = fun(arg_values).map_err(|e| node_err!(name_node.node, "{:?}", e))?;
+            let result = fun(arg_values).map_err(|e| node_err!(name_node.node, "{}", e))?;
             Ok(result)
         }
     }
