@@ -1,17 +1,132 @@
+mod common;
+use crate::common::parse_tree;
 use crossbeam_channel::select;
-use muma_server::lsp::lsp::spawn_lsp;
 use lsp_server::Connection;
 use lsp_types::{
-    Diagnostic, DiagnosticSeverity, DidChangeTextDocumentNotification, DidChangeTextDocumentParams,
+    CompletionContext, CompletionParams, Diagnostic, DiagnosticSeverity,
+    DidChangeTextDocumentNotification, DidChangeTextDocumentParams,
     DidOpenTextDocumentNotification, DidOpenTextDocumentParams, ExitNotification, Hover,
     HoverParams, HoverRequest, InitializeParams, InitializeRequest, InitializedNotification,
-    InitializedParams, LanguageKind, Notification, Position, PublishDiagnosticsNotification,
-    PublishDiagnosticsParams, Range, Request, ShutdownRequest, TextDocumentContentChangeEvent,
-    TextDocumentContentChangeWholeDocument, TextDocumentIdentifier, TextDocumentItem,
-    TextDocumentPositionParams, Uri, VersionedTextDocumentIdentifier, WorkDoneProgressParams,
+    InitializedParams, LanguageKind, Notification, PartialResultParams, Position,
+    PublishDiagnosticsNotification, PublishDiagnosticsParams, Range, Request, ShutdownRequest,
+    TextDocumentContentChangeEvent, TextDocumentContentChangeWholeDocument, TextDocumentIdentifier,
+    TextDocumentItem, TextDocumentPositionParams, Uri, VersionedTextDocumentIdentifier,
+    WorkDoneProgressParams,
+};
+use muma_server::{
+    common::state::Doc,
+    lsp::{completion::compute_completions, hover::compute_hover, lsp::spawn_lsp},
 };
 use serde_json::Value;
 use std::{thread, time::Duration};
+
+#[test]
+fn hover_all() {
+    let doc_body = "
+Inst {
+  1 => triangle(262)
+  2 => triangle(294)
+  3 => triangle(330)
+  4 => triangle(350).amplify(123)
+  5 => triangle(392)
+  6 => triangle(440)
+  7 => triangle(464)
+}
+// tests
+! Seq {
+  |6 6 |55 4| 432|45 6|  6 |55 4| 432|,
+  |4   |1___|4___|5__ |3___|   2|    |,
+  // |6___|    |2_1_|8 6_|6___|    |2_1_|
+}";
+    let tree = parse_tree(doc_body);
+    let doc = Doc {
+        body: doc_body.to_owned(),
+        tree,
+    };
+    let text_document = TextDocumentIdentifier {
+        uri: "file:///tmp/a.muma".parse::<Uri>().unwrap(),
+    };
+
+    let _compute_hover = |line, character| {
+        compute_hover(
+            &doc,
+            HoverParams {
+                work_done_progress_params: WorkDoneProgressParams::default(),
+                text_document_position_params: TextDocumentPositionParams {
+                    text_document: text_document.clone(),
+                    position: Position { line, character },
+                },
+            },
+        )
+        .map(|h| h.contents)
+    };
+    assert!(format!("{:?}", _compute_hover(1, 0)).contains("Instrument<(1 2 3 4 5 6 7)>"));
+    assert!(format!("{:?}", _compute_hover(2, 12)).contains("fun triangle(freq: Float) -> Source"));
+    assert!(format!("{:?}", _compute_hover(2, 18)).contains("Float"));
+    assert!(
+        format!("{:?}", _compute_hover(5, 25))
+            .contains("ext amplify(self: Source, val: Float) -> Source")
+    );
+    assert!(format!("{:?}", _compute_hover(11, 0)).contains("Playable"));
+    assert!(format!("{:?}", _compute_hover(11, 2)).contains("Sequence<4/4, (1 2 3 4 5 6)>"));
+    assert!(format!("{:?}", _compute_hover(13, 2)).contains("Sequence<4/4, (1 2 3 4 5)>"));
+}
+
+#[test]
+fn completions_all() {
+    let doc_body = "
+Inst {
+  1 => triangle(262).
+  2 => triangle(262).am
+}
+// tests
+! ";
+    let tree = parse_tree(doc_body);
+    let doc = Doc {
+        body: doc_body.to_owned(),
+        tree,
+    };
+    let text_document = TextDocumentIdentifier {
+        uri: "file:///tmp/a.muma".parse::<Uri>().unwrap(),
+    };
+
+    let _compute_completions = |line, character, trigger_character: Option<String>| {
+        compute_completions(
+            &doc,
+            CompletionParams {
+                work_done_progress_params: WorkDoneProgressParams::default(),
+                partial_result_params: PartialResultParams::default(),
+                text_document_position_params: TextDocumentPositionParams {
+                    text_document: text_document.clone(),
+                    position: Position { line, character },
+                },
+                context: trigger_character.map(|c| CompletionContext {
+                    trigger_kind: lsp_types::CompletionTriggerKind::TriggerCharacter,
+                    trigger_character: Some(c),
+                }),
+            },
+        )
+        .items
+    };
+    // extensions
+    let exs = _compute_completions(2, 21, Some(".".to_string()));
+    assert!(exs.iter().find(|c| c.label.contains("amplify(")).is_some());
+    assert!(exs.iter().find(|c| c.label.contains("mix(")).is_some());
+    assert!(exs.iter().find(|c| c.label.contains("reverb(")).is_some());
+    assert!(exs.iter().find(|c| c.label.contains("skip")).is_some());
+    assert!(
+        _compute_completions(3, 23, None)
+            .iter()
+            .find(|c| c.label.contains("amplify("))
+            .is_some()
+    );
+    // general
+    let ges = _compute_completions(6, 2, None);
+    assert!(ges.iter().find(|c| c.label.contains("sine(")).is_some());
+    assert!(ges.iter().find(|c| c.label.contains("file(")).is_some());
+    assert!(ges.iter().find(|c| c.label.contains("Inst {")).is_some());
+    assert!(ges.iter().find(|c| c.label.contains("Seq {")).is_some());
+}
 
 #[test]
 fn lsp_integration() {
@@ -87,21 +202,18 @@ fn lsp_integration() {
         }
 
         // send diagnostic from other module (for instance when sound engine highlights beats)
-        let dia = Diagnostic::new(
-            Range::new(Position::new(0, 1), Position::new(0, 2)),
-            Some(DiagnosticSeverity::Information),
-            None,
-            None,
-            None,
-            "highlight test".to_owned(),
-            None,
-            None,
-            None,
-        );
-        lsp_sender.send(muma_server::lsp::lsp::NotifyLSP::Diagnostics(
-            "file:///tmp/a.muma".parse::<Uri>().unwrap(),
-            vec![dia],
-        )).unwrap();
+        let dia = Diagnostic {
+            range: Range::new(Position::new(0, 1), Position::new(0, 2)),
+            severity: Some(DiagnosticSeverity::Information),
+            message: "highlight test".to_owned(),
+            ..Default::default()
+        };
+        lsp_sender
+            .send(muma_server::lsp::lsp::NotifyLSP::Diagnostics(
+                "file:///tmp/a.muma".parse::<Uri>().unwrap(),
+                vec![dia],
+            ))
+            .unwrap();
         // expect highlight diagnostic as well as keeping the type error diagnostic
         if let lsp_server::Message::Notification(dias) = client_conn
             .receiver
@@ -126,13 +238,14 @@ fn lsp_integration() {
                 p.diagnostics
             );
             assert!(
-                p.diagnostics
-                    .iter()
-                    .any(|d| matches!(d.severity, Some(DiagnosticSeverity::Information))
-                        && d.range.start.character == 1
-                        && d.range.start.line == 0
-                        && d.range.end.character == 2
-                        && d.range.end.line == 0 && d.message == "highlight test"),
+                p.diagnostics.iter().any(|d| matches!(
+                    d.severity,
+                    Some(DiagnosticSeverity::Information)
+                ) && d.range.start.character == 1
+                    && d.range.start.line == 0
+                    && d.range.end.character == 2
+                    && d.range.end.line == 0
+                    && d.message == "highlight test"),
                 "expect highlight diagnostic just send with NotifyLSP::Diagnostics \n {:?}",
                 p.diagnostics
             );

@@ -56,11 +56,23 @@ impl SeDiagnostics {
     }
 
     pub fn log_errors_and_warnings(&self, tui_sender: &Sender<NotifyTUI>) {
-        for (_, msg) in &self.errors {
-            let _ = tui_sender.send(NotifyTUI::Log(Module::SE, format!("Error: {}", msg)));
+        for (rang, msg) in &self.errors {
+            let _ = tui_sender.send(NotifyTUI::Log(
+                Module::SE,
+                format!(
+                    "[{},{}] Error: {}",
+                    rang.start_point.row, rang.start_point.column, msg
+                ),
+            ));
         }
-        for (_, msg) in &self.warnings {
-            let _ = tui_sender.send(NotifyTUI::Log(Module::SE, format!("Warning: {}", msg)));
+        for (rang, msg) in &self.warnings {
+            let _ = tui_sender.send(NotifyTUI::Log(
+                Module::SE,
+                format!(
+                    "[{},{}] Warning: {}",
+                    rang.start_point.row, rang.start_point.column, msg
+                ),
+            ));
         }
     }
 }

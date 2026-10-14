@@ -75,7 +75,7 @@ pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionLis
             if in_file_path_str {
                 base_pattern.push_str(&doc.body[new_node.byte_range()]);
             }
-            // TODO: check cache of file_manager?
+            // TODO: check cache of file_manager? in reality lsp should not access disk directly?
             for file in ["*.m4a", "*.mp3", "*.wav", "*.muma"] {
                 if let Ok(paths) = glob::glob(&format!("{}{}", base_pattern, file)) {
                     for path in paths {

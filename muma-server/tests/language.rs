@@ -1,5 +1,4 @@
 mod common;
-
 use crate::common::parse_tree;
 use muma_server::language::language::{Beat, Term};
 

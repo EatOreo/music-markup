@@ -13,7 +13,7 @@ pub struct ServerState {
     pub docs: HashMap<Uri, Doc>,
     // the lsp module should not know about the active doc
     // it is the muma document which is currently evaluated by the sound engine and its value is managed by the tui module
-    pub active_doc_uri: Option<Uri>,
+    pub active_doc_uri: Option<Uri>, // TODO: remove from state and actually maybe dont have this struct and just the docs with a rwlock?
 }
 
 impl ServerState {
