@@ -177,27 +177,27 @@ fn play_loop(
                 }
                 let mut warnings = vec![];
                 match eval(root, &doc.body, &g_beat, &value_store, &mut warnings) {
-                    Ok(Value::Play(inst, key_hits)) => {
-                        for h in key_hits {
+                    Ok(Value::PlaySources(plays)) => {
+                        for p in plays {
                             // schedule sound
                             let player_pos = player.get_pos();
                             if player_pos < beat_starts {
                                 controller.add(
-                                    inst.play_key(&h.key)
-                                        .take_duration(millis_per_beat * h.duration.get())
+                                    p.source
+                                        .take_duration(millis_per_beat * p.duration.get())
                                         .delay(beat_starts - player_pos),
                                 );
                             } else if (player_pos - beat_starts) > millis_per_beat {
                                 g_beat += 1;
                                 continue;
                             } else {
-                                controller.add(inst.play_key(&h.key).take_duration(
-                                    millis_per_beat * h.duration.get() - (player_pos - beat_starts),
+                                controller.add(p.source.take_duration(
+                                    millis_per_beat * p.duration.get() - (player_pos - beat_starts),
                                 ));
                             }
                             diagnostics
                                 .highlights
-                                .push((g_beat + h.duration.get() - 1, h.document_range));
+                                .push((g_beat + p.duration.get() - 1, p.document_range));
                         }
                         diagnostics.errors.clear();
                     }

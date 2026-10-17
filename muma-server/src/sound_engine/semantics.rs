@@ -10,12 +10,19 @@ use tree_sitter::Range;
 
 #[derive(Clone)]
 pub enum Value {
-    Play(Instrument, LinkedList<KeyHit>),
+    PlaySources(LinkedList<Play>), // the sources to be played at the global beat and their durations
     SeqSlice(LinkedList<KeyHit>), // the slice of a sequence which is playing at the global beat
     Instrument(Instrument),
     Source(SourceBox),
     Float(f32),
     FilePath(String),
+}
+
+#[derive(Clone)]
+pub struct Play {
+    pub source: SourceBox,
+    pub duration: NonZero<u32>,
+    pub document_range: Range, // for highlighting the key while playing sequence
 }
 
 #[derive(Clone, Copy)]
@@ -76,7 +83,8 @@ pub fn eval<'a>(
                 }
                 let key_hit = KeyHit {
                     key,
-                    duration: NonZero::new(dura).ok_or_else(|| node_err!(beat.node, "beat duration == (/<?) 0"))?,
+                    duration: NonZero::new(dura)
+                        .ok_or_else(|| node_err!(beat.node, "beat duration == (/<?) 0"))?,
                     document_range: Range {
                         start_byte: beat.node.start_byte(),
                         end_byte: at.end_byte(),
@@ -152,7 +160,11 @@ pub fn eval<'a>(
                 eval(seq_app.right()?, doc_body, g_beat, value_store, warnings)?,
             ) {
                 (Value::Instrument(inst), Value::SeqSlice(key_hits)) => {
-                    Ok(Value::Play(inst, key_hits))
+                    Ok(Value::PlaySources(key_hits.into_iter().map(|h| Play {
+                        source: inst.play_key(&h.key),
+                        duration: h.duration,
+                        document_range: h.document_range,
+                    }).collect()))
                 }
                 _ => Err(node_err!(node, "not a valid sequence application")),
             }
@@ -163,8 +175,7 @@ pub fn eval<'a>(
             Ok(Value::FilePath(path.to_owned()))
         }
         Term::ExtApp(ext_app) => {
-            let caller_value =
-                eval(ext_app.caller()?, doc_body, g_beat, value_store, warnings)?;
+            let caller_value = eval(ext_app.caller()?, doc_body, g_beat, value_store, warnings)?;
             match ext_app.name().and_then(|name_node| {
                 let name = name_node.value(doc_body);
                 let ext = value_store
@@ -177,7 +188,8 @@ pub fn eval<'a>(
                         arg_values.push(arg_value);
                     }
                 }
-                ext(caller_value.clone(), arg_values).map_err(|e| node_err!(name_node.node, "{}", e))
+                ext(caller_value.clone(), arg_values)
+                    .map_err(|e| node_err!(name_node.node, "{}", e))
             }) {
                 Ok(result) => Ok(result),
                 Err(err) => {

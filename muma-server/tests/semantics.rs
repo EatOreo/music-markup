@@ -1,12 +1,14 @@
 mod common;
 use crate::common::parse_tree;
 use muma_server::sound_engine::{
-    file_manager::FileManagerCore,
-    semantics::{Value, eval},
-    value_store::ValueStore,
+    file_manager::FileManagerCore, instrument::SourceBox, semantics::{Value, eval}, value_store::ValueStore,
 };
 use rodio::{Source, source::SineWave};
 use std::{cell::RefCell, rc::Rc, time::Duration};
+
+fn gentle_sine(freq: f32) -> SourceBox {
+    Box::new(SineWave::new(freq).amplify(0.08))
+}
 
 #[test]
 fn eval_sequence() {
@@ -140,10 +142,15 @@ fn eval_seq_application() {
     let node = tree.root_node().named_child(0).unwrap();
     let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
 
+    const K: f32 = 0.015607226;
+    assert_eq!(gentle_sine(100.).nth(15).unwrap(), K);
+    const S: f32 = 0.030614676;
+    assert_eq!(gentle_sine(200.).nth(15).unwrap(), S);
+
     let mut actual = vec![];
     let mut g_beat = 0;
     while g_beat < 16 {
-        let Ok(Value::Play(_, key_hits)) = eval(
+        let Ok(Value::PlaySources(mut plays)) = eval(
             node,
             doc_body,
             &g_beat,
@@ -152,9 +159,9 @@ fn eval_seq_application() {
         ) else {
             panic! {"should evaluate to Play value"}
         };
-        let hit = key_hits
-            .front()
-            .map(|h| (h.key, h.duration.get(), h.document_range.start_point.column));
+        let hit = plays
+            .pop_front()
+            .map(|mut p| (p.source.nth(15).unwrap(), p.duration.get(), p.document_range.start_point.column));
         actual.push(hit);
         g_beat += 1;
     }
@@ -162,21 +169,21 @@ fn eval_seq_application() {
         matches!(
             actual[..],
             [
-                Some(('k', 1, 42)),
-                Some(('s', 1, 43)),
+                Some((K, 1, 42)),
+                Some((S, 1, 43)),
                 None,
-                Some(('k', 1, 45)),
-                None,
-                None,
-                Some(('s', 1, 49)),
-                None,
-                Some(('k', 1, 42)),
-                Some(('s', 1, 43)),
-                None,
-                Some(('k', 1, 45)),
+                Some((K, 1, 45)),
                 None,
                 None,
-                Some(('s', 1, 49)),
+                Some((S, 1, 49)),
+                None,
+                Some((K, 1, 42)),
+                Some((S, 1, 43)),
+                None,
+                Some((K, 1, 45)),
+                None,
+                None,
+                Some((S, 1, 49)),
                 None,
             ]
         ),
@@ -193,10 +200,17 @@ fn eval_seq_mix_application() {
     let node = tree.root_node().named_child(0).unwrap();
     let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
 
+    const K: f32 = 0.015607226;
+    assert_eq!(gentle_sine(100.).nth(15).unwrap(), K);
+    const S: f32 = 0.030614676;
+    assert_eq!(gentle_sine(200.).nth(15).unwrap(), S);
+    const X: f32 = 0.0015706955;
+    assert_eq!(gentle_sine(10.).nth(15).unwrap(), X);
+
     let mut actual = vec![];
     let mut g_beat = 0;
     while g_beat < 16 {
-        let Ok(Value::Play(_, key_hits)) = eval(
+        let Ok(Value::PlaySources(mut plays)) = eval(
             node,
             doc_body,
             &g_beat,
@@ -205,15 +219,14 @@ fn eval_seq_mix_application() {
         ) else {
             panic! {"should evaluate to Play value"}
         };
-        let hit1 = key_hits
-            .front()
-            .map(|h| (h.key, h.duration.get(), h.document_range.start_point.column));
-        let hit2 = key_hits
-            .iter()
-            .nth(1)
-            .map(|h| (h.key, h.duration.get(), h.document_range.start_point.column));
-        if let Some((key1, _, _)) = hit1
-            && hit2.map_or(true, |(key2, _, _)| key1 < key2)
+        let hit1 = plays
+            .pop_front()
+            .map(|mut p| (p.source.nth(15).unwrap(), p.duration.get(), p.document_range.start_point.column));
+        let hit2 = plays
+            .pop_front()
+            .map(|mut p| (p.source.nth(15).unwrap(),p.duration.get(), p.document_range.start_point.column));
+        if let Some((_, _, col1)) = hit1
+            && hit2.map_or(true, |(_, _, col2)| col1 < col2)
         {
             actual.push((hit1, hit2));
         } else {
@@ -225,22 +238,22 @@ fn eval_seq_mix_application() {
         matches!(
             actual[..],
             [
-                (Some(('k', 1, 64)), Some(('x', 2, 77))),
-                (Some(('s', 1, 65)), None),
+                (Some((K, 1, 64)), Some((X, 2, 77))),
+                (Some((S, 1, 65)), None),
                 (None, None),
-                (Some(('k', 1, 67)), Some(('x', 1, 80))),
-                (Some(('x', 2, 77)), None),
+                (Some((K, 1, 67)), Some((X, 1, 80))),
+                (Some((X, 2, 77)), None),
                 (None, None),
-                (Some(('s', 1, 71)), None),
-                (Some(('x', 1, 80)), None),
-                (Some(('k', 1, 64)), Some(('x', 2, 77))),
-                (Some(('s', 1, 65)), None),
+                (Some((S, 1, 71)), None),
+                (Some((X, 1, 80)), None),
+                (Some((K, 1, 64)), Some((X, 2, 77))),
+                (Some((S, 1, 65)), None),
                 (None, None),
-                (Some(('k', 1, 67)), Some(('x', 1, 80))),
-                (Some(('x', 2, 77)), None),
+                (Some((K, 1, 67)), Some((X, 1, 80))),
+                (Some((X, 2, 77)), None),
                 (None, None),
-                (Some(('s', 1, 71)), None),
-                (Some(('x', 1, 80)), None),
+                (Some((S, 1, 71)), None),
+                (Some((X, 1, 80)), None),
             ]
         ),
         "{:?}",
@@ -250,10 +263,13 @@ fn eval_seq_mix_application() {
 
 #[test]
 fn eval_seq_application_with_playtime_error() {
-    let doc_body = "Inst { x => sine(100) } ! |x  x|xxx|";
+    let doc_body = "Inst { x => sine(10) } ! |x  x|xxx|";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
+
+    const X: f32 = 0.0015706955;
+    assert_eq!(gentle_sine(10.).nth(15).unwrap(), X);
 
     let mut actual = vec![];
     let mut g_beat = 0;
@@ -265,10 +281,10 @@ fn eval_seq_application_with_playtime_error() {
             &ValueStore::default(&mut file_manager),
             &mut vec![],
         ) {
-            Ok(Value::Play(_, key_hits)) => {
-                let hit = key_hits
-                    .front()
-                    .map(|h| Ok((h.key, h.duration.get(), h.document_range.start_point.column)));
+            Ok(Value::PlaySources(mut plays)) => {
+                let hit = plays
+                    .pop_front()
+                    .map(|mut p| Ok((p.source.nth(15).unwrap(), p.duration.get(), p.document_range.start_point.column)));
                 actual.push(hit);
             }
             Err(err) => actual.push(
@@ -284,14 +300,14 @@ fn eval_seq_application_with_playtime_error() {
         matches!(
             actual[..],
             [
-                Some(Ok(('x', 1, 27))),
+                Some(Ok((X, 1, 26))),
                 None,
                 None,
-                Some(Ok(('x', 1, 30))),
-                Some(Ok(('x', 1, 32))),
-                Some(Ok(('x', 1, 33))),
-                Some(Ok(('x', 1, 34))),
-                Some(Err(26)),
+                Some(Ok((X, 1, 29))),
+                Some(Ok((X, 1, 31))),
+                Some(Ok((X, 1, 32))),
+                Some(Ok((X, 1, 33))),
+                Some(Err(25)),
             ]
         ),
         "{:?}",
@@ -306,7 +322,7 @@ fn eval_seq_application_sustain() {
     let node = tree.root_node().named_child(0).unwrap();
     let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
 
-    let Value::Play(_, firsts) = eval(
+    let Value::PlaySources(firsts) = eval(
         node,
         doc_body,
         &0,
@@ -322,7 +338,7 @@ fn eval_seq_application_sustain() {
         28
     );
     assert_eq!(firsts.front().unwrap().duration.get(), 1);
-    let Value::Play(_, seconds) = eval(
+    let Value::PlaySources(seconds) = eval(
         node,
         doc_body,
         &2,
@@ -338,7 +354,7 @@ fn eval_seq_application_sustain() {
         30
     );
     assert_eq!(seconds.front().unwrap().duration.get(), 2);
-    let Value::Play(_, thirds) = eval(
+    let Value::PlaySources(thirds) = eval(
         node,
         doc_body,
         &4,
@@ -354,7 +370,7 @@ fn eval_seq_application_sustain() {
         33
     );
     assert_eq!(thirds.front().unwrap().duration.get(), 3);
-    let Value::Play(_, fourths) = eval(
+    let Value::PlaySources(fourths) = eval(
         node,
         doc_body,
         &8,
@@ -459,7 +475,7 @@ fn eval_sine_source() {
     ) {
         Ok(Value::Source(src)) => {
             let mut src = src;
-            let mut exp_src = SineWave::new(67.67).amplify(0.08);
+            let mut exp_src = gentle_sine(67.67);
             assert_eq!(src.nth(0).unwrap(), exp_src.nth(0).unwrap());
             assert_eq!(src.nth(1).unwrap(), exp_src.nth(1).unwrap());
             assert_eq!(src.nth(100).unwrap(), exp_src.nth(100).unwrap());
@@ -485,7 +501,7 @@ fn eval_amplify_source() {
     ) {
         Ok(Value::Source(src)) => {
             let mut src = src;
-            let mut exp_src = SineWave::new(67.67).amplify(0.08).amplify(1.06);
+            let mut exp_src = gentle_sine(67.67).amplify(1.06);
             assert_eq!(src.nth(0).unwrap(), exp_src.nth(0).unwrap());
             assert_eq!(src.nth(1).unwrap(), exp_src.nth(1).unwrap());
             assert_eq!(src.nth(689).unwrap(), exp_src.nth(689).unwrap());
@@ -510,8 +526,7 @@ fn eval_skip_secs_source() {
     ) {
         Ok(Value::Source(src)) => {
             let mut src = src;
-            let mut exp_src = SineWave::new(10.0)
-                .amplify(0.08)
+            let mut exp_src = gentle_sine(10.)
                 .skip_duration(Duration::from_secs_f32(1.06));
             assert_eq!(src.nth(0).unwrap(), exp_src.nth(0).unwrap());
             assert_eq!(src.nth(1).unwrap(), exp_src.nth(1).unwrap());
@@ -537,8 +552,7 @@ fn eval_reverb_source() {
     ) {
         Ok(Value::Source(src)) => {
             let mut src = src;
-            let mut exp_src = SineWave::new(99.98)
-                .amplify(0.08)
+            let mut exp_src = gentle_sine(99.98)
                 .reverb(Duration::from_secs_f32(0.06), 1.2);
             assert_eq!(src.nth(0).unwrap(), exp_src.nth(0).unwrap());
             assert_eq!(src.nth(1).unwrap(), exp_src.nth(1).unwrap());
@@ -564,9 +578,8 @@ fn eval_mix_source() {
     ) {
         Ok(Value::Source(src)) => {
             let mut src = src;
-            let mut exp_src = SineWave::new(678.0)
-                .amplify(0.08)
-                .mix(SineWave::new(677.0).amplify(0.08));
+            let mut exp_src = gentle_sine(678.)
+                .mix(gentle_sine(677.));
             assert_eq!(src.nth(0).unwrap(), exp_src.nth(0).unwrap());
             assert_eq!(src.nth(1).unwrap(), exp_src.nth(1).unwrap());
             assert_eq!(src.nth(489).unwrap(), exp_src.nth(489).unwrap());
@@ -591,10 +604,9 @@ fn eval_mix_source_chained() {
     ) {
         Ok(Value::Source(src)) => {
             let mut src = src;
-            let mut exp_src = SineWave::new(67.0)
-                .amplify(0.08)
-                .mix(SineWave::new(67.0).amplify(0.08))
-                .mix(SineWave::new(120.0).amplify(0.08));
+            let mut exp_src = gentle_sine(67.0)
+                .mix(gentle_sine(67.))
+                .mix(gentle_sine(120.));
             assert_eq!(src.nth(0).unwrap(), exp_src.nth(0).unwrap());
             assert_eq!(src.nth(1).unwrap(), exp_src.nth(1).unwrap());
             assert_eq!(src.nth(489).unwrap(), exp_src.nth(489).unwrap());

@@ -24,7 +24,7 @@ fn some_value(of_type: &Type) -> Value {
             }
             Value::Instrument(Instrument::new(key_source_map))
         }
-        Type::Playable => Value::Play(Instrument::new(HashMap::new()), LinkedList::new()),
+        Type::Playable => Value::PlaySources(LinkedList::new()),
         Type::Source => Value::Source(Box::new(SineWave::new(1.0))),
         Type::Float => Value::Float(1.0),
         Type::FilePath => Value::FilePath("../muma-examples/assets/kick.m4a".to_owned()), // depends on file existing!
@@ -33,7 +33,7 @@ fn some_value(of_type: &Type) -> Value {
 
 fn display_value(val: &Value) -> String {
     match val {
-        Value::Play(_, _) => "(...) ! (...)".to_owned(),
+        Value::PlaySources(_) => "(...) ! (...)".to_owned(),
         Value::SeqSlice(_) => "|...|".to_owned(),
         Value::Instrument(_) => "Inst {...}".to_owned(),
         Value::Source(_) => "some_source".to_owned(),

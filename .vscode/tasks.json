@@ -4,9 +4,9 @@
         {
             "label": "compile Rust and TypeScript",
             "type": "shell",
-            "command": "(cd tree-sitter-muma && tree-sitter generate) && (cd language-server && cargo build) && (cd extension && npm run compile)",
+            "command": "(cd tree-sitter-muma && tree-sitter generate) && (cd muma-server && cargo build) && (cd extension && npm run compile)",
             "windows": {
-                "command": "(cd tree-sitter-muma && tree-sitter generate) && (cd language-server && cargo build) && (cd ..\\extension && npm run compile)"
+                "command": "(cd tree-sitter-muma && tree-sitter generate) && (cd muma-server && cargo build) && (cd ..\\extension && npm run compile)"
             },
             "options": {
                 "cwd": "${workspaceFolder}"
