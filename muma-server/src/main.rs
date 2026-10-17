@@ -4,13 +4,13 @@ use crossbeam_channel::{Receiver, Sender};
 use crossterm::event::KeyCode;
 use crossterm::execute;
 use crossterm::terminal::{LeaveAlternateScreen, disable_raw_mode};
+use lsp_server::Connection;
 use muma_server::common::state::SyncState;
 use muma_server::common::util::bpm_in_uri;
 use muma_server::lsp::lsp::spawn_lsp;
 use muma_server::sound_engine::sound_engine::{NotifyEngine, spawn_sound_engine};
 use muma_server::tui::tui;
 use muma_server::{NotifyTUI, Settings};
-use lsp_server::Connection;
 use ratatui::DefaultTerminal;
 use std::sync::Arc;
 use std::time::Duration;
@@ -23,11 +23,18 @@ fn main() -> color_eyre::Result<()> {
 }
 
 fn app(terminal: &mut DefaultTerminal, settings: &mut Settings) -> color_eyre::Result<()> {
-    let (s, r) = crossbeam_channel::unbounded();
+    let (tui_sender, tui_receiver) = crossbeam_channel::unbounded();
+    let (lsp_sender, lsp_receiver) = crossbeam_channel::unbounded();
+    let (se_sender, se_receiver) = crossbeam_channel::unbounded();
     let (lsp_connection, _io_thread) = Connection::connect("localhost:8053")?;
-    let (_lsp_thread_handler, state, lsp_sender) = spawn_lsp(lsp_connection, s.clone());
-    let (_sound_engine_thread_handler, se_sender) =
-        spawn_sound_engine(Arc::clone(&state), settings.bpm, lsp_sender, s);
+    let (_lsp_thread_handler, state) = spawn_lsp(lsp_connection, lsp_receiver, tui_sender.clone());
+    let _sound_engine_thread_handler = spawn_sound_engine(
+        se_receiver,
+        Arc::clone(&state),
+        settings.bpm,
+        lsp_sender,
+        tui_sender,
+    );
 
     let mut playing = false;
     let mut logs = vec!["TUI: tui started".to_owned()];
@@ -41,7 +48,7 @@ fn app(terminal: &mut DefaultTerminal, settings: &mut Settings) -> color_eyre::R
             &mut playing,
             &mut logs,
             &se_sender,
-            &r,
+            &tui_receiver,
         )?;
     }
     // _io_thread.join().unwrap();
@@ -104,9 +111,11 @@ fn main_loop_body(
                 if logs.last().map(|l| *l != log_msg).unwrap_or(true) {
                     logs.push(log_msg)
                 }
-            },
+            }
             NotifyTUI::OpenedDoc(uri) => {
-                let mut s = state.write().map_err(|e| eyre!("failed to write state 1, shutting down: {}", e))?;
+                let mut s = state
+                    .write()
+                    .map_err(|e| eyre!("failed to write state 1, shutting down: {}", e))?;
                 s.active_doc_uri = Some(uri);
                 let _ = se_sender.send(NotifyEngine::UpdateActiveDoc(s.active_doc_uri.clone()));
                 if let Some(ref adu) = s.active_doc_uri {
@@ -119,7 +128,9 @@ fn main_loop_body(
             }
             NotifyTUI::ClosedDoc(uri) => {
                 {
-                    let s = state.read().map_err(|e| eyre!("failed to read state 2, shutting down: {}", e))?;
+                    let s = state
+                        .read()
+                        .map_err(|e| eyre!("failed to read state 2, shutting down: {}", e))?;
                     if s.active_doc_uri
                         .as_ref()
                         .map(|a| *a != uri)
@@ -128,7 +139,9 @@ fn main_loop_body(
                         continue;
                     }
                 }
-                let mut s = state.write().map_err(|e| eyre!("failed to write state 2, shutting down: {}", e))?;
+                let mut s = state
+                    .write()
+                    .map_err(|e| eyre!("failed to write state 2, shutting down: {}", e))?;
                 s.active_doc_uri = s.docs.iter().next().map(|(uri, _)| uri.clone());
                 let _ = se_sender.send(NotifyEngine::UpdateActiveDoc(s.active_doc_uri.clone()));
                 if let Some(ref adu) = s.active_doc_uri {

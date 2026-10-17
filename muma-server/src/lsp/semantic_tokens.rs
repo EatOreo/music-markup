@@ -29,21 +29,21 @@ pub enum TokenType {
 impl Into<String> for TokenType {
     fn into(self) -> String {
         match self {
-            TokenType::Namespace => SemanticTokenTypes::Namespace.into(),
-            TokenType::Type => SemanticTokenTypes::Type.into(),
-            TokenType::Enum => SemanticTokenTypes::Enum.into(),
-            TokenType::TypeParameter => SemanticTokenTypes::TypeParameter.into(),
-            TokenType::Parameter => SemanticTokenTypes::Parameter.into(),
-            TokenType::Variable => SemanticTokenTypes::Variable.into(),
-            TokenType::EnumMember => SemanticTokenTypes::EnumMember.into(),
-            TokenType::Method => SemanticTokenTypes::Method.into(),
-            TokenType::Macro => SemanticTokenTypes::Macro.into(),
-            TokenType::Keyword => SemanticTokenTypes::Keyword.into(),
-            TokenType::String => SemanticTokenTypes::String.into(),
-            TokenType::Number => SemanticTokenTypes::Number.into(),
-            TokenType::Regexp => SemanticTokenTypes::Regexp.into(),
-            TokenType::Decorator => SemanticTokenTypes::Decorator.into(),
-        }
+            TokenType::Namespace => SemanticTokenTypes::Namespace,
+            TokenType::Type => SemanticTokenTypes::Type,
+            TokenType::Enum => SemanticTokenTypes::Enum,
+            TokenType::TypeParameter => SemanticTokenTypes::TypeParameter,
+            TokenType::Parameter => SemanticTokenTypes::Parameter,
+            TokenType::Variable => SemanticTokenTypes::Variable,
+            TokenType::EnumMember => SemanticTokenTypes::EnumMember,
+            TokenType::Method => SemanticTokenTypes::Method,
+            TokenType::Macro => SemanticTokenTypes::Macro,
+            TokenType::Keyword => SemanticTokenTypes::Keyword,
+            TokenType::String => SemanticTokenTypes::String,
+            TokenType::Number => SemanticTokenTypes::Number,
+            TokenType::Regexp => SemanticTokenTypes::Regexp,
+            TokenType::Decorator => SemanticTokenTypes::Decorator,
+        }.into()
     }
 }
 

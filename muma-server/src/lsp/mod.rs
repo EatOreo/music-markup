@@ -5,3 +5,5 @@ pub mod lsp;
 pub mod semantic_tokens;
 pub mod completion;
 pub mod hover;
+pub mod commands;
+pub mod code_lens;

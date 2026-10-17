@@ -30,12 +30,12 @@ pub enum NotifyEngine {
 }
 
 pub fn spawn_sound_engine(
+    se_receiver: Receiver<NotifyEngine>,
     state: SyncState,
     bpm: u64,
     lsp_sender: Sender<NotifyLSP>,
     tui_sender: Sender<NotifyTUI>,
-) -> (JoinHandle<()>, Sender<NotifyEngine>) {
-    let (s, r) = crossbeam_channel::unbounded();
+) -> JoinHandle<()> {
 
     let handler = thread::spawn(move || {
         let _ = tui_sender.send(NotifyTUI::Log(
@@ -60,7 +60,7 @@ pub fn spawn_sound_engine(
         };
 
         loop {
-            match r.recv() {
+            match se_receiver.recv() {
                 Ok(NotifyEngine::Start) => {
                     let _ = tui_sender.send(NotifyTUI::Log(Module::SE, "start playing".to_owned()));
                     if play_loop(
@@ -69,7 +69,7 @@ pub fn spawn_sound_engine(
                         &sink_handle,
                         &lsp_sender,
                         &tui_sender,
-                        &r,
+                        &se_receiver,
                         &file_manager,
                         &value_store,
                     ) {
@@ -107,7 +107,7 @@ pub fn spawn_sound_engine(
         }
     });
 
-    (handler, s)
+    handler
 }
 
 fn play_loop(

@@ -1,4 +1,5 @@
 use crate::common::state::{Doc, SyncState};
+use crate::lsp::commands::Commands;
 use crate::lsp::diagnostics::publish_diagnostics;
 use crate::lsp::semantic_tokens::TokenType;
 use crate::{Module, NotifyTUI};
@@ -27,9 +28,9 @@ pub struct MumaParser {
 
 pub fn spawn_lsp(
     lsp_connection: Connection,
+    lsp_receiver: Receiver<NotifyLSP>,
     tui_sender: Sender<NotifyTUI>,
-) -> (JoinHandle<()>, SyncState, Sender<NotifyLSP>) {
-    let (s, r) = crossbeam_channel::unbounded();
+) -> (JoinHandle<()>, SyncState) {
     let docs: HashMap<Uri, Doc> = HashMap::new();
     let language: Language = tree_sitter_muma::LANGUAGE.into();
     let mut parser = Parser::new();
@@ -59,7 +60,7 @@ pub fn spawn_lsp(
         semantic_tokens_provider: Some(lsp_types::SemanticTokensProvider::SemanticTokensOptions(
             lsp_types::SemanticTokensOptions {
                 legend: lsp_types::SemanticTokensLegend {
-                    token_types: TokenType::iter().map(|t| t.into()).collect(),
+                    token_types: TokenType::iter().map(TokenType::into).collect(),
                     token_modifiers: vec![],
                 },
                 range: None,
@@ -68,10 +69,18 @@ pub fn spawn_lsp(
             },
         )),
         completion_provider: Some(lsp_types::CompletionOptions {
-            trigger_characters: Some(vec![".".to_owned(), "@".to_owned(), "/".to_owned()]),
+            trigger_characters: Some([".", "@", "/"].map(|s| s.to_owned()).to_vec()),
             all_commit_characters: None,
             resolve_provider: None,
             completion_item: None,
+            work_done_progress_options: WorkDoneProgressOptions::new(None),
+        }),
+        execute_command_provider: Some(lsp_types::ExecuteCommandOptions {
+            commands: Commands::iter().map(Commands::into).collect(),
+            work_done_progress_options: WorkDoneProgressOptions::new(None),
+        }),
+        code_lens_provider: Some(lsp_types::CodeLensOptions {
+            resolve_provider: Some(true),
             work_done_progress_options: WorkDoneProgressOptions::new(None),
         }),
         ..Default::default()
@@ -92,7 +101,7 @@ pub fn spawn_lsp(
         // let _init: InitializeParams = serde_json::from_value(init_params).unwrap();
         loop {
             match lsp_loop(
-                &r,
+                &lsp_receiver,
                 &lsp_connection,
                 &mut muma_parser,
                 &lsp_sync_state,
@@ -117,7 +126,7 @@ pub fn spawn_lsp(
             }
         }
     });
-    (lsp_main_loop_handler, sync_state, s)
+    (lsp_main_loop_handler, sync_state)
 }
 
 fn lsp_loop(
@@ -148,8 +157,8 @@ fn lsp_loop(
                             return Ok(true)
                         }
                         let state = sync_state.read().map_err(|e| eyre!("sync state lock is poisoned! tried to read: {}", e))?;
-                        let response = handle_request(&req, &state, muma_parser)?;
-                        lsp_connection.sender.send(response)?
+                        let response = handle_request(req, &state, muma_parser, &tui_sender)?;
+                        lsp_connection.sender.send(Message::Response(response))?
                     }
                     Message::Response(_) => (),
             }
