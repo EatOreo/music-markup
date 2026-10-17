@@ -1,7 +1,7 @@
 use crate::common::node_error::NodeError;
 use crate::language::language::{Beat, NodeWrap, Term};
 use crate::node_err;
-use crate::sound_engine::instrument::{NodeInstrument, SourceBox};
+use crate::sound_engine::instrument::{Instrument, SourceBox};
 use crate::sound_engine::value_store::ValueStore;
 use std::collections::HashMap;
 use std::{collections::LinkedList, num::NonZero};
@@ -10,9 +10,9 @@ use tree_sitter::Range;
 
 #[derive(Clone)]
 pub enum Value {
-    Play(NodeInstrument, LinkedList<KeyHit>),
+    Play(Instrument, LinkedList<KeyHit>),
     SeqSlice(LinkedList<KeyHit>), // the slice of a sequence which is playing at the global beat
-    Instrument(NodeInstrument),
+    Instrument(Instrument),
     Source(SourceBox),
     Float(f32),
     FilePath(String),
@@ -144,7 +144,7 @@ pub fn eval<'a>(
                     }
                 }
             }
-            Ok(Value::Instrument(NodeInstrument::new(key_source_map)))
+            Ok(Value::Instrument(Instrument::new(key_source_map)))
         }
         Term::SeqApp(seq_app) => {
             match (

@@ -7,7 +7,7 @@ use muma_server::{
         type_context::TypeContext,
         type_system::Type,
     }, sound_engine::{
-        file_manager::FileManagerCore, instrument::{NodeInstrument, SourceBox}, semantics::Value, value_store::ValueStore,
+        file_manager::FileManagerCore, instrument::{Instrument, SourceBox}, semantics::Value, value_store::ValueStore,
     },
 };
 use lsp_types::Uri;
@@ -22,9 +22,9 @@ fn some_value(of_type: &Type) -> Value {
             for k in keys {
                 key_source_map.insert(*k, Box::new(SineWave::new(1.0)));
             }
-            Value::Instrument(NodeInstrument::new(key_source_map))
+            Value::Instrument(Instrument::new(key_source_map))
         }
-        Type::Playable => Value::Play(NodeInstrument::new(HashMap::new()), LinkedList::new()),
+        Type::Playable => Value::Play(Instrument::new(HashMap::new()), LinkedList::new()),
         Type::Source => Value::Source(Box::new(SineWave::new(1.0))),
         Type::Float => Value::Float(1.0),
         Type::FilePath => Value::FilePath("../muma-examples/assets/kick.m4a".to_owned()), // depends on file existing!

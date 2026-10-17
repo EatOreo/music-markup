@@ -28,13 +28,13 @@ impl Source for Box<dyn CloneSource> {
 }
 
 #[derive(Clone)]
-pub struct NodeInstrument {
+pub struct Instrument {
     key_source_map: HashMap<char, SourceBox>,
 }
 
-impl<'a> NodeInstrument {
+impl<'a> Instrument {
     pub fn new(key_source_map: HashMap<char, SourceBox>) -> Self {
-        NodeInstrument { key_source_map }
+        Instrument { key_source_map }
     }
 
     pub fn play_key(&self, key: &char) -> SourceBox {
