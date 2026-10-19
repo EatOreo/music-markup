@@ -105,7 +105,7 @@ impl ValueStore {
                         let Some(Value::FilePath(relative_to, path)) = args.get(0) else {
                             return Err(FunError::ArgErr);
                         };
-                        let files = file_manager.read().map_err(|e| FunError::MsgErr(e.to_string()))?;
+                        let mut files = file_manager.lock().map_err(|e| FunError::MsgErr(e.to_string()))?;
                         let src = files.load_source(relative_to, path).map_err(|e| FunError::MsgErr(e.to_string()))?;
                         return Ok(Value::Source(Box::new(Buffered::clone(&src))));
                     })

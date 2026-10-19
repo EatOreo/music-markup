@@ -6,24 +6,24 @@ use std::{
     fs::File,
     io::BufReader,
     path::{Path, PathBuf},
-    sync::{Arc, Mutex, RwLock},
+    sync::{Arc, Mutex},
 };
 
 pub type BufferedFile = Buffered<Decoder<BufReader<File>>>;
-pub type FileManager = Arc<RwLock<FileManagerCore>>;
+pub type FileManager = Arc<Mutex<FileManagerCore>>;
 
 pub struct FileManagerCore {
-    buffered_file_cache: Mutex<HashMap<PathBuf, BufferedFile>>,
+    buffered_file_cache: HashMap<PathBuf, BufferedFile>,
 }
 impl FileManagerCore {
     pub fn new() -> Self {
         FileManagerCore {
-            buffered_file_cache: Mutex::new(HashMap::new()),
+            buffered_file_cache: HashMap::new(),
         }
     }
     
     pub fn load_source(
-        &self,
+        &mut self,
         relative_to_uri: &Uri,
         source_path: &str,
     ) -> color_eyre::Result<BufferedFile> {
@@ -39,12 +39,7 @@ impl FileManagerCore {
             })?;
         let path = relative_to.join(Path::new(&source_path));
 
-        let mut cache = self
-            .buffered_file_cache
-            .lock()
-            .map_err(|e| eyre!("buffered_file_cache poison error{}", e))?;
-
-        let src = if let Some(source) = cache.get(&path) {
+        let src = if let Some(source) = self.buffered_file_cache.get(&path) {
             Buffered::clone(source)
         } else {
             let file = match File::open(&path) {
@@ -55,7 +50,7 @@ impl FileManagerCore {
                 Ok(source) => source.buffered(),
                 Err(err) => return Err(eyre!("{:#?}, {}", path, err)),
             };
-            cache.insert(path.to_owned(), Buffered::clone(&source));
+            self.buffered_file_cache.insert(path.to_owned(), Buffered::clone(&source));
             source
         };
         Ok(src)

@@ -17,7 +17,7 @@ use ratatui::DefaultTerminal;
 use rodio::{MixerDeviceSink, Player, Source};
 use std::collections::HashMap;
 use std::io::stdout;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
 
@@ -38,7 +38,7 @@ fn app(terminal: &mut DefaultTerminal, settings: &mut Settings) -> color_eyre::R
                 | KeyboardEnhancementFlags::REPORT_ALL_KEYS_AS_ESCAPE_CODES
         )
     )?;
-    let file_manager = Arc::new(RwLock::new(FileManagerCore::new()));
+    let file_manager = Arc::new(Mutex::new(FileManagerCore::new()));
     let (tui_sender, tui_receiver) = crossbeam_channel::unbounded();
     let (lsp_sender, lsp_receiver) = crossbeam_channel::unbounded();
     let (se_sender, se_receiver) = crossbeam_channel::unbounded();
