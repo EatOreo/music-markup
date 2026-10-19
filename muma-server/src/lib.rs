@@ -1,5 +1,7 @@
 use lsp_types::Uri;
 use clap::Parser;
+
+use crate::sound_engine::instrument::Instrument;
 pub mod common;
 pub mod language;
 pub mod lsp;
@@ -18,6 +20,7 @@ pub enum NotifyTUI {
     OpenedDoc(Uri),
     ClosedDoc(Uri),
     StoppedPlaying,
+    PlayInstrument(Instrument)
 }
 
 #[derive(Debug)]

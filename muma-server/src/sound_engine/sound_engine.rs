@@ -16,6 +16,7 @@ use std::{
     cell::RefCell,
     num::NonZero,
     rc::Rc,
+    sync::Arc,
     thread::{self, JoinHandle},
     time::Duration,
     vec,
@@ -35,8 +36,24 @@ pub fn spawn_sound_engine(
     bpm: u64,
     lsp_sender: Sender<NotifyLSP>,
     tui_sender: Sender<NotifyTUI>,
-) -> JoinHandle<()> {
-
+) -> color_eyre::Result<(JoinHandle<()>, Arc<MixerDeviceSink>)> {
+    let sink_handle = match rodio::DeviceSinkBuilder::from_default_device().and_then(|b| {
+        b.with_buffer_size(rodio::cpal::BufferSize::Fixed(512))
+            .open_stream()
+    }) {
+        Ok(mut sink_handle) => {
+            sink_handle.log_on_drop(false);
+            Arc::new(sink_handle)
+        }
+        Err(err) => {
+            let _ = tui_sender.send(NotifyTUI::Log(
+                Module::SE,
+                format!("ERROR opening default audio stream: {}", err),
+            ));
+            return Err(err.into());
+        }
+    };
+    let sink = Arc::clone(&sink_handle);
     let handler = thread::spawn(move || {
         let _ = tui_sender.send(NotifyTUI::Log(
             Module::SE,
@@ -45,19 +62,6 @@ pub fn spawn_sound_engine(
         let mut bpm = bpm;
         let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
         let value_store = ValueStore::default(&mut file_manager);
-        let sink_handle = match rodio::DeviceSinkBuilder::open_default_sink() {
-            Ok(mut sink_handle) => {
-                sink_handle.log_on_drop(false);
-                sink_handle
-            }
-            Err(err) => {
-                let _ = tui_sender.send(NotifyTUI::Log(
-                    Module::SE,
-                    format!("ERROR opening default audio stream: {}", err),
-                ));
-                return;
-            }
-        };
 
         loop {
             match se_receiver.recv() {
@@ -66,7 +70,7 @@ pub fn spawn_sound_engine(
                     if play_loop(
                         &state,
                         &mut bpm,
-                        &sink_handle,
+                        &sink,
                         &lsp_sender,
                         &tui_sender,
                         &se_receiver,
@@ -106,14 +110,13 @@ pub fn spawn_sound_engine(
             }
         }
     });
-
-    handler
+    Ok((handler, sink_handle))
 }
 
 fn play_loop(
     state: &SyncState,
     bpm: &mut u64,
-    sink_handle: &MixerDeviceSink,
+    sink_handle: &Arc<MixerDeviceSink>,
     lsp_sender: &Sender<NotifyLSP>,
     tui_sender: &Sender<NotifyTUI>,
     r: &Receiver<NotifyEngine>,
@@ -142,7 +145,10 @@ fn play_loop(
         Err(err) => {
             let _ = tui_sender.send(NotifyTUI::Log(
                 Module::SE,
-                format!("failed to read synced state at loop start, shutting down sound engine: {}", err),
+                format!(
+                    "failed to read synced state at loop start, shutting down sound engine: {}",
+                    err
+                ),
             ));
             return true;
         }
