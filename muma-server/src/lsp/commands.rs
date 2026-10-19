@@ -1,9 +1,8 @@
-use std::cell::RefCell;
-use std::rc::Rc;
+use std::sync::Arc;
 use crate::NotifyTUI;
+use crate::common::file_manager::FileManager;
 use crate::common::state::ServerState;
 use crate::common::util::position_to_point;
-use crate::sound_engine::file_manager::FileManagerCore;
 use crate::sound_engine::semantics::Value;
 use crate::sound_engine::semantics::eval;
 use crate::sound_engine::value_store::ValueStore;
@@ -22,6 +21,7 @@ pub enum Commands {
 pub fn execute_command(
     server_state: &ServerState,
     params: ExecuteCommandParams,
+    file_manager: &FileManager,
     tui_sender: &Sender<NotifyTUI>,
 ) -> color_eyre::Result<()> {
     // TODO: returning an error crashes the whole server, it should just log
@@ -50,13 +50,13 @@ pub fn execute_command(
                 .root_node()
                 .descendant_for_point_range(point, point)
                 .ok_or_else(|| eyre!("nothing at position {}", point))?;
-            // TODO: get the actual shared filemanager
             if let Ok(Value::Instrument(inst)) = eval(
                 play_node,
                 &doc.body,
                 &0,
-                &ValueStore::default(&Rc::new(RefCell::new(FileManagerCore::new()))),
+                &ValueStore::default(&Arc::clone(file_manager)),
                 &mut vec![],
+                &uri
             ) {
                 let _ = tui_sender.send(NotifyTUI::PlayInstrument(inst));
             } else {
@@ -90,7 +90,7 @@ impl TryFrom<&str> for Commands {
 
 #[test]
 fn command_to_and_from_string_correct() {
-    for c in Commands::iter() {
+    for c in <Commands as strum::IntoEnumIterator>::iter() {
         let str_rep: String = c.into();
         let back_to_c = Commands::try_from(str_rep.as_str()).unwrap();
         assert_eq!(back_to_c, c);

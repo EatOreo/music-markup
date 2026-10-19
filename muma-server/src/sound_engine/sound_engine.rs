@@ -1,21 +1,20 @@
 use crate::{
     Module, NotifyTUI,
-    common::state::SyncState,
+    common::{
+        file_manager::FileManager,
+        state::SyncState,
+    },
     lsp::lsp::NotifyLSP,
     sound_engine::{
-        file_manager::{FileManager, FileManagerCore},
         se_diagnostics::SeDiagnostics,
         semantics::{Value, eval},
         value_store::ValueStore,
     },
 };
 use crossbeam_channel::{Receiver, Sender};
-use lsp_types::Uri;
 use rodio::{MixerDeviceSink, Source, source::Zero};
 use std::{
-    cell::RefCell,
     num::NonZero,
-    rc::Rc,
     sync::Arc,
     thread::{self, JoinHandle},
     time::Duration,
@@ -27,12 +26,12 @@ pub enum NotifyEngine {
     Stop,
     Shutdown,
     BPM(u64),
-    UpdateActiveDoc(Option<Uri>),
 }
 
 pub fn spawn_sound_engine(
     se_receiver: Receiver<NotifyEngine>,
     state: SyncState,
+    file_manager: FileManager,
     bpm: u64,
     lsp_sender: Sender<NotifyLSP>,
     tui_sender: Sender<NotifyTUI>,
@@ -60,8 +59,7 @@ pub fn spawn_sound_engine(
             "sound engine spawned".to_owned(),
         ));
         let mut bpm = bpm;
-        let mut file_manager = Rc::new(RefCell::new(FileManagerCore::new()));
-        let value_store = ValueStore::default(&mut file_manager);
+        let value_store = ValueStore::default(&file_manager);
 
         loop {
             match se_receiver.recv() {
@@ -74,7 +72,6 @@ pub fn spawn_sound_engine(
                         &lsp_sender,
                         &tui_sender,
                         &se_receiver,
-                        &file_manager,
                         &value_store,
                     ) {
                         let _ =
@@ -93,17 +90,6 @@ pub fn spawn_sound_engine(
                     bpm = new_bpm;
                     let _ = tui_sender.send(NotifyTUI::Log(Module::SE, format!("BPM {}", bpm)));
                 }
-                Ok(NotifyEngine::UpdateActiveDoc(uri)) => {
-                    let mut fm = file_manager.borrow_mut();
-                    fm.update_active_doc(uri.as_ref());
-                    let _ = tui_sender.send(NotifyTUI::Log(
-                        Module::SE,
-                        format!(
-                            "file manager relative_to_path {:?}",
-                            fm.get_relative_to_path()
-                        ),
-                    ));
-                }
                 Err(err) => {
                     let _ = tui_sender.send(NotifyTUI::Log(Module::SE, err.to_string()));
                 }
@@ -120,7 +106,6 @@ fn play_loop(
     lsp_sender: &Sender<NotifyLSP>,
     tui_sender: &Sender<NotifyTUI>,
     r: &Receiver<NotifyEngine>,
-    file_manager: &FileManager,
     value_store: &ValueStore,
 ) -> bool {
     // unwraps below never panic since Nonzero arguments are constants and not 0
@@ -182,7 +167,7 @@ fn play_loop(
                     return false;
                 }
                 let mut warnings = vec![];
-                match eval(root, &doc.body, &g_beat, &value_store, &mut warnings) {
+                match eval(root, &doc.body, &g_beat, &value_store, &mut warnings, &active_doc_uri) {
                     Ok(Value::PlaySources(plays)) => {
                         for p in plays {
                             // schedule sound
@@ -244,18 +229,6 @@ fn play_loop(
                 NotifyEngine::BPM(new_bpm) => {
                     *bpm = new_bpm;
                     let _ = tui_sender.send(NotifyTUI::Log(Module::SE, format!("BPM {}", *bpm)));
-                }
-                NotifyEngine::UpdateActiveDoc(uri) => {
-                    let mut fm = file_manager.borrow_mut();
-                    fm.update_active_doc(uri.as_ref());
-                    let _ = tui_sender.send(NotifyTUI::Log(
-                        Module::SE,
-                        format!(
-                            "file manager relative_to_path {:?}",
-                            fm.get_relative_to_path()
-                        ),
-                    ));
-                    return false;
                 }
             }
         }

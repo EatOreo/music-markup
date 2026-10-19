@@ -1,3 +1,4 @@
+use crate::common::file_manager::FileManager;
 use crate::common::state::{Doc, SyncState};
 use crate::lsp::commands::Commands;
 use crate::lsp::diagnostics::publish_diagnostics;
@@ -30,6 +31,7 @@ pub fn spawn_lsp(
     lsp_connection: Connection,
     lsp_receiver: Receiver<NotifyLSP>,
     tui_sender: Sender<NotifyTUI>,
+    file_manager: FileManager
 ) -> (JoinHandle<()>, SyncState) {
     let docs: HashMap<Uri, Doc> = HashMap::new();
     let language: Language = tree_sitter_muma::LANGUAGE.into();
@@ -105,6 +107,7 @@ pub fn spawn_lsp(
                 &lsp_connection,
                 &mut muma_parser,
                 &lsp_sync_state,
+                &file_manager,
                 &tui_sender,
                 &mut diagnostics,
             ) {
@@ -134,6 +137,7 @@ fn lsp_loop(
     lsp_connection: &Connection,
     muma_parser: &mut MumaParser,
     sync_state: &SyncState,
+    file_manager: &FileManager,
     tui_sender: &Sender<NotifyTUI>,
     diagnostics: &mut HashMap<Uri, Vec<Diagnostic>>,
 ) -> color_eyre::Result<bool> {
@@ -157,7 +161,7 @@ fn lsp_loop(
                             return Ok(true)
                         }
                         let state = sync_state.read().map_err(|e| eyre!("sync state lock is poisoned! tried to read: {}", e))?;
-                        let response = handle_request(req, &state, muma_parser, &tui_sender)?;
+                        let response = handle_request(req, &state, &file_manager, muma_parser, &tui_sender)?;
                         lsp_connection.sender.send(Message::Response(response))?
                     }
                     Message::Response(_) => (),

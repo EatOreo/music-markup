@@ -5,6 +5,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyboardEnhancementFlags, PushKeyboard
 use crossterm::execute;
 use crossterm::terminal::{LeaveAlternateScreen, disable_raw_mode};
 use lsp_server::Connection;
+use muma_server::common::file_manager::FileManagerCore;
 use muma_server::common::state::SyncState;
 use muma_server::common::util::bpm_in_uri;
 use muma_server::lsp::lsp::spawn_lsp;
@@ -16,7 +17,7 @@ use ratatui::DefaultTerminal;
 use rodio::{MixerDeviceSink, Player, Source};
 use std::collections::HashMap;
 use std::io::stdout;
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
 use std::thread;
 use std::time::Duration;
 
@@ -37,14 +38,21 @@ fn app(terminal: &mut DefaultTerminal, settings: &mut Settings) -> color_eyre::R
                 | KeyboardEnhancementFlags::REPORT_ALL_KEYS_AS_ESCAPE_CODES
         )
     )?;
+    let file_manager = Arc::new(RwLock::new(FileManagerCore::new()));
     let (tui_sender, tui_receiver) = crossbeam_channel::unbounded();
     let (lsp_sender, lsp_receiver) = crossbeam_channel::unbounded();
     let (se_sender, se_receiver) = crossbeam_channel::unbounded();
     let (lsp_connection, _io_thread) = Connection::connect("localhost:8053")?;
-    let (_lsp_thread_handler, state) = spawn_lsp(lsp_connection, lsp_receiver, tui_sender.clone());
+    let (_lsp_thread_handler, state) = spawn_lsp(
+        lsp_connection,
+        lsp_receiver,
+        tui_sender.clone(),
+        Arc::clone(&file_manager),
+    );
     let (_sound_engine_thread_handler, sink_handle) = spawn_sound_engine(
         se_receiver,
         Arc::clone(&state),
+        file_manager,
         settings.bpm,
         lsp_sender,
         tui_sender.clone(),
@@ -62,8 +70,7 @@ fn app(terminal: &mut DefaultTerminal, settings: &mut Settings) -> color_eyre::R
         }
     });
 
-    let mut players = HashMap::new();
-    let mut play_instrument = None;
+    let mut playing_instrument = None;
     loop {
         let _ = main_loop_body(
             &state,
@@ -75,8 +82,7 @@ fn app(terminal: &mut DefaultTerminal, settings: &mut Settings) -> color_eyre::R
             &se_sender,
             &tui_receiver,
             &sink_handle,
-            &mut players,
-            &mut play_instrument,
+            &mut playing_instrument,
         )?;
     }
     // _io_thread.join().unwrap();
@@ -92,8 +98,7 @@ fn main_loop_body(
     se_sender: &Sender<NotifyEngine>,
     tui_receiver: &Receiver<NotifyTUI>,
     sink_handle: &Arc<MixerDeviceSink>,
-    players: &mut HashMap<char, Player>,
-    instrument: &mut Option<Instrument>,
+    playing_instrument: &mut Option<(Instrument, HashMap<char, Player>)>,
 ) -> color_eyre::Result<()> {
     {
         let state = state
@@ -104,11 +109,12 @@ fn main_loop_body(
     select! {
         recv(key_events) -> key_result => {
             let key = key_result?;
-            if let Some(inst) = instrument {
+            // TODO: an enum representing ui state
+            // hijack key event if we are playing an instrument
+            if let Some((inst, players)) = playing_instrument {
                 match key.code {
                     KeyCode::Esc => {
-                        *instrument = None;
-                        players.drain();
+                        *playing_instrument = None;
                         logs.push(
                             "stopped playing instrument".to_owned()
                         );
@@ -176,11 +182,11 @@ fn main_loop_body(
                     }
                 }
                 NotifyTUI::OpenedDoc(uri) => {
+                    let _ = se_sender.send(NotifyEngine::Stop);
                     let mut s = state
                         .write()
                         .map_err(|e| eyre!("failed to write state 1, shutting down: {}", e))?;
                     s.active_doc_uri = Some(uri);
-                    let _ = se_sender.send(NotifyEngine::UpdateActiveDoc(s.active_doc_uri.clone()));
                     if let Some(ref adu) = s.active_doc_uri {
                         logs.push(format!("TUI: new active doc: {:?}", adu.path()));
                     }
@@ -202,11 +208,11 @@ fn main_loop_body(
                             return Ok(());
                         }
                     }
+                    let _ = se_sender.send(NotifyEngine::Stop);
                     let mut s = state
                         .write()
                         .map_err(|e| eyre!("failed to write state 2, shutting down: {}", e))?;
                     s.active_doc_uri = s.docs.iter().next().map(|(uri, _)| uri.clone());
-                    let _ = se_sender.send(NotifyEngine::UpdateActiveDoc(s.active_doc_uri.clone()));
                     if let Some(ref adu) = s.active_doc_uri {
                         logs.push(format!("TUI: new active doc: {:?}", adu.path()));
                     }
@@ -218,7 +224,7 @@ fn main_loop_body(
                 NotifyTUI::StoppedPlaying => *playing = false,
                 NotifyTUI::PlayInstrument(inst) => {
                     logs.push("started playing instrument".to_owned());
-                    *instrument = Some(inst);
+                    *playing_instrument = Some((inst, HashMap::new()));
                 }
             }
         }

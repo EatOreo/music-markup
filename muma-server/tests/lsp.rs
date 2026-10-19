@@ -14,11 +14,10 @@ use lsp_types::{
     WorkDoneProgressParams,
 };
 use muma_server::{
-    common::state::Doc,
-    lsp::{completion::compute_completions, hover::compute_hover, lsp::spawn_lsp},
+    common::{file_manager::FileManagerCore, state::Doc}, lsp::{completion::compute_completions, hover::compute_hover, lsp::spawn_lsp},
 };
 use serde_json::Value;
-use std::{thread, time::Duration};
+use std::{sync::{Arc, RwLock}, thread, time::Duration};
 
 #[test]
 fn hover_all() {
@@ -135,7 +134,8 @@ fn lsp_integration() {
         let (tui_sender, _tui_receiver) = crossbeam_channel::unbounded();
         let (lsp_sender, lsp_receiver) = crossbeam_channel::unbounded();
         let (server_conn, client_conn) = Connection::memory();
-        let (lsp_thread_handler, _state) = spawn_lsp(server_conn, lsp_receiver, tui_sender.clone());
+        let file_manager = Arc::new(RwLock::new(FileManagerCore::new()));
+        let (lsp_thread_handler, _state) = spawn_lsp(server_conn, lsp_receiver, tui_sender.clone(), file_manager);
 
         // initialize LSP
         client_conn

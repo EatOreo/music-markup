@@ -1,13 +1,14 @@
 use crate::{
     language::standard_library::{StdLibExtensions, StdLibFunctions},
-    sound_engine::{file_manager::FileManager, semantics::Value},
+    common::file_manager::FileManager,
+    sound_engine::semantics::Value
 };
 use rodio::{
     Source,
     source::{Buffered, SineWave, TriangleWave},
 };
 use rpds::HashTrieMap;
-use std::{fmt::{Display}, rc::Rc, time::Duration};
+use std::{fmt::Display, sync::Arc, time::Duration};
 use strum::IntoEnumIterator;
 
 #[derive(Debug)]
@@ -99,13 +100,13 @@ impl ValueStore {
         for fun in StdLibFunctions::iter() {
             let fun_value: FunctionValue = match fun {
                 StdLibFunctions::SourceFromFile => {
-                    let file_manager = Rc::clone(file_manager);
+                    let file_manager = Arc::clone(file_manager);
                     Box::new(move |args| {
-                        let Some(Value::FilePath(path)) = args.get(0) else {
+                        let Some(Value::FilePath(relative_to, path)) = args.get(0) else {
                             return Err(FunError::ArgErr);
                         };
-                        let mut files = file_manager.borrow_mut();
-                        let src = files.load_source(path).map_err(|e| FunError::MsgErr(e.to_string()))?;
+                        let files = file_manager.read().map_err(|e| FunError::MsgErr(e.to_string()))?;
+                        let src = files.load_source(relative_to, path).map_err(|e| FunError::MsgErr(e.to_string()))?;
                         return Ok(Value::Source(Box::new(Buffered::clone(&src))));
                     })
                 }

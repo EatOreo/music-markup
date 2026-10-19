@@ -5,6 +5,7 @@ use crate::sound_engine::instrument::{Instrument, SourceBox};
 use crate::sound_engine::value_store::ValueStore;
 use std::collections::HashMap;
 use std::{collections::LinkedList, num::NonZero};
+use lsp_types::Uri;
 use tree_sitter::Node;
 use tree_sitter::Range;
 
@@ -15,7 +16,7 @@ pub enum Value {
     Instrument(Instrument),
     Source(SourceBox),
     Float(f32),
-    FilePath(String),
+    FilePath(Uri, String),
 }
 
 #[derive(Clone)]
@@ -43,6 +44,7 @@ pub fn eval<'a>(
     g_beat: &u32,
     value_store: &ValueStore,
     warnings: &mut Vec<(Node<'a>, String)>,
+    source_file_uri: &Uri
 ) -> Result<Value, NodeError<'a>> {
     match Term::try_from(node)? {
         Term::Sequence(seq) => {
@@ -104,7 +106,7 @@ pub fn eval<'a>(
                 // we just skip it and add the error as a warning, returning an sequence mix missing that sequence
                 if let Err(err) = (|| {
                     let Value::SeqSlice(mut _key_hits) =
-                        eval(s, doc_body, g_beat, value_store, warnings)?
+                        eval(s, doc_body, g_beat, value_store, warnings, source_file_uri)?
                     else {
                         return Err(node_err!(
                             s,
@@ -130,7 +132,7 @@ pub fn eval<'a>(
                     let key = k.key(doc_body)?;
                     let source = k.source()?;
                     if let Value::Source(source) =
-                        eval(source, doc_body, g_beat, value_store, warnings)?
+                        eval(source, doc_body, g_beat, value_store, warnings, source_file_uri)?
                     {
                         match key_source_map.entry(key) {
                             std::collections::hash_map::Entry::Occupied(_) => {
@@ -156,8 +158,8 @@ pub fn eval<'a>(
         }
         Term::SeqApp(seq_app) => {
             match (
-                eval(seq_app.left()?, doc_body, g_beat, value_store, warnings)?,
-                eval(seq_app.right()?, doc_body, g_beat, value_store, warnings)?,
+                eval(seq_app.left()?, doc_body, g_beat, value_store, warnings, source_file_uri)?,
+                eval(seq_app.right()?, doc_body, g_beat, value_store, warnings, source_file_uri)?,
             ) {
                 (Value::Instrument(inst), Value::SeqSlice(key_hits)) => {
                     Ok(Value::PlaySources(key_hits.into_iter().map(|h| Play {
@@ -172,10 +174,10 @@ pub fn eval<'a>(
         Term::Float(float) => Ok(Value::Float(float.value(doc_body)?)),
         Term::FilePath(file_path) => {
             let path = file_path.path(doc_body)?;
-            Ok(Value::FilePath(path.to_owned()))
+            Ok(Value::FilePath(source_file_uri.clone(), path.to_owned()))
         }
         Term::ExtApp(ext_app) => {
-            let caller_value = eval(ext_app.caller()?, doc_body, g_beat, value_store, warnings)?;
+            let caller_value = eval(ext_app.caller()?, doc_body, g_beat, value_store, warnings, source_file_uri)?;
             match ext_app.name().and_then(|name_node| {
                 let name = name_node.value(doc_body);
                 let ext = value_store
@@ -184,7 +186,7 @@ pub fn eval<'a>(
                 let mut arg_values = vec![];
                 if let Some(args) = ext_app.args() {
                     for arg in args.all() {
-                        let arg_value = eval(arg, doc_body, g_beat, value_store, warnings)?;
+                        let arg_value = eval(arg, doc_body, g_beat, value_store, warnings, source_file_uri)?;
                         arg_values.push(arg_value);
                     }
                 }
@@ -213,7 +215,7 @@ pub fn eval<'a>(
             let mut arg_values = vec![];
             if let Some(args) = fun_app.args() {
                 for arg in args.all() {
-                    let arg_value = eval(arg, doc_body, g_beat, value_store, warnings)?;
+                    let arg_value = eval(arg, doc_body, g_beat, value_store, warnings, source_file_uri)?;
                     arg_values.push(arg_value);
                 }
             }

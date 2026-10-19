@@ -1,20 +1,28 @@
-use std::{
-    cell::RefCell, collections::{HashMap, LinkedList}, path::PathBuf, rc::Rc,
-};
+use lsp_types::Uri;
 use muma_server::{
+    common::file_manager::FileManagerCore,
     language::{
         standard_library::{StdLibExtensions, StdLibFunctions},
         type_context::TypeContext,
         type_system::Type,
-    }, sound_engine::{
-        file_manager::FileManagerCore, instrument::{Instrument, SourceBox}, semantics::Value, value_store::ValueStore,
+    },
+    sound_engine::{
+        instrument::{Instrument, SourceBox},
+        semantics::Value,
+        value_store::ValueStore,
     },
 };
-use lsp_types::Uri;
 use rodio::source::SineWave;
+use std::{
+    collections::{HashMap, LinkedList},
+    path::PathBuf,
+    sync::{Arc, RwLock},
+};
 use strum::IntoEnumIterator;
 
 fn some_value(of_type: &Type) -> Value {
+    let project_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let test_source_muma_uri = Uri::from_file_path(project_root.join("test.muma")).unwrap();
     match of_type {
         Type::Sequence(_, _) => Value::SeqSlice(LinkedList::new()),
         Type::Instrument(keys) => {
@@ -27,7 +35,10 @@ fn some_value(of_type: &Type) -> Value {
         Type::Playable => Value::PlaySources(LinkedList::new()),
         Type::Source => Value::Source(Box::new(SineWave::new(1.0))),
         Type::Float => Value::Float(1.0),
-        Type::FilePath => Value::FilePath("../muma-examples/assets/kick.m4a".to_owned()), // depends on file existing!
+        Type::FilePath => Value::FilePath(
+            test_source_muma_uri,
+            "../muma-examples/assets/kick.m4a".to_owned(),
+        ), // depends on file existing!
     }
 }
 
@@ -38,7 +49,7 @@ fn display_value(val: &Value) -> String {
         Value::Instrument(_) => "Inst {...}".to_owned(),
         Value::Source(_) => "some_source".to_owned(),
         Value::Float(f) => f.to_string(),
-        Value::FilePath(fp) => fp.to_owned(),
+        Value::FilePath(src, fp) => format!("{}/../{}", src, fp),
     }
 }
 
@@ -54,7 +65,7 @@ fn display_args(args: Vec<Value>) -> String {
 #[test]
 fn default_value_store_matches_type_context_extensions() {
     let type_context = TypeContext::default();
-    let value_store = ValueStore::default(&Rc::new(RefCell::new(FileManagerCore::new())));
+    let value_store = ValueStore::default(&Arc::new(RwLock::new(FileManagerCore::new())));
 
     for ext in StdLibExtensions::iter() {
         let type_signature = type_context.extension_get(ext.name()).unwrap();
@@ -85,12 +96,9 @@ fn default_value_store_matches_type_context_extensions() {
 #[test]
 fn default_value_store_matches_type_context_functions() {
     let type_context = TypeContext::default();
-    let mut file_manager_core = FileManagerCore::new();
-    let project_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let active_doc = Uri::from_file_path(project_root.join("test.muma")).ok();
-    file_manager_core.update_active_doc(active_doc.as_ref());
+    let file_manager_core = FileManagerCore::new();
     // TODO: file manager core could be turned into a trait that could be mocked? or could just add test asset folder
-    let value_store = ValueStore::default(&Rc::new(RefCell::new(file_manager_core)));
+    let value_store = ValueStore::default(&Arc::new(RwLock::new(file_manager_core)));
 
     for fun in StdLibFunctions::iter() {
         let type_signature = type_context.function_get(fun.name()).unwrap();
