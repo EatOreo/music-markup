@@ -9,9 +9,8 @@ use muma_server::common::file_manager::FileManagerCore;
 use muma_server::common::state::SyncState;
 use muma_server::common::util::bpm_in_uri;
 use muma_server::lsp::lsp::spawn_lsp;
-use muma_server::sound_engine::instrument::Instrument;
 use muma_server::sound_engine::sound_engine::{NotifyEngine, spawn_sound_engine};
-use muma_server::tui::tui;
+use muma_server::tui::tui::{self, StandardTUI, TUIState};
 use muma_server::{NotifyTUI, Settings};
 use ratatui::DefaultTerminal;
 use rodio::{MixerDeviceSink, Player, Source};
@@ -58,6 +57,7 @@ fn app(terminal: &mut DefaultTerminal, settings: &mut Settings) -> color_eyre::R
         tui_sender.clone(),
     )?;
 
+    let mut tui_state = TUIState::Standard(tui::StandardTUI::TopLeft);
     let mut playing = false;
     let mut logs = vec!["TUI: tui started".to_owned()];
 
@@ -70,9 +70,9 @@ fn app(terminal: &mut DefaultTerminal, settings: &mut Settings) -> color_eyre::R
         }
     });
 
-    let mut playing_instrument = None;
     loop {
         let _ = main_loop_body(
+            &mut tui_state,
             &state,
             terminal,
             settings,
@@ -82,13 +82,13 @@ fn app(terminal: &mut DefaultTerminal, settings: &mut Settings) -> color_eyre::R
             &se_sender,
             &tui_receiver,
             &sink_handle,
-            &mut playing_instrument,
         )?;
     }
     // _io_thread.join().unwrap();
 }
 
 fn main_loop_body(
+    tui_state: &mut TUIState,
     state: &SyncState,
     terminal: &mut DefaultTerminal,
     settings: &mut Settings,
@@ -98,77 +98,84 @@ fn main_loop_body(
     se_sender: &Sender<NotifyEngine>,
     tui_receiver: &Receiver<NotifyTUI>,
     sink_handle: &Arc<MixerDeviceSink>,
-    playing_instrument: &mut Option<(Instrument, HashMap<char, Player>)>,
 ) -> color_eyre::Result<()> {
     {
         let state = state
             .read()
             .map_err(|e| eyre!("failed to read state 1, shutting down: {}", e))?;
-        terminal.draw(|frame| tui::render(frame, &state, *playing, &logs, &settings))?;
+        terminal
+            .draw(|frame| tui::render(frame, &tui_state, &state, *playing, &logs, &settings))?;
     }
     select! {
         recv(key_events) -> key_result => {
             let key = key_result?;
-            // TODO: an enum representing ui state
-            // hijack key event if we are playing an instrument
-            if let Some((inst, players)) = playing_instrument {
-                match key.code {
-                    KeyCode::Esc => {
-                        *playing_instrument = None;
-                        logs.push(
-                            "stopped playing instrument".to_owned()
-                        );
-                        return Ok(());
-                    }
-                    KeyCode::Char(c) if c != ' ' => {
-                        if key.is_press() {
-                            let player = players
-                                .entry(c)
-                                .or_insert_with(|| Player::connect_new(sink_handle.mixer()));
-                            let src = inst.play_key(&c);
-                            player.append(src.take_duration(Duration::from_secs(10)));
-                        }
-                        // TODO: not all terminals support this vvv
-                        if key.is_release() {
-                            if let Some(player) = players.get(&c) {
-                                player.stop();
+            match tui_state {
+                TUIState::Standard(standard_tui) => {
+                    if key.is_press() {
+                        match key.code {
+                            KeyCode::Char('k') => {
+                                // settings.bpm = (settings.bpm + 1).clamp(20, 400);
+                                // let _ = se_sender.send(NotifyEngine::BPM(settings.bpm));
+                                if let StandardTUI::BottomLeft = standard_tui {
+                                    *standard_tui = StandardTUI::TopLeft;
+                                }
                             }
+                            KeyCode::Char('j') => {
+                                // settings.bpm = (settings.bpm - 1).clamp(20, 400);
+                                // let _ = se_sender.send(NotifyEngine::BPM(settings.bpm));
+                                if let StandardTUI::TopLeft = standard_tui {
+                                    *standard_tui = StandardTUI::BottomLeft;
+                                }
+                            }
+                            _ => (),
                         }
-                        return Ok(());
                     }
-                    _ => (),
-                }
+                },
+                TUIState::PlayingInstrument(inst, players) => {
+                    match key.code {
+                        KeyCode::Esc => {
+                            *tui_state = TUIState::Standard(tui::StandardTUI::TopLeft);
+                            logs.push(
+                                "stopped playing instrument".to_owned()
+                            );
+                        }
+                        KeyCode::Char(c) if c != ' ' => {
+                            if key.is_press() {
+                                let player = players
+                                    .entry(c)
+                                    .or_insert_with(|| Player::connect_new(sink_handle.mixer()));
+                                let src = inst.play_key(&c);
+                                player.append(src.take_duration(Duration::from_secs(10)));
+                            }
+                            // TODO: not all terminals support this vvv
+                            if key.is_release() {
+                                if let Some(player) = players.get(&c) {
+                                    player.stop();
+                                }
+                            }
+                            return Ok(());
+                        }
+                        _ => (),
+                    }
+                },
             }
-            if key.is_press() {
-                match key.code {
-                    KeyCode::Char('q') => {
-                        logs.push("TUI: Quitting".to_owned());
-                        let _ = se_sender.send(NotifyEngine::Shutdown);
-                        // TODO: should we send shutdown to lsp?
-                        disable_raw_mode()?;
-                        execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
-                        terminal.show_cursor()?;
-                        std::process::exit(1);
-                    }
-                    KeyCode::Char(' ') => {
-                        *playing = !*playing;
-                        if let Err(err) = se_sender.send(if *playing {
-                            NotifyEngine::Start
-                        } else {
-                            NotifyEngine::Stop
-                        }) {
-                            logs.push(format!("TUI: {}", err))
-                        }
-                    }
-                    KeyCode::Char('k') => {
-                        settings.bpm = (settings.bpm + 1).clamp(20, 400);
-                        let _ = se_sender.send(NotifyEngine::BPM(settings.bpm));
-                    }
-                    KeyCode::Char('j') => {
-                        settings.bpm = (settings.bpm - 1).clamp(20, 400);
-                        let _ = se_sender.send(NotifyEngine::BPM(settings.bpm));
-                    }
-                    _ => (),
+            if key.code == KeyCode::Char('q') {
+                logs.push("TUI: Quitting".to_owned());
+                let _ = se_sender.send(NotifyEngine::Shutdown);
+                // TODO: should we send shutdown to lsp?
+                disable_raw_mode()?;
+                execute!(terminal.backend_mut(), LeaveAlternateScreen)?;
+                terminal.show_cursor()?;
+                std::process::exit(1);
+            }
+            if key.code == KeyCode::Char(' ') && key.is_press() {
+                *playing = !*playing;
+                if let Err(err) = se_sender.send(if *playing {
+                    NotifyEngine::Start
+                } else {
+                    NotifyEngine::Stop
+                }) {
+                    logs.push(format!("TUI: {}", err))
                 }
             }
         }
@@ -224,7 +231,7 @@ fn main_loop_body(
                 NotifyTUI::StoppedPlaying => *playing = false,
                 NotifyTUI::PlayInstrument(inst) => {
                     logs.push("started playing instrument".to_owned());
-                    *playing_instrument = Some((inst, HashMap::new()));
+                    *tui_state = TUIState::PlayingInstrument(inst, HashMap::new());
                 }
             }
         }
