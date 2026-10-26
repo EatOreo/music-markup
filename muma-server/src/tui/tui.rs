@@ -20,14 +20,40 @@ pub enum TUIState {
 pub enum Pane {
     Logs,
     Tree,
+    Bpm,
 }
 impl Pane {
     pub const RIGHT: Pane = Pane::Logs;
-    pub const LEFT: Pane = Pane::Tree;
+    pub const TOP_LEFT: Pane = Pane::Tree;
+    pub const BOTTOM_LEFT: Pane = Pane::Bpm;
+
+    pub fn enter_into(&self) -> Option<EnteredPane> {
+        match self {
+            Pane::Logs => None,
+            Pane::Tree => None,
+            Pane::Bpm => Some(EnteredPane::Bpm),
+        }
+    }
+    pub fn title(&self) -> &'static str {
+        match self {
+            Pane::Logs => "logs",
+            Pane::Tree => "tree",
+            Pane::Bpm => "BPM",
+        }
+    }
 }
 
 pub enum EnteredPane {
     PlayingInstrument(Instrument, HashMap<char, rodio::Player>),
+    Bpm,
+}
+impl EnteredPane {
+    pub fn title(&self) -> &'static str {
+        match self {
+            EnteredPane::PlayingInstrument(_, _) => "playing instrument",
+            EnteredPane::Bpm => "BPM",
+        }
+    }
 }
 
 pub fn render(
@@ -46,15 +72,21 @@ pub fn render(
             let [left, right] = Layout::horizontal([Constraint::Fill(1); 2])
                 .spacing(Spacing::Overlap(1))
                 .areas(center);
+            let [top_left, bottom_left] =
+                Layout::vertical([Constraint::Fill(3), Constraint::Fill(1)])
+                    .spacing(Spacing::Overlap(1))
+                    .areas(left);
             for pane in Pane::iter() {
                 let mut area = match pane {
-                    Pane::Tree => left,
-                    Pane::Logs => right,
+                    Pane::RIGHT => right,
+                    Pane::TOP_LEFT => top_left,
+                    Pane::BOTTOM_LEFT => bottom_left,
                 };
-                let mut block = Block::bordered().merge_borders(MergeStrategy::Exact);
+                let mut block = Block::bordered()
+                    .merge_borders(MergeStrategy::Exact)
+                    .title(pane.title());
                 if pane == *selected_pane {
-                    block = block
-                        .border_style(Color::Yellow);
+                    block = block.border_style(Color::Yellow);
                 }
                 frame.render_widget(&block, area);
                 area = block.inner(area);
@@ -69,6 +101,7 @@ pub fn render(
                         .wrap(Wrap { trim: true }),
                         area,
                     ),
+                    Pane::Bpm => frame.render_widget(format!("{}", _settings.bpm), area),
                 }
             }
         }
@@ -77,11 +110,14 @@ pub fn render(
                 let [left, right] = Layout::horizontal([Constraint::Fill(2), Constraint::Fill(1)])
                     .spacing(Spacing::Overlap(1))
                     .areas(center);
-                let logs_block = Block::bordered().merge_borders(MergeStrategy::Exact);
+                let logs_block = Block::bordered()
+                    .merge_borders(MergeStrategy::Exact)
+                    .title(Pane::Logs.title());
                 render_logs(frame, logs_block.inner(right), logs);
                 frame.render_widget(logs_block, right);
 
                 let entered_block = Block::bordered()
+                    .title(entered.title())
                     .merge_borders(MergeStrategy::Exact)
                     .border_type(BorderType::Thick)
                     .border_style(Color::Yellow);
@@ -92,6 +128,7 @@ pub fn render(
                 EnteredPane::PlayingInstrument(_, _) => {
                     frame.render_widget("Playing instrument", entered_area);
                 }
+                EnteredPane::Bpm => frame.render_widget(format!("{}", _settings.bpm), entered_area),
             }
         }
     }
@@ -105,17 +142,25 @@ pub fn render(
         },
     ];
     match tui_state {
-        TUIState::Standard(_) => {
+        TUIState::Standard(pane) => {
             footer_contents.insert(0, Span::raw("q: Quit  "));
-            footer_contents.push(Span::raw("  Enter: Enter in Pane"),);
-            footer_contents.push(Span::raw("  hjkl: Move Pane"),);
-        },
-        TUIState::Entered(entered_pane) => {
-            footer_contents.insert(0, Span::raw("Esc: Exit  "));
-            match entered_pane {
-                EnteredPane::PlayingInstrument(_, _) => footer_contents.push(Span::raw("  [0-9a-z]: Play Instrument")),
+            footer_contents.push(Span::raw("  hjkl: Move Pane"));
+            if pane.enter_into().is_some() {
+                footer_contents.push(Span::raw("  Enter: Enter into Pane"));
             }
-        },
+        }
+        TUIState::Entered(entered) => {
+            footer_contents.insert(0, Span::raw("Esc: Exit Pane  "));
+            match entered {
+                EnteredPane::PlayingInstrument(_, _) => {
+                    footer_contents.push(Span::raw("  [0-9a-z]: Play Instrument"))
+                }
+                EnteredPane::Bpm => {
+                    footer_contents.push(Span::raw("  k: +1"));
+                    footer_contents.push(Span::raw("  j: -1"));
+                }
+            }
+        }
     }
 
     let footer_block = Block::new();

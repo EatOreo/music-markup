@@ -1,5 +1,5 @@
 use clap::Parser;
-use color_eyre::eyre::{eyre};
+use color_eyre::eyre::eyre;
 use crossbeam_channel::{Receiver, Sender, select};
 use crossterm::event::{KeyCode, KeyEvent, KeyboardEnhancementFlags, PushKeyboardEnhancementFlags};
 use crossterm::execute;
@@ -57,7 +57,7 @@ fn app(terminal: &mut DefaultTerminal, settings: &mut Settings) -> color_eyre::R
         tui_sender.clone(),
     )?;
 
-    let mut tui_state = TUIState::Standard(Pane::LEFT);
+    let mut tui_state = TUIState::Standard(Pane::TOP_LEFT);
     let mut playing = false;
     let mut logs = vec!["TUI: tui started".to_owned()];
 
@@ -110,41 +110,59 @@ fn main_loop_body(
         recv(key_events) -> key_result => {
             let key = key_result?;
             match tui_state {
-                TUIState::Standard(p) => {
+                TUIState::Standard(pane) => {
                     if key.is_press() {
-                        match (*p, key.code) {
-                            (Pane::LEFT, KeyCode::Char('l')) => *p = Pane::RIGHT,
-                            (Pane::RIGHT, KeyCode::Char('h')) => *p = Pane::LEFT,
+                        match (*pane, key.code) {
+                            (Pane::RIGHT, KeyCode::Char('h')) => *pane = Pane::TOP_LEFT,
+                            (Pane::TOP_LEFT, KeyCode::Char('l')) => *pane = Pane::RIGHT,
+                            (Pane::TOP_LEFT, KeyCode::Char('j')) => *pane = Pane::BOTTOM_LEFT,
+                            (Pane::BOTTOM_LEFT, KeyCode::Char('l')) => *pane = Pane::RIGHT,
+                            (Pane::BOTTOM_LEFT, KeyCode::Char('k')) => *pane = Pane::TOP_LEFT,
                             _ => ()
+                        }
+                        if key.code.is_enter() && let Some(entered) = pane.enter_into() {
+                            *tui_state = TUIState::Entered(entered);
                         }
                     }
                 },
                 TUIState::Entered(entered) => {
                     if key.code.is_esc() {
-                        *tui_state = TUIState::Standard(Pane::LEFT);
+                        *tui_state = TUIState::Standard(Pane::TOP_LEFT);
                         logs.push(
                             "stopped playing instrument".to_owned()
                         );
                         return Ok(());
                     }
-                    match (entered, key.code) {
-                        (EnteredPane::PlayingInstrument(inst, players), KeyCode::Char(c)) if c != ' ' => {
-                            if key.is_press() {
-                                let player = players
-                                    .entry(c)
-                                    .or_insert_with(|| Player::connect_new(sink_handle.mixer()));
-                                let src = inst.play_key(&c);
-                                player.append(src.take_duration(Duration::from_secs(10)));
-                            }
-                            // TODO: not all terminals support this vvv
-                            if key.is_release() {
-                                if let Some(player) = players.get(&c) {
-                                    player.stop();
+                    match entered {
+                        EnteredPane::PlayingInstrument(inst, players) =>  {
+                            if let KeyCode::Char(c) = key.code && c != ' ' {
+                                if key.is_press() {
+                                    let player = players
+                                        .entry(c)
+                                        .or_insert_with(|| Player::connect_new(sink_handle.mixer()));
+                                    let src = inst.play_key(&c);
+                                    player.append(src.take_duration(Duration::from_secs(10)));
                                 }
+                                // TODO: not all terminals support this vvv
+                                if key.is_release() {
+                                    if let Some(player) = players.get(&c) {
+                                        player.stop();
+                                    }
+                                }
+                                return Ok(());
                             }
-                            return Ok(());
                         }
-                        _ => (),
+                        EnteredPane::Bpm => {
+                            if key.is_release() {return Ok(())}
+                            if key.code.is_char('k') {
+                                settings.bpm += 1;
+                                let _ = se_sender.send(NotifyEngine::BPM(settings.bpm));
+                            }
+                            if key.code.is_char('j') {
+                                settings.bpm -= 1;
+                                let _ = se_sender.send(NotifyEngine::BPM(settings.bpm));
+                            }
+                        },
                     }
                 },
             }
