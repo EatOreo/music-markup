@@ -1,5 +1,5 @@
 use clap::Parser;
-use color_eyre::eyre::eyre;
+use color_eyre::eyre::{eyre};
 use crossbeam_channel::{Receiver, Sender, select};
 use crossterm::event::{KeyCode, KeyEvent, KeyboardEnhancementFlags, PushKeyboardEnhancementFlags};
 use crossterm::execute;
@@ -10,7 +10,7 @@ use muma_server::common::state::SyncState;
 use muma_server::common::util::bpm_in_uri;
 use muma_server::lsp::lsp::spawn_lsp;
 use muma_server::sound_engine::sound_engine::{NotifyEngine, spawn_sound_engine};
-use muma_server::tui::tui::{self, StandardTUI, TUIState};
+use muma_server::tui::tui::{self, EnteredPane, Pane, TUIState};
 use muma_server::{NotifyTUI, Settings};
 use ratatui::DefaultTerminal;
 use rodio::{MixerDeviceSink, Player, Source};
@@ -57,7 +57,7 @@ fn app(terminal: &mut DefaultTerminal, settings: &mut Settings) -> color_eyre::R
         tui_sender.clone(),
     )?;
 
-    let mut tui_state = TUIState::Standard(tui::StandardTUI::TopLeft);
+    let mut tui_state = TUIState::Standard(Pane::LEFT);
     let mut playing = false;
     let mut logs = vec!["TUI: tui started".to_owned()];
 
@@ -110,36 +110,25 @@ fn main_loop_body(
         recv(key_events) -> key_result => {
             let key = key_result?;
             match tui_state {
-                TUIState::Standard(standard_tui) => {
+                TUIState::Standard(p) => {
                     if key.is_press() {
-                        match key.code {
-                            KeyCode::Char('k') => {
-                                // settings.bpm = (settings.bpm + 1).clamp(20, 400);
-                                // let _ = se_sender.send(NotifyEngine::BPM(settings.bpm));
-                                if let StandardTUI::BottomLeft = standard_tui {
-                                    *standard_tui = StandardTUI::TopLeft;
-                                }
-                            }
-                            KeyCode::Char('j') => {
-                                // settings.bpm = (settings.bpm - 1).clamp(20, 400);
-                                // let _ = se_sender.send(NotifyEngine::BPM(settings.bpm));
-                                if let StandardTUI::TopLeft = standard_tui {
-                                    *standard_tui = StandardTUI::BottomLeft;
-                                }
-                            }
-                            _ => (),
+                        match (*p, key.code) {
+                            (Pane::LEFT, KeyCode::Char('l')) => *p = Pane::RIGHT,
+                            (Pane::RIGHT, KeyCode::Char('h')) => *p = Pane::LEFT,
+                            _ => ()
                         }
                     }
                 },
-                TUIState::PlayingInstrument(inst, players) => {
-                    match key.code {
-                        KeyCode::Esc => {
-                            *tui_state = TUIState::Standard(tui::StandardTUI::TopLeft);
-                            logs.push(
-                                "stopped playing instrument".to_owned()
-                            );
-                        }
-                        KeyCode::Char(c) if c != ' ' => {
+                TUIState::Entered(entered) => {
+                    if key.code.is_esc() {
+                        *tui_state = TUIState::Standard(Pane::LEFT);
+                        logs.push(
+                            "stopped playing instrument".to_owned()
+                        );
+                        return Ok(());
+                    }
+                    match (entered, key.code) {
+                        (EnteredPane::PlayingInstrument(inst, players), KeyCode::Char(c)) if c != ' ' => {
                             if key.is_press() {
                                 let player = players
                                     .entry(c)
@@ -231,7 +220,7 @@ fn main_loop_body(
                 NotifyTUI::StoppedPlaying => *playing = false,
                 NotifyTUI::PlayInstrument(inst) => {
                     logs.push("started playing instrument".to_owned());
-                    *tui_state = TUIState::PlayingInstrument(inst, HashMap::new());
+                    *tui_state = TUIState::Entered(EnteredPane::PlayingInstrument(inst, HashMap::new()));
                 }
             }
         }

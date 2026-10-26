@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use crate::Settings;
 use crate::common::state::ServerState;
 use crate::sound_engine::instrument::Instrument;
@@ -7,17 +9,25 @@ use ratatui::style::{Color, Style};
 use ratatui::symbols::merge::MergeStrategy;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, BorderType, List, ListState, Paragraph, Wrap};
-use std::collections::HashMap;
+use strum::{EnumIter, IntoEnumIterator};
 
 pub enum TUIState {
-    Standard(StandardTUI),
-    PlayingInstrument(Instrument, HashMap<char, rodio::Player>),
+    Standard(Pane),
+    Entered(EnteredPane),
 }
 
-#[derive(Eq, Hash, PartialEq)]
-pub enum StandardTUI {
-    TopLeft,
-    BottomLeft,
+#[derive(EnumIter, PartialEq, Clone, Copy)]
+pub enum Pane {
+    Logs,
+    Tree,
+}
+impl Pane {
+    pub const RIGHT: Pane = Pane::Logs;
+    pub const LEFT: Pane = Pane::Tree;
+}
+
+pub enum EnteredPane {
+    PlayingInstrument(Instrument, HashMap<char, rodio::Player>),
 }
 
 pub fn render(
@@ -26,107 +36,91 @@ pub fn render(
     server_state: &ServerState,
     playing: bool,
     logs: &Vec<String>,
-    settings: &Settings,
+    _settings: &Settings,
 ) {
     let [center, footer] =
         Layout::vertical([Constraint::Percentage(100), Constraint::Min(1)]).areas(frame.area());
-    let [left, right] = Layout::horizontal([Constraint::Fill(1); 2])
-        .spacing(Spacing::Overlap(1))
-        .areas(center);
-    let [top_left, bottom_left] = Layout::vertical([Constraint::Fill(1); 2])
-        .spacing(Spacing::Overlap(1))
-        .areas(left);
 
-    
-
-    let right_block = Block::bordered()
-        .title("logs")
-        .merge_borders(MergeStrategy::Exact);
-    {
-        render_logs(frame, right_block.inner(right), logs);
-    }
-    frame.render_widget(right_block, right);
-
-    let footer_contents = match tui_state {
-        TUIState::Standard(standard_tui) => {
-            let mut panes = HashMap::new();
-            panes.insert(
-                StandardTUI::TopLeft,
-                (
-                    top_left,
-                    (match server_state.active_doc() {
-                        Some((_, doc)) => doc.tree.root_node().to_sexp(),
-                        None => "no active music-markup (.muma) document".to_owned(),
-                    }),
-                    "tree"
-                ),
-            );
-            panes.insert(
-                StandardTUI::BottomLeft,
-                (bottom_left, format!("{}", settings.bpm), "BPM"),
-            );
-
-            let selected = panes.remove(standard_tui);
-
-            for (pane, (area, content, title)) in panes {
-                if pane != *standard_tui {
-                    let block = Block::bordered()
-                        .merge_borders(MergeStrategy::Exact)
-                        .title(title);
-                    frame.render_widget(
-                        Paragraph::new(content).wrap(Wrap { trim: true }),
-                        block.inner(area),
-                    );
-                    frame.render_widget(block, area);
+    match tui_state {
+        TUIState::Standard(selected_pane) => {
+            let [left, right] = Layout::horizontal([Constraint::Fill(1); 2])
+                .spacing(Spacing::Overlap(1))
+                .areas(center);
+            for pane in Pane::iter() {
+                let mut area = match pane {
+                    Pane::Tree => left,
+                    Pane::Logs => right,
+                };
+                let mut block = Block::bordered().merge_borders(MergeStrategy::Exact);
+                if pane == *selected_pane {
+                    block = block
+                        .border_style(Color::Yellow);
+                }
+                frame.render_widget(&block, area);
+                area = block.inner(area);
+                // render contents
+                match Pane::from(pane) {
+                    Pane::Logs => render_logs(frame, area, logs),
+                    Pane::Tree => frame.render_widget(
+                        Paragraph::new(match server_state.active_doc() {
+                            Some((_, doc)) => doc.tree.root_node().to_sexp(),
+                            None => "no active music-markup (.muma) document".to_owned(),
+                        })
+                        .wrap(Wrap { trim: true }),
+                        area,
+                    ),
                 }
             }
+        }
+        TUIState::Entered(entered) => {
+            let entered_area = {
+                let [left, right] = Layout::horizontal([Constraint::Fill(2), Constraint::Fill(1)])
+                    .spacing(Spacing::Overlap(1))
+                    .areas(center);
+                let logs_block = Block::bordered().merge_borders(MergeStrategy::Exact);
+                render_logs(frame, logs_block.inner(right), logs);
+                frame.render_widget(logs_block, right);
 
-            if let Some((area, content, title)) = selected {
-                let block = Block::bordered()
+                let entered_block = Block::bordered()
                     .merge_borders(MergeStrategy::Exact)
                     .border_type(BorderType::Thick)
-                    .border_style(Color::Yellow)
-                    .title(title);
-                frame.render_widget(
-                    Paragraph::new(content).wrap(Wrap { trim: true }),
-                    block.inner(area),
-                );
-                frame.render_widget(block, area);
+                    .border_style(Color::Yellow);
+                frame.render_widget(&entered_block, left);
+                entered_block.inner(left)
+            };
+            match entered {
+                EnteredPane::PlayingInstrument(_, _) => {
+                    frame.render_widget("Playing instrument", entered_area);
+                }
             }
-            Line::from(vec![
-                Span::raw("q: Quit  "),
-                Span::raw("[space]: "),
-                if playing {
-                    Span::styled("Stop Playing", Style::default().fg(Color::Red))
-                } else {
-                    Span::styled("Start Playing", Style::default().fg(Color::Green))
-                },
-                Span::raw("  hjkl: Move Pane"),
-            ])
         }
-        TUIState::PlayingInstrument(_, _) => {
-            let left_block = Block::bordered()
-                .merge_borders(MergeStrategy::Exact)
-                .border_type(BorderType::Thick)
-                .border_style(Color::Yellow);
-            frame.render_widget("Playing Instrument", left_block.inner(left));
-            frame.render_widget(left_block, left);
+    }
 
-            Line::from(vec![
-                Span::raw("[Esc]: Exit Instrument  "),
-                Span::raw("[space]: "),
-                if playing {
-                    Span::styled("Stop Playing", Style::default().fg(Color::Red))
-                } else {
-                    Span::styled("Start Playing", Style::default().fg(Color::Green))
-                },
-                Span::raw("  [0-9a-z]: Intrument Keys"),
-            ])
-        }
-    };
+    let mut footer_contents = vec![
+        Span::raw("space: "),
+        if playing {
+            Span::styled("Stop Playing", Style::default().fg(Color::Red))
+        } else {
+            Span::styled("Start Playing", Style::default().fg(Color::Green))
+        },
+    ];
+    match tui_state {
+        TUIState::Standard(_) => {
+            footer_contents.insert(0, Span::raw("q: Quit  "));
+            footer_contents.push(Span::raw("  Enter: Enter in Pane"),);
+            footer_contents.push(Span::raw("  hjkl: Move Pane"),);
+        },
+        TUIState::Entered(entered_pane) => {
+            footer_contents.insert(0, Span::raw("Esc: Exit  "));
+            match entered_pane {
+                EnteredPane::PlayingInstrument(_, _) => footer_contents.push(Span::raw("  [0-9a-z]: Play Instrument")),
+            }
+        },
+    }
+
     let footer_block = Block::new();
     {
-        frame.render_widget(footer_contents, footer_block.inner(footer));
+        frame.render_widget(Line::from(footer_contents), footer_block.inner(footer));
     }
     frame.render_widget(footer_block, footer);
 }
