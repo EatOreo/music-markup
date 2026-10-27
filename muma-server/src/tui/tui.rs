@@ -4,7 +4,7 @@ use crate::Settings;
 use crate::common::state::ServerState;
 use crate::sound_engine::instrument::Instrument;
 use ratatui::Frame;
-use ratatui::layout::{Constraint, Layout, Rect, Spacing};
+use ratatui::layout::{Constraint, Layout, Rect};
 use ratatui::style::{Color, Style};
 use ratatui::symbols::merge::MergeStrategy;
 use ratatui::text::{Line, Span};
@@ -19,25 +19,25 @@ pub enum TUIState {
 #[derive(EnumIter, PartialEq, Clone, Copy)]
 pub enum Pane {
     Logs,
-    Tree,
+    ActiveDoc,
     Bpm,
 }
 impl Pane {
     pub const RIGHT: Pane = Pane::Logs;
-    pub const TOP_LEFT: Pane = Pane::Tree;
+    pub const TOP_LEFT: Pane = Pane::ActiveDoc;
     pub const BOTTOM_LEFT: Pane = Pane::Bpm;
 
     pub fn enter_into(&self) -> Option<EnteredPane> {
         match self {
             Pane::Logs => None,
-            Pane::Tree => None,
+            Pane::ActiveDoc => None,
             Pane::Bpm => Some(EnteredPane::Bpm),
         }
     }
     pub fn title(&self) -> &'static str {
         match self {
             Pane::Logs => "logs",
-            Pane::Tree => "tree",
+            Pane::ActiveDoc => "active doc",
             Pane::Bpm => "BPM",
         }
     }
@@ -70,11 +70,11 @@ pub fn render(
     match tui_state {
         TUIState::Normal(selected_pane) => {
             let [left, right] = Layout::horizontal([Constraint::Fill(1); 2])
-                .spacing(Spacing::Overlap(1))
+                // .spacing(Spacing::Overlap(1))
                 .areas(center);
             let [top_left, bottom_left] =
-                Layout::vertical([Constraint::Fill(3), Constraint::Fill(1)])
-                    .spacing(Spacing::Overlap(1))
+                Layout::vertical([Constraint::Fill(5), Constraint::Fill(2)])
+                    // .spacing(Spacing::Overlap(1))
                     .areas(left);
             for pane in Pane::iter() {
                 let mut area = match pane {
@@ -93,7 +93,7 @@ pub fn render(
                 // render contents
                 match Pane::from(pane) {
                     Pane::Logs => render_logs(frame, area, logs),
-                    Pane::Tree => frame.render_widget(
+                    Pane::ActiveDoc => frame.render_widget(
                         Paragraph::new(match server_state.active_doc() {
                             Some((_, doc)) => doc.tree.root_node().to_sexp(),
                             None => "no active music-markup (.muma) document".to_owned(),
@@ -108,7 +108,7 @@ pub fn render(
         TUIState::Entered(entered) => {
             let entered_area = {
                 let [left, right] = Layout::horizontal([Constraint::Fill(2), Constraint::Fill(1)])
-                    .spacing(Spacing::Overlap(1))
+                    // .spacing(Spacing::Overlap(1))
                     .areas(center);
                 let logs_block = Block::bordered()
                     .merge_borders(MergeStrategy::Exact)
@@ -134,30 +134,29 @@ pub fn render(
     }
 
     let mut footer_contents = vec![
-        Span::raw("space: "),
         if playing {
             Span::styled("Stop Playing", Style::default().fg(Color::Red))
         } else {
             Span::styled("Start Playing", Style::default().fg(Color::Green))
         },
+        Span::raw(": <space>"),
     ];
     match tui_state {
         TUIState::Normal(pane) => {
-            footer_contents.insert(0, Span::raw("q: Quit  "));
-            footer_contents.push(Span::raw("  hjkl: Move Pane"));
+            footer_contents.insert(0, Span::raw("Quit: q | "));
+            footer_contents.push(Span::raw(" | move Pane: hjkl"));
             if pane.enter_into().is_some() {
-                footer_contents.push(Span::raw("  Enter: into Pane"));
+                footer_contents.push(Span::raw(" | into Pane: <enter>"));
             }
         }
         TUIState::Entered(entered) => {
-            footer_contents.insert(0, Span::raw("Esc: Exit Pane  "));
+            footer_contents.insert(0, Span::raw("Exit Pane: <esc> | "));
             match entered {
                 EnteredPane::PlayingInstrument(_, _) => {
-                    footer_contents.push(Span::raw("  [0-9a-z]: Play Instrument"))
+                    footer_contents.push(Span::raw(" | play Instrument: [0-9a-z]"))
                 }
                 EnteredPane::Bpm => {
-                    footer_contents.push(Span::raw("  k: +1"));
-                    footer_contents.push(Span::raw("  j: -1"));
+                    footer_contents.push(Span::raw(" | +1/-1: k/j"));
                 }
             }
         }
