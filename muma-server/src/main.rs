@@ -57,7 +57,7 @@ fn app(terminal: &mut DefaultTerminal, settings: &mut Settings) -> color_eyre::R
         tui_sender.clone(),
     )?;
 
-    let mut tui_state = TUIState::Standard(Pane::TOP_LEFT);
+    let mut tui_state = TUIState::Normal(Pane::TOP_LEFT);
     let mut playing = false;
     let mut logs = vec!["TUI: tui started".to_owned()];
 
@@ -110,7 +110,7 @@ fn main_loop_body(
         recv(key_events) -> key_result => {
             let key = key_result?;
             match tui_state {
-                TUIState::Standard(pane) => {
+                TUIState::Normal(pane) => {
                     if key.is_press() {
                         match (*pane, key.code) {
                             (Pane::RIGHT, KeyCode::Char('h')) => *pane = Pane::TOP_LEFT,
@@ -127,10 +127,7 @@ fn main_loop_body(
                 },
                 TUIState::Entered(entered) => {
                     if key.code.is_esc() {
-                        *tui_state = TUIState::Standard(Pane::TOP_LEFT);
-                        logs.push(
-                            "stopped playing instrument".to_owned()
-                        );
+                        *tui_state = TUIState::Normal(Pane::TOP_LEFT);
                         return Ok(());
                     }
                     match entered {

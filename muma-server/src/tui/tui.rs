@@ -12,7 +12,7 @@ use ratatui::widgets::{Block, BorderType, List, ListState, Paragraph, Wrap};
 use strum::{EnumIter, IntoEnumIterator};
 
 pub enum TUIState {
-    Standard(Pane),
+    Normal(Pane),
     Entered(EnteredPane),
 }
 
@@ -68,7 +68,7 @@ pub fn render(
         Layout::vertical([Constraint::Percentage(100), Constraint::Min(1)]).areas(frame.area());
 
     match tui_state {
-        TUIState::Standard(selected_pane) => {
+        TUIState::Normal(selected_pane) => {
             let [left, right] = Layout::horizontal([Constraint::Fill(1); 2])
                 .spacing(Spacing::Overlap(1))
                 .areas(center);
@@ -117,8 +117,8 @@ pub fn render(
                 frame.render_widget(logs_block, right);
 
                 let entered_block = Block::bordered()
-                    .title(entered.title())
                     .merge_borders(MergeStrategy::Exact)
+                    .title(entered.title())
                     .border_type(BorderType::Thick)
                     .border_style(Color::Yellow);
                 frame.render_widget(&entered_block, left);
@@ -142,11 +142,11 @@ pub fn render(
         },
     ];
     match tui_state {
-        TUIState::Standard(pane) => {
+        TUIState::Normal(pane) => {
             footer_contents.insert(0, Span::raw("q: Quit  "));
             footer_contents.push(Span::raw("  hjkl: Move Pane"));
             if pane.enter_into().is_some() {
-                footer_contents.push(Span::raw("  Enter: Enter into Pane"));
+                footer_contents.push(Span::raw("  Enter: into Pane"));
             }
         }
         TUIState::Entered(entered) => {
