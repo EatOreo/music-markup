@@ -1,13 +1,21 @@
+use crate::{
+    Settings,
+    common::state::ServerState,
+    sound_engine::instrument::Instrument,
+    tui::{
+        active_doc_pane::render_active_doc, logs_pane::render_logs,
+        playing_instrument_pane::render_playing_instrument_entered,
+    },
+};
+use ratatui::{
+    Frame,
+    layout::{Constraint, Layout},
+    style::{Color, Style},
+    symbols::merge::MergeStrategy,
+    text::{Line, Span},
+    widgets::{Block, BorderType},
+};
 use std::collections::HashMap;
-use crate::Settings;
-use crate::common::state::ServerState;
-use crate::sound_engine::instrument::Instrument;
-use ratatui::Frame;
-use ratatui::layout::{Constraint, Layout, Rect};
-use ratatui::style::{Color, Style};
-use ratatui::symbols::merge::MergeStrategy;
-use ratatui::text::{Line, Span};
-use ratatui::widgets::{Block, BorderType, List, ListState, Paragraph, Wrap};
 use strum::{EnumIter, IntoEnumIterator};
 
 pub enum TUIState {
@@ -68,13 +76,9 @@ pub fn render(
 
     match tui_state {
         TUIState::Normal(selected_pane) => {
-            let [left, right] = Layout::horizontal([Constraint::Fill(1); 2])
-                // .spacing(Spacing::Overlap(1))
-                .areas(center);
+            let [left, right] = Layout::horizontal([Constraint::Fill(1); 2]).areas(center);
             let [top_left, bottom_left] =
-                Layout::vertical([Constraint::Fill(5), Constraint::Fill(2)])
-                    // .spacing(Spacing::Overlap(1))
-                    .areas(left);
+                Layout::vertical([Constraint::Fill(5), Constraint::Fill(2)]).areas(left);
             for pane in Pane::iter() {
                 let mut area = match pane {
                     Pane::RIGHT => right,
@@ -92,23 +96,15 @@ pub fn render(
                 // render contents
                 match Pane::from(pane) {
                     Pane::Logs => render_logs(frame, area, logs),
-                    Pane::ActiveDoc => frame.render_widget(
-                        Paragraph::new(match server_state.active_doc() {
-                            Some((_, doc)) => doc.tree.root_node().to_sexp(),
-                            None => "no active music-markup (.muma) document".to_owned(),
-                        })
-                        .wrap(Wrap { trim: true }),
-                        area,
-                    ),
+                    Pane::ActiveDoc => render_active_doc(frame, area, server_state),
                     Pane::Bpm => frame.render_widget(format!("{}", _settings.bpm), area),
                 }
             }
         }
         TUIState::Entered(entered) => {
             let entered_area = {
-                let [left, right] = Layout::horizontal([Constraint::Fill(2), Constraint::Fill(1)])
-                    // .spacing(Spacing::Overlap(1))
-                    .areas(center);
+                let [left, right] =
+                    Layout::horizontal([Constraint::Fill(2), Constraint::Fill(1)]).areas(center);
                 let logs_block = Block::bordered()
                     .merge_borders(MergeStrategy::Exact)
                     .title(Pane::Logs.title())
@@ -125,8 +121,8 @@ pub fn render(
                 entered_block.inner(left)
             };
             match entered {
-                EnteredPane::PlayingInstrument(_, _) => {
-                    frame.render_widget("Playing Instrument", entered_area);
+                EnteredPane::PlayingInstrument(inst, players) => {
+                    render_playing_instrument_entered(frame, entered_area, &inst, &players)
                 }
                 EnteredPane::Bpm => frame.render_widget(format!("{}", _settings.bpm), entered_area),
             }
@@ -167,23 +163,4 @@ pub fn render(
         frame.render_widget(Line::from(footer_contents), footer_block.inner(footer));
     }
     frame.render_widget(footer_block, footer);
-}
-
-pub fn render_logs(frame: &mut Frame, area: Rect, logs: &Vec<String>) {
-    let list = List::new(
-        logs.iter()
-            .flat_map(|l| {
-                textwrap::wrap(
-                    l,
-                    textwrap::Options::new(area.width as usize).subsequent_indent("  "),
-                )
-                .into_iter()
-            })
-            .map(Line::from),
-    )
-    .style(Color::White);
-
-    let mut list_state = ListState::default();
-    list_state.select_last();
-    frame.render_stateful_widget(list, area, &mut list_state);
 }

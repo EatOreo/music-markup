@@ -234,7 +234,7 @@ fn main_loop_body(
                 }
                 NotifyTUI::StoppedPlaying => *playing = false,
                 NotifyTUI::PlayInstrument(inst) => {
-                    logs.push("started playing instrument".to_owned());
+                    logs.push("TUI: loaded playing instrument".to_owned());
                     *tui_state = TUIState::Entered(EnteredPane::PlayingInstrument(inst, HashMap::new()));
                 }
             }

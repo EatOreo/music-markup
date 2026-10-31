@@ -45,4 +45,8 @@ impl<'a> Instrument {
         // TODO: find nice error tone, it could be an argument whether it is silent
         // Box::new(Zero::new(NonZero::new(2).unwrap(), NonZero::new(44_100).unwrap()))
     }
+
+    pub fn has_key(&self, key: &char) -> bool {
+        self.key_source_map.contains_key(key)
+    }
 }
