@@ -23,7 +23,7 @@ pub enum TokenType {
     String,
     Regexp,
     Namespace,
-    Decorator
+    Decorator,
 }
 
 impl Into<String> for TokenType {
@@ -43,7 +43,8 @@ impl Into<String> for TokenType {
             TokenType::Number => SemanticTokenTypes::Number,
             TokenType::Regexp => SemanticTokenTypes::Regexp,
             TokenType::Decorator => SemanticTokenTypes::Decorator,
-        }.into()
+        }
+        .into()
     }
 }
 
@@ -79,7 +80,6 @@ pub fn compute_semantic_tokens(
         .matches(&highlights_query, doc.tree.root_node(), doc.body.as_bytes())
         .for_each(|query_match| {
             for capture in query_match.captures {
-                capture.index;
                 let capture_name = highlights_query.capture_names()[capture.index as usize];
                 if let Ok(token_type) = TokenType::try_from_tree_sitter_highlight(capture_name) {
                     tokens.push((capture.node.range(), token_type));
@@ -124,10 +124,13 @@ pub fn compute_semantic_tokens(
 
 #[test]
 fn tree_sitter_highligt_map_to_semantic_token_defined_for_all() {
-    let highlights_query = Query::new(&tree_sitter_muma::LANGUAGE.into(), tree_sitter_muma::HIGHLIGHTS_QUERY)
-        .expect("Error loading tree sitter muma highlights query");
+    let highlights_query = super::muma_parser::MumaParser::default().highlights_query;
     for name in highlights_query.capture_names() {
         let token_type = TokenType::try_from_tree_sitter_highlight(name);
-        assert!(matches!(token_type, Ok(_)), "tree sitter highlight \"{}\"", name)
+        assert!(
+            matches!(token_type, Ok(_)),
+            "tree sitter highlight \"{}\"",
+            name
+        )
     }
 }

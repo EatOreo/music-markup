@@ -46,7 +46,9 @@ pub fn bpm_in_uri(uri: &Uri) -> Option<u64> {
     if path.ends_with("bpm.muma") {
         let mut bpm_suffix = &path[path.len() - 11..path.len() - 8];
         while bpm_suffix.len() > 0 {
-            if let Ok(bpm) = bpm_suffix.parse::<u64>() && bpm > 0 {
+            if let Ok(bpm) = bpm_suffix.parse::<u64>()
+                && bpm > 0
+            {
                 return Some(bpm);
             }
             bpm_suffix = &bpm_suffix[1..];

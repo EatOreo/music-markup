@@ -49,7 +49,7 @@ pub enum EnteredPane {
 impl EnteredPane {
     pub fn title(&self) -> &'static str {
         match self {
-            EnteredPane::PlayingInstrument(_, _) => "playing instrument",
+            EnteredPane::PlayingInstrument(_, _) => "Playing Instrument",
             EnteredPane::Bpm => "BPM",
         }
     }
@@ -126,7 +126,7 @@ pub fn render(
             };
             match entered {
                 EnteredPane::PlayingInstrument(_, _) => {
-                    frame.render_widget("Playing instrument", entered_area);
+                    frame.render_widget("Playing Instrument", entered_area);
                 }
                 EnteredPane::Bpm => frame.render_widget(format!("{}", _settings.bpm), entered_area),
             }
@@ -153,7 +153,7 @@ pub fn render(
             footer_contents.insert(0, Span::raw("Exit Pane: <esc> | "));
             match entered {
                 EnteredPane::PlayingInstrument(_, _) => {
-                    footer_contents.push(Span::raw(" | play Instrument: [0-9a-z]"))
+                    footer_contents.push(Span::raw(" | Play Instrument: [0-9a-z]"))
                 }
                 EnteredPane::Bpm => {
                     footer_contents.push(Span::raw(" | +1/-1: k/j"));

@@ -1,17 +1,14 @@
 use std::sync::{Mutex, OnceLock};
+use muma_server::lsp::muma_parser::MumaParser;
+use tree_sitter::{Tree};
 
-use tree_sitter::{Parser, Tree};
-
-static PARSER: OnceLock<Mutex<Parser>> = OnceLock::new();
-fn parser() -> &'static Mutex<Parser> {
-    PARSER.get_or_init(|| {
-        let mut parser = Parser::new();
-        parser
-            .set_language(&tree_sitter_muma::LANGUAGE.into())
-            .unwrap();
-        Mutex::new(parser)
+static MUMA_PARSER: OnceLock<Mutex<MumaParser>> = OnceLock::new();
+pub fn muma_parser() -> &'static Mutex<MumaParser> {
+    MUMA_PARSER.get_or_init(|| {
+        let muma_parser = MumaParser::default();
+        Mutex::new(muma_parser)
     })
 }
 pub fn parse_tree(doc_body: &str) -> Tree {
-    parser().lock().unwrap().parse(doc_body, None).unwrap()
+    muma_parser().lock().unwrap().parser.parse(doc_body, None).unwrap()
 }

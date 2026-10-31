@@ -3,7 +3,7 @@ use crate::{
     common::state::{Doc, ServerState},
     lsp::{
         diagnostics::{compute_diagnostics, publish_diagnostics},
-        lsp::MumaParser,
+        muma_parser::MumaParser,
     },
 };
 use color_eyre::eyre::eyre;

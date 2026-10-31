@@ -30,17 +30,12 @@ pub fn execute_command(
             let mut args = params
                 .arguments
                 .ok_or_else(|| eyre!("no arguments given!"))?.into_iter();
-            let uri: Uri = args
-                .next()
-                .ok_or_else(|| eyre!("missing uri argument!"))
-                .and_then(|p| serde_json::from_value(p).map_err(color_eyre::Report::from))?;
-            let pos: Position = args
-                .next()
-                .ok_or_else(|| eyre!("missing position argument!"))
-                .and_then(|p| {
-                    serde_json::from_value(p).map_err(color_eyre::Report::from)
-                })?;
-            let point = position_to_point(pos)?;
+            let uri: Uri = next_arg(&mut args, "uri")?;
+            let start_pos: Position = next_arg(&mut args, "start position")?;
+            let end_pos: Position = next_arg(&mut args, "end position")?;
+
+            let start = position_to_point(start_pos)?;
+            let end = position_to_point(end_pos)?;
             let doc = server_state
                 .docs
                 .get(&uri)
@@ -48,8 +43,8 @@ pub fn execute_command(
             let play_node = doc
                 .tree
                 .root_node()
-                .descendant_for_point_range(point, point)
-                .ok_or_else(|| eyre!("nothing at position {}", point))?;
+                .descendant_for_point_range(start, end)
+                .ok_or_else(|| eyre!("nothing at position {}", start))?;
             if let Ok(Value::Instrument(inst)) = eval(
                 play_node,
                 &doc.body,
@@ -62,7 +57,7 @@ pub fn execute_command(
             } else {
                 let _ = tui_sender.send(NotifyTUI::Log(
                     crate::Module::LSP,
-                    format!("term is not an instrument"),
+                    format!("term at {} - {} is not an instrument", start, end),
                 ));
             };
         }
@@ -86,6 +81,16 @@ impl TryFrom<&str> for Commands {
             _ => Err(eyre!("\"{}\" is not an existing command", value)),
         }
     }
+}
+
+fn next_arg<T: serde::de::DeserializeOwned>(
+    args: &mut impl Iterator<Item = serde_json::Value>,
+    name: &str,
+) -> eyre::Result<T> {
+    let value = args
+        .next()
+        .ok_or_else(|| eyre!("missing {name} argument"))?;
+    Ok(serde_json::from_value(value)?)
 }
 
 #[test]

@@ -2,6 +2,7 @@ use crate::common::file_manager::FileManager;
 use crate::common::state::{Doc, SyncState};
 use crate::lsp::commands::Commands;
 use crate::lsp::diagnostics::publish_diagnostics;
+use crate::lsp::muma_parser::MumaParser;
 use crate::lsp::semantic_tokens::TokenType;
 use crate::{Module, NotifyTUI};
 use crate::{
@@ -16,43 +17,25 @@ use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 use std::thread::{self, JoinHandle};
 use strum::IntoEnumIterator;
-use tree_sitter::{Language, Parser, Query};
 
 pub enum NotifyLSP {
     Diagnostics(Uri, Vec<Diagnostic>),
-}
-
-pub struct MumaParser {
-    pub parser: Parser,
-    pub highlights_query: Query,
 }
 
 pub fn spawn_lsp(
     lsp_connection: Connection,
     lsp_receiver: Receiver<NotifyLSP>,
     tui_sender: Sender<NotifyTUI>,
-    file_manager: FileManager
+    file_manager: FileManager,
 ) -> (JoinHandle<()>, SyncState) {
     let docs: HashMap<Uri, Doc> = HashMap::new();
-    let language: Language = tree_sitter_muma::LANGUAGE.into();
-    let mut parser = Parser::new();
-    // the expects will either never fail or there will be an error in tree-sitter-muma,
-    // in that case it will be found instantly when running the server
-    parser
-        .set_language(&language)
-        .expect("Error loading tree sitter muma grammar");
-    let highlights_query = Query::new(&language, tree_sitter_muma::HIGHLIGHTS_QUERY)
-        .expect("Error loading tree sitter muma highlights query");
+    let mut muma_parser = MumaParser::default();
     let sync_state = Arc::new(RwLock::new(ServerState {
         docs,
         active_doc_uri: None,
     }));
-    let mut muma_parser = MumaParser {
-        parser,
-        highlights_query,
-    };
-    let mut diagnostics: HashMap<Uri, Vec<Diagnostic>> = HashMap::new();
     let lsp_sync_state = Arc::clone(&sync_state);
+    let mut diagnostics: HashMap<Uri, Vec<Diagnostic>> = HashMap::new();
 
     let caps = ServerCapabilities {
         text_document_sync: Some(TextDocumentSync::Kind(
@@ -151,20 +134,20 @@ fn lsp_loop(
             },
         },
         recv(lsp_connection.receiver) -> msg => {
-                match msg? {
-                    Message::Notification(note) => {
-                        let mut state = sync_state.write().map_err(|e| eyre!("sync state lock is poisoned! tried to write: {}", e))?;
-                        handle_notification(&lsp_connection, &note, muma_parser, &mut state, &tui_sender, diagnostics)?
+            match msg? {
+                Message::Notification(note) => {
+                    let mut state = sync_state.write().map_err(|e| eyre!("sync state lock is poisoned! tried to write: {}", e))?;
+                    handle_notification(&lsp_connection, &note, muma_parser, &mut state, &tui_sender, diagnostics)?
+                }
+                Message::Request(req) => {
+                    if lsp_connection.handle_shutdown(&req)? {
+                        return Ok(true)
                     }
-                    Message::Request(req) => {
-                        if lsp_connection.handle_shutdown(&req)? {
-                            return Ok(true)
-                        }
-                        let state = sync_state.read().map_err(|e| eyre!("sync state lock is poisoned! tried to read: {}", e))?;
-                        let response = handle_request(req, &state, &file_manager, muma_parser, &tui_sender)?;
-                        lsp_connection.sender.send(Message::Response(response))?
-                    }
-                    Message::Response(_) => (),
+                    let state = sync_state.read().map_err(|e| eyre!("sync state lock is poisoned! tried to read: {}", e))?;
+                    let response = handle_request(req, &state, &file_manager, muma_parser, &tui_sender)?;
+                    lsp_connection.sender.send(Message::Response(response))?
+                }
+                Message::Response(_) => (),
             }
         }
     }
