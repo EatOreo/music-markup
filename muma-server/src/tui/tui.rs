@@ -1,5 +1,4 @@
 use std::collections::HashMap;
-
 use crate::Settings;
 use crate::common::state::ServerState;
 use crate::sound_engine::instrument::Instrument;
@@ -86,7 +85,7 @@ pub fn render(
                     .merge_borders(MergeStrategy::Exact)
                     .title(pane.title());
                 if pane == *selected_pane {
-                    block = block.border_style(Color::Yellow);
+                    block = block.border_style(Color::LightBlue);
                 }
                 frame.render_widget(&block, area);
                 area = block.inner(area);
@@ -112,7 +111,8 @@ pub fn render(
                     .areas(center);
                 let logs_block = Block::bordered()
                     .merge_borders(MergeStrategy::Exact)
-                    .title(Pane::Logs.title());
+                    .title(Pane::Logs.title())
+                    .border_style(Color::DarkGray);
                 render_logs(frame, logs_block.inner(right), logs);
                 frame.render_widget(logs_block, right);
 
@@ -120,7 +120,7 @@ pub fn render(
                     .merge_borders(MergeStrategy::Exact)
                     .title(entered.title())
                     .border_type(BorderType::Thick)
-                    .border_style(Color::Yellow);
+                    .border_style(Color::LightBlue);
                 frame.render_widget(&entered_block, left);
                 entered_block.inner(left)
             };

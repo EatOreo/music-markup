@@ -54,7 +54,7 @@ fn app(terminal: &mut DefaultTerminal, settings: &mut Settings) -> color_eyre::R
         file_manager,
         settings.bpm,
         lsp_sender,
-        tui_sender.clone(),
+        tui_sender,
     )?;
 
     let mut tui_state = TUIState::Normal(Pane::TOP_LEFT);
