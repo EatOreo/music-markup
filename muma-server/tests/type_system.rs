@@ -1,6 +1,6 @@
 mod common;
 use crate::common::parse_tree;
-use muma_server::language::{type_context::TypeContext, type_system::{Type, types}};
+use muma_server::language::{type_context::TypeContext, type_system::{Sig, Type, types}};
 use std::matches;
 
 #[test]
@@ -9,8 +9,8 @@ fn type_sequence() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
 
-    if let Ok(Type::Sequence(sig, keys)) = types(node, doc_body, &TypeContext::default()) {
-        assert_eq!(sig, 4);
+    if let Ok(Type::Sequence(sig, len, keys)) = types(node, doc_body, &TypeContext::default()) {
+        assert_eq!(sig, Sig(4));
         assert_eq!(keys.iter().len(), 3);
         assert!(keys.contains(&'k'));
         assert!(keys.contains(&'s'));
@@ -50,8 +50,8 @@ fn type_seq_mix() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
 
-    if let Ok(Type::Sequence(sig, keys)) = types(node, doc_body, &TypeContext::default()) {
-        assert_eq!(sig, 5);
+    if let Ok(Type::Sequence(sig, len, keys)) = types(node, doc_body, &TypeContext::default()) {
+        assert_eq!(sig, Sig(5));
         assert_eq!(keys.iter().len(), 4);
         assert!(keys.contains(&'k'));
         assert!(keys.contains(&'s'));
@@ -108,7 +108,7 @@ fn type_playable() {
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
         types(node, doc_body, &TypeContext::default()),
-        Ok(Type::Playable)
+        Ok(Type::Playable(Sig(4), 1))
     ));
 }
 
@@ -245,7 +245,7 @@ fn type_big() {
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
         types(node, doc_body, &TypeContext::default()),
-        Ok(Type::Playable)
+        Ok(Type::Playable(Sig(4), 2))
     ));
 }
 

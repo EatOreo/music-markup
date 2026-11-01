@@ -24,7 +24,7 @@ fn some_value(of_type: &Type) -> Value {
     let project_root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
     let test_source_muma_uri = Uri::from_file_path(project_root.join("test.muma")).unwrap();
     match of_type {
-        Type::Sequence(_, _) => Value::SeqSlice(LinkedList::new()),
+        Type::Sequence(_, _, _) => Value::SeqSlice(LinkedList::new()),
         Type::Instrument(keys) => {
             let mut key_source_map: HashMap<char, SourceBox> = HashMap::new();
             for k in keys {
@@ -32,7 +32,7 @@ fn some_value(of_type: &Type) -> Value {
             }
             Value::Instrument(Instrument::new(key_source_map))
         }
-        Type::Playable => Value::PlaySources(LinkedList::new()),
+        Type::Playable(_, _) => Value::PlaySources(LinkedList::new()),
         Type::Source => Value::Source(Box::new(SineWave::new(1.0))),
         Type::Float => Value::Float(1.0),
         Type::FilePath => Value::FilePath(

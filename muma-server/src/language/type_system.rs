@@ -1,4 +1,4 @@
-use std::fmt::Display;
+use std::fmt::{Display};
 
 use crate::common::node_error::NodeError;
 use crate::language::language::{self, Beat, NodeWrap, Term};
@@ -9,30 +9,42 @@ use tree_sitter::Node;
 
 #[derive(PartialEq, Debug, Clone)]
 pub enum Type {
-    Sequence(u32, HashTrieSet<char>),
+    /// time signature x/4, len (x bars), used keys
+    Sequence(Sig, u32, HashTrieSet<char>),
     Instrument(HashTrieSet<char>),
-    Playable,
+    /// time signature x/4, len (x bars)
+    Playable(Sig, u32),
     Source,
     Float,
     FilePath,
 }
 
+/// time signature in fourths, Sig(x) -> x/4
+#[derive(PartialEq, Debug, Clone)]
+pub struct Sig(pub u32);
+
+impl Display for Sig {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "{}/4", self.0)
+    }
+}
+
 impl Display for Type {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Type::Sequence(sig, keys) => {
+            Type::Sequence(sig, len, keys) => {
                 let mut keys = keys.iter().map(|key| key.to_string()).collect::<Vec<_>>();
                 keys.sort();
                 let keys = keys.join(" ");
-                write!(f, "Sequence<{sig}/4, ({keys})>")
+                write!(f, "Sequence<{len} bars of {sig}, keys{{{keys}}}>")
             }
             Type::Instrument(keys) => {
                 let mut keys = keys.iter().map(|key| key.to_string()).collect::<Vec<_>>();
                 keys.sort();
                 let keys = keys.join(" ");
-                write!(f, "Instrument<({keys})>")
+                write!(f, "Instrument<keys{{{keys}}}>")
             }
-            Type::Playable => write!(f, "Playable"),
+            Type::Playable(sig, len) => write!(f, "Playable<{len} bars of {sig}>"),
             Type::Source => write!(f, "Source"),
             Type::Float => write!(f, "Float"),
             Type::FilePath => write!(f, "FilePath"),
@@ -49,7 +61,9 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
             let sig = u32::try_from(bar.beats().len())
                 .map_err(|e| NodeError::new(node, e.to_string()))?;
             let mut keys = HashTrieSet::new();
+            let mut len = 0;
             for bar in seq.bars() {
+                len += 1;
                 let beats = bar.beats();
                 let _sig =
                     u32::try_from(beats.len()).map_err(|e| NodeError::new(node, e.to_string()))?;
@@ -86,25 +100,28 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
                     ));
                 }
             }
-            Ok(Type::Sequence(sig, keys))
+            Ok(Type::Sequence(Sig(sig), len, keys))
         }
         Term::SeqMix(seq_mix) => {
             let seqs = seq_mix.seqs();
             let first_seq = *seqs
                 .get(0)
                 .ok_or_else(|| node_err!(seq_mix.node, "sequence mix is empty"))?;
-            if let Type::Sequence(sig, mut keys) = types(first_seq, doc_body, ctx)? {
+            if let Type::Sequence(first_sig, first_len, mut keys) = types(first_seq, doc_body, ctx)? {
                 for s in seqs.iter().skip(1) {
-                    if let Type::Sequence(_sig, _keys) = types(*s, doc_body, ctx)? {
-                        if _sig != sig {
-                            return Err(node_err!(*s, "time signature should be {sig}/4"));
+                    if let Type::Sequence(sig, len, _keys) = types(*s, doc_body, ctx)? {
+                        if sig != first_sig {
+                            return Err(node_err!(*s, "time signature should be {first_sig}/4"));
+                        }
+                        if len != first_len {
+                            return Err(node_err!(*s, "should have {first_len} bars"));
                         }
                         keys = _keys.iter().fold(keys, |keys, k| keys.insert(*k));
                     } else {
                         return Err(node_err!(*s, "should by type Sequence"));
                     }
                 }
-                return Ok(Type::Sequence(sig, keys));
+                return Ok(Type::Sequence(first_sig, first_len, keys));
             }
             Err(node_err!(first_seq, "should by type Sequence"))
         }
@@ -131,9 +148,9 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
             let inst = seq_app.left()?;
             if let Type::Instrument(inst_keys) = types(inst, doc_body, ctx)? {
                 let seq = seq_app.right()?;
-                if let Type::Sequence(_, seq_keys) = types(seq, doc_body, ctx)? {
+                if let Type::Sequence(sig, len, seq_keys) = types(seq, doc_body, ctx)? {
                     if seq_keys.is_subset(&inst_keys) {
-                        return Ok(Type::Playable);
+                        return Ok(Type::Playable(sig, len));
                     } else {
                         let sequence_key_error_search =
                             |seq: &NodeWrap<'a, language::Sequence>,
@@ -307,8 +324,8 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
             let left = plus.left()?;
             let right = plus.right()?;
             match types(left, doc_body, ctx)? {
-                Type::Sequence(left_sig, left_keys) => {
-                    let Type::Sequence(right_sig, right_keys) = types(right, doc_body, ctx)? else {
+                Type::Sequence(left_sig, left_len, left_keys) => {
+                    let Type::Sequence(right_sig, right_len, right_keys) = types(right, doc_body, ctx)? else {
                         return Err(node_err!(
                             right,
                             "right side of \"+\" operator must be of type Sequence"
@@ -325,6 +342,7 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
                     }
                     Ok(Type::Sequence(
                         left_sig,
+                        left_len + right_len,
                         right_keys.iter().fold(left_keys, |keys, k| keys.insert(*k)),
                     ))
                 }
@@ -343,5 +361,6 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
                 )),
             }
         }
+        
     }
 }
