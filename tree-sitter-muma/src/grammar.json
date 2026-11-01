@@ -64,6 +64,10 @@
         {
           "type": "SYMBOL",
           "name": "function_application"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "plus_op"
         }
       ]
     },
@@ -89,6 +93,30 @@
                   "type": "STRING",
                   "value": "|"
                 }
+              },
+              {
+                "type": "CHOICE",
+                "members": [
+                  {
+                    "type": "SEQ",
+                    "members": [
+                      {
+                        "type": "IMMEDIATE_TOKEN",
+                        "content": {
+                          "type": "STRING",
+                          "value": ">"
+                        }
+                      },
+                      {
+                        "type": "STRING",
+                        "value": ">|"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "BLANK"
+                  }
+                ]
               }
             ]
           }
@@ -123,8 +151,7 @@
       "type": "IMMEDIATE_TOKEN",
       "content": {
         "type": "PATTERN",
-        "value": "[\\p{Ll}\\p{Nd}]",
-        "flags": "u"
+        "value": "[a-z0-9]"
       }
     },
     "pause": {
@@ -234,8 +261,7 @@
     },
     "key": {
       "type": "PATTERN",
-      "value": "[\\p{Ll}\\p{Nd}]",
-      "flags": "u"
+      "value": "[a-z0-9]"
     },
     "float": {
       "type": "PATTERN",
@@ -389,6 +415,27 @@
     "function_name": {
       "type": "PATTERN",
       "value": "[a-z_][a-z0-9_]*"
+    },
+    "plus_op": {
+      "type": "PREC_RIGHT",
+      "value": 4,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "SYMBOL",
+            "name": "_term"
+          },
+          {
+            "type": "STRING",
+            "value": "+"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "_term"
+          }
+        ]
+      }
     }
   },
   "extras": [

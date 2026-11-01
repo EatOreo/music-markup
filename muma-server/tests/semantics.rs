@@ -1,11 +1,19 @@
 mod common;
 use crate::common::parse_tree;
 use lsp_types::Uri;
-use muma_server::{common::file_manager::FileManagerCore, sound_engine::{
-    instrument::SourceBox, semantics::{Value, eval}, value_store::ValueStore,
-}};
+use muma_server::{
+    common::file_manager::FileManagerCore,
+    sound_engine::{
+        instrument::SourceBox,
+        semantics::{Value, eval},
+        value_store::ValueStore,
+    },
+};
 use rodio::{Source, source::SineWave};
-use std::{sync::{Arc, Mutex}, time::Duration};
+use std::{
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 fn gentle_sine(freq: f32) -> SourceBox {
     Box::new(SineWave::new(freq).amplify(0.08))
@@ -157,7 +165,7 @@ fn eval_seq_application() {
 
     let mut actual = vec![];
     let mut g_beat = 0;
-    while g_beat < 16 {
+    while g_beat < 8 {
         let Ok(Value::PlaySources(mut plays)) = eval(
             node,
             doc_body,
@@ -168,12 +176,28 @@ fn eval_seq_application() {
         ) else {
             panic! {"should evaluate to Play value"}
         };
-        let hit = plays
-            .pop_front()
-            .map(|mut p| (p.source.nth(15).unwrap(), p.duration.get(), p.document_range.start_point.column));
+        let hit = plays.pop_front().map(|mut p| {
+            (
+                p.source.nth(15).unwrap(),
+                p.duration.get(),
+                p.document_range.start_point.column,
+            )
+        });
         actual.push(hit);
         g_beat += 1;
     }
+    let Ok(Value::EmptyPlay) = eval(
+        node,
+        doc_body,
+        &9,
+        &ValueStore::default(&mut file_manager),
+        &mut vec![],
+        &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
+    ) else {
+        panic! {"should evaluate to EmptyPlay value"}
+    };
+    const EMPTY_PLAY: Option<(f32, u32, usize)> = Some((0.0, 0, 0)); // special value signaling EmptyPlay value
+    actual.push(EMPTY_PLAY);
     assert!(
         matches!(
             actual[..],
@@ -186,14 +210,7 @@ fn eval_seq_application() {
                 None,
                 Some((S, 1, 49)),
                 None,
-                Some((K, 1, 42)),
-                Some((S, 1, 43)),
-                None,
-                Some((K, 1, 45)),
-                None,
-                None,
-                Some((S, 1, 49)),
-                None,
+                EMPTY_PLAY
             ]
         ),
         "{:?}",
@@ -218,7 +235,7 @@ fn eval_seq_mix_application() {
 
     let mut actual = vec![];
     let mut g_beat = 0;
-    while g_beat < 16 {
+    while g_beat < 8 {
         let Ok(Value::PlaySources(mut plays)) = eval(
             node,
             doc_body,
@@ -229,12 +246,20 @@ fn eval_seq_mix_application() {
         ) else {
             panic! {"should evaluate to Play value"}
         };
-        let hit1 = plays
-            .pop_front()
-            .map(|mut p| (p.source.nth(15).unwrap(), p.duration.get(), p.document_range.start_point.column));
-        let hit2 = plays
-            .pop_front()
-            .map(|mut p| (p.source.nth(15).unwrap(),p.duration.get(), p.document_range.start_point.column));
+        let hit1 = plays.pop_front().map(|mut p| {
+            (
+                p.source.nth(15).unwrap(),
+                p.duration.get(),
+                p.document_range.start_point.column,
+            )
+        });
+        let hit2 = plays.pop_front().map(|mut p| {
+            (
+                p.source.nth(15).unwrap(),
+                p.duration.get(),
+                p.document_range.start_point.column,
+            )
+        });
         if let Some((_, _, col1)) = hit1
             && hit2.map_or(true, |(_, _, col2)| col1 < col2)
         {
@@ -244,6 +269,18 @@ fn eval_seq_mix_application() {
         }
         g_beat += 1;
     }
+    let Ok(Value::EmptyPlay) = eval(
+            node,
+            doc_body,
+            &9,
+            &ValueStore::default(&mut file_manager),
+            &mut vec![],
+            &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
+        ) else {
+            panic! {"should evaluate to Play value"}
+        };
+        const EMPTY_PLAY: Option<(f32, u32, usize)> = Some((0.0, 0, 0)); // special value signaling EmptyPlay value
+        actual.push((EMPTY_PLAY, EMPTY_PLAY));
     assert!(
         matches!(
             actual[..],
@@ -252,18 +289,11 @@ fn eval_seq_mix_application() {
                 (Some((S, 1, 65)), None),
                 (None, None),
                 (Some((K, 1, 67)), Some((X, 1, 80))),
-                (Some((X, 2, 77)), None),
+                (None, None),
                 (None, None),
                 (Some((S, 1, 71)), None),
-                (Some((X, 1, 80)), None),
-                (Some((K, 1, 64)), Some((X, 2, 77))),
-                (Some((S, 1, 65)), None),
                 (None, None),
-                (Some((K, 1, 67)), Some((X, 1, 80))),
-                (Some((X, 2, 77)), None),
-                (None, None),
-                (Some((S, 1, 71)), None),
-                (Some((X, 1, 80)), None),
+                (EMPTY_PLAY, EMPTY_PLAY)
             ]
         ),
         "{:?}",
@@ -293,9 +323,13 @@ fn eval_seq_application_with_playtime_error() {
             &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
         ) {
             Ok(Value::PlaySources(mut plays)) => {
-                let hit = plays
-                    .pop_front()
-                    .map(|mut p| Ok((p.source.nth(15).unwrap(), p.duration.get(), p.document_range.start_point.column)));
+                let hit = plays.pop_front().map(|mut p| {
+                    Ok((
+                        p.source.nth(15).unwrap(),
+                        p.duration.get(),
+                        p.document_range.start_point.column,
+                    ))
+                });
                 actual.push(hit);
             }
             Err(err) => actual.push(
@@ -548,8 +582,7 @@ fn eval_skip_secs_source() {
     ) {
         Ok(Value::Source(src)) => {
             let mut src = src;
-            let mut exp_src = gentle_sine(10.)
-                .skip_duration(Duration::from_secs_f32(1.06));
+            let mut exp_src = gentle_sine(10.).skip_duration(Duration::from_secs_f32(1.06));
             assert_eq!(src.nth(0).unwrap(), exp_src.nth(0).unwrap());
             assert_eq!(src.nth(1).unwrap(), exp_src.nth(1).unwrap());
             assert_eq!(src.nth(689).unwrap(), exp_src.nth(689).unwrap());
@@ -575,8 +608,7 @@ fn eval_reverb_source() {
     ) {
         Ok(Value::Source(src)) => {
             let mut src = src;
-            let mut exp_src = gentle_sine(99.98)
-                .reverb(Duration::from_secs_f32(0.06), 1.2);
+            let mut exp_src = gentle_sine(99.98).reverb(Duration::from_secs_f32(0.06), 1.2);
             assert_eq!(src.nth(0).unwrap(), exp_src.nth(0).unwrap());
             assert_eq!(src.nth(1).unwrap(), exp_src.nth(1).unwrap());
             assert_eq!(src.nth(489).unwrap(), exp_src.nth(489).unwrap());
@@ -602,8 +634,7 @@ fn eval_mix_source() {
     ) {
         Ok(Value::Source(src)) => {
             let mut src = src;
-            let mut exp_src = gentle_sine(678.)
-                .mix(gentle_sine(677.));
+            let mut exp_src = gentle_sine(678.).mix(gentle_sine(677.));
             assert_eq!(src.nth(0).unwrap(), exp_src.nth(0).unwrap());
             assert_eq!(src.nth(1).unwrap(), exp_src.nth(1).unwrap());
             assert_eq!(src.nth(489).unwrap(), exp_src.nth(489).unwrap());
@@ -658,5 +689,8 @@ fn eval_file_path() {
         panic!("is not FilePath value")
     };
     assert_eq!(file_path, "bob_file.mp3");
-    assert_eq!(source_file_uri.to_file_path().unwrap().file_name().unwrap(), "a.muma");
+    assert_eq!(
+        source_file_uri.to_file_path().unwrap().file_name().unwrap(),
+        "a.muma"
+    );
 }

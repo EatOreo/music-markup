@@ -32,20 +32,21 @@ export default grammar({
       $.float,
       $.file_path,
       $.ext_application,
-      $.function_application
+      $.function_application,
+      $.plus_op,
     ),
 
-    sequence: $ => seq('|', repeat(seq($.bar, token.immediate('|')))),
+    sequence: $ => seq('|', repeat(seq($.bar, token.immediate('|'), optional(seq(token.immediate('>'), '>|'))))),
     bar: $ => repeat1($._beat),
     _beat: $ => choice($.hit, $.pause, $.sustain),
-    hit: _ => token.immediate(/[\p{Ll}\p{Nd}]/u),
+    hit: _ => token.immediate(/[a-z0-9]/),
     pause: _ => token.immediate(' '),
     sustain: _ => token.immediate('_'),
     seq_mix: $ => seq('Seq', '{', repeat(seq($._term, ',')), '}'),
 
     instrument: $ => seq('Inst', '{', repeat(seq($.instrument_key, optional(','))), '}'),
     instrument_key: $ => seq($.key, '=>', $._term),
-    key: _ => /[\p{Ll}\p{Nd}]/u,
+    key: _ => /[a-z0-9]/,
 
     float: _ => /-?[0-9]+(\.[0-9]+)?/,
     file_path: $ => seq('@', $.file_path_str),
@@ -60,5 +61,7 @@ export default grammar({
 
     function_application: $ => seq($.function_name, token.immediate('('), optional($.function_args), ')'),
     function_name: _ => /[a-z_][a-z0-9_]*/,
+
+    plus_op: $ => prec.right(4, seq($._term, '+', $._term)),
   }
 });

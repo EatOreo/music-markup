@@ -3,20 +3,23 @@ use crate::language::language::{Beat, NodeWrap, Term};
 use crate::node_err;
 use crate::sound_engine::instrument::{Instrument, SourceBox};
 use crate::sound_engine::value_store::ValueStore;
+use lsp_types::Uri;
 use std::collections::HashMap;
 use std::{collections::LinkedList, num::NonZero};
-use lsp_types::Uri;
 use tree_sitter::Node;
 use tree_sitter::Range;
 
 #[derive(Clone)]
 pub enum Value {
     PlaySources(LinkedList<Play>), // the sources to be played at the global beat and their durations
-    SeqSlice(LinkedList<KeyHit>), // the slice of a sequence which is playing at the global beat
+    SeqSlice(LinkedList<KeyHit>),  // the slice of a sequence which is playing at the global beat
     Instrument(Instrument),
     Source(SourceBox),
     Float(f32),
     FilePath(Uri, String),
+    /// the amount of beats of the overshot sequence as argument
+    SeqOvershoot(u32),
+    EmptyPlay,
 }
 
 #[derive(Clone)]
@@ -44,35 +47,38 @@ pub fn eval<'a>(
     g_beat: &u32,
     value_store: &ValueStore,
     warnings: &mut Vec<(Node<'a>, String)>,
-    source_file_uri: &Uri
+    source_file_uri: &Uri,
 ) -> Result<Value, NodeError<'a>> {
     match Term::try_from(node)? {
         Term::Sequence(seq) => {
-            let bar = seq
+            let first_bar = seq
                 .bar(0)
                 .ok_or_else(|| node_err!(node, "sequence has no bars"))?;
-            let sig = u32::try_from(bar.beats().len())
+            let sig = u32::try_from(first_bar.beats().len())
                 .map_err(|e| NodeError::new(node, e.to_string()))?;
             if sig == 0 {
                 return Err(node_err!(
-                    bar.node,
+                    first_bar.node,
                     "first bar is empty, time signature can not be 0"
                 ));
             }
-            let bars = seq.bars();
-            let len = u32::try_from(bars.len()).map_err(|e| NodeError::new(node, e.to_string()))?;
-            let bar = g_beat % (len * sig) / sig;
-            let _beat = g_beat % sig;
-            let beat = seq
-                .bar(bar)
-                .and_then(|b| b.beat(_beat))
-                .ok_or_else(|| node_err!(node, "error getting beat at bar {bar} beat {_beat}"))?;
+            let bar_index = g_beat / sig;
+            let beat_index = g_beat % sig;
+            let Some(bar) = seq.bar(bar_index) else {
+                return Ok(Value::SeqOvershoot(u32::try_from(seq.bars().len()).map_err(|e| NodeError::new(node, e.to_string()))? * sig));
+            };
+            let beat = bar.beat(beat_index).ok_or_else(|| {
+                node_err!(
+                    node,
+                    "error getting beat at bar {bar_index} beat {beat_index}"
+                )
+            })?;
 
             if let Beat::Hit(key) = beat.hit(doc_body)? {
                 let mut dura = 1;
                 let mut at = beat.node;
                 loop {
-                    if dura + _beat > sig {
+                    if dura + beat_index > sig {
                         break;
                     }
                     let Some(next) = at.next_sibling() else { break };
@@ -101,19 +107,24 @@ pub fn eval<'a>(
         }
         Term::SeqMix(seq_mix) => {
             let mut key_hits: LinkedList<KeyHit> = LinkedList::new();
+            let mut seq_count = 0;
+            let mut empties = 0;
+            let mut longest_empty = 0;
             for s in seq_mix.seqs() {
+                seq_count += 1; 
                 // FALLBACK! if a sequence of a sequence mix fails to evaluate,
-                // we just skip it and add the error as a warning, returning an sequence mix missing that sequence
+                // we just skip it and add the error as a warning, returning a sequence mix missing that sequence
                 if let Err(err) = (|| {
-                    let Value::SeqSlice(mut _key_hits) =
-                        eval(s, doc_body, g_beat, value_store, warnings, source_file_uri)?
-                    else {
-                        return Err(node_err!(
-                            s,
-                            "seq mix contains something that is not a sequence"
-                        ));
+                    match eval(s, doc_body, g_beat, value_store, warnings, source_file_uri)? {
+                        Value::SeqSlice(mut slice_hits) => key_hits.append(&mut slice_hits),
+                        Value::SeqOvershoot(beat) => {empties += 1; longest_empty = longest_empty.max(beat)},
+                        _ => {
+                            return Err(node_err!(
+                                s,
+                                "seq mix contains something that is not a sequence"
+                            ));
+                        }
                     };
-                    key_hits.append(&mut _key_hits);
                     Ok(())
                 })() {
                     for (node, msg) in err {
@@ -121,7 +132,11 @@ pub fn eval<'a>(
                     }
                 }
             }
-            Ok(Value::SeqSlice(key_hits))
+            if seq_count == empties {
+                Ok(Value::SeqOvershoot(longest_empty))
+            } else {
+                Ok(Value::SeqSlice(key_hits))
+            }
         }
         Term::Instrument(inst) => {
             let mut key_source_map = HashMap::new();
@@ -131,9 +146,14 @@ pub fn eval<'a>(
                 if let Err(err) = (|| {
                     let key = k.key(doc_body)?;
                     let source = k.source()?;
-                    if let Value::Source(source) =
-                        eval(source, doc_body, g_beat, value_store, warnings, source_file_uri)?
-                    {
+                    if let Value::Source(source) = eval(
+                        source,
+                        doc_body,
+                        g_beat,
+                        value_store,
+                        warnings,
+                        source_file_uri,
+                    )? {
                         match key_source_map.entry(key) {
                             std::collections::hash_map::Entry::Occupied(_) => {
                                 return Err(node_err!(
@@ -158,16 +178,34 @@ pub fn eval<'a>(
         }
         Term::SeqApp(seq_app) => {
             match (
-                eval(seq_app.left()?, doc_body, g_beat, value_store, warnings, source_file_uri)?,
-                eval(seq_app.right()?, doc_body, g_beat, value_store, warnings, source_file_uri)?,
+                eval(
+                    seq_app.left()?,
+                    doc_body,
+                    g_beat,
+                    value_store,
+                    warnings,
+                    source_file_uri,
+                )?,
+                eval(
+                    seq_app.right()?,
+                    doc_body,
+                    g_beat,
+                    value_store,
+                    warnings,
+                    source_file_uri,
+                )?,
             ) {
-                (Value::Instrument(inst), Value::SeqSlice(key_hits)) => {
-                    Ok(Value::PlaySources(key_hits.into_iter().map(|h| Play {
-                        source: inst.play_key(&h.key),
-                        duration: h.duration,
-                        document_range: h.document_range,
-                    }).collect()))
-                }
+                (Value::Instrument(inst), Value::SeqSlice(key_hits)) => Ok(Value::PlaySources(
+                    key_hits
+                        .into_iter()
+                        .map(|h| Play {
+                            source: inst.play_key(&h.key),
+                            duration: h.duration,
+                            document_range: h.document_range,
+                        })
+                        .collect(),
+                )),
+                (Value::Instrument(_), Value::SeqOvershoot(_)) => Ok(Value::EmptyPlay),
                 _ => Err(node_err!(node, "not a valid sequence application")),
             }
         }
@@ -177,7 +215,14 @@ pub fn eval<'a>(
             Ok(Value::FilePath(source_file_uri.clone(), path.to_owned()))
         }
         Term::ExtApp(ext_app) => {
-            let caller_value = eval(ext_app.caller()?, doc_body, g_beat, value_store, warnings, source_file_uri)?;
+            let caller_value = eval(
+                ext_app.caller()?,
+                doc_body,
+                g_beat,
+                value_store,
+                warnings,
+                source_file_uri,
+            )?;
             match ext_app.name().and_then(|name_node| {
                 let name = name_node.value(doc_body);
                 let ext = value_store
@@ -186,7 +231,14 @@ pub fn eval<'a>(
                 let mut arg_values = vec![];
                 if let Some(args) = ext_app.args() {
                     for arg in args.all() {
-                        let arg_value = eval(arg, doc_body, g_beat, value_store, warnings, source_file_uri)?;
+                        let arg_value = eval(
+                            arg,
+                            doc_body,
+                            g_beat,
+                            value_store,
+                            warnings,
+                            source_file_uri,
+                        )?;
                         arg_values.push(arg_value);
                     }
                 }
@@ -215,12 +267,26 @@ pub fn eval<'a>(
             let mut arg_values = vec![];
             if let Some(args) = fun_app.args() {
                 for arg in args.all() {
-                    let arg_value = eval(arg, doc_body, g_beat, value_store, warnings, source_file_uri)?;
+                    let arg_value = eval(
+                        arg,
+                        doc_body,
+                        g_beat,
+                        value_store,
+                        warnings,
+                        source_file_uri,
+                    )?;
                     arg_values.push(arg_value);
                 }
             }
             let result = fun(arg_values).map_err(|e| node_err!(name_node.node, "{}", e))?;
             Ok(result)
+        }
+        Term::PlusOp(plus) => {
+            let left = plus.left()?;
+            match eval(left, doc_body, g_beat, value_store, warnings, source_file_uri)? {
+                Value::SeqOvershoot(beat) => eval(plus.right()?, doc_body, &(g_beat - beat), value_store, warnings, source_file_uri),
+                non_empty_value => Ok(non_empty_value)
+            }
         }
     }
 }

@@ -154,7 +154,6 @@ pub fn compute_hover(doc: &Doc, params: HoverParams) -> Option<Hover> {
                     });
                 }
             }
-
             Term::FilePath(file_path) => {
                 if let Ok(value) = file_path.path(&doc.body) {
                     return Some(Hover {
@@ -166,6 +165,7 @@ pub fn compute_hover(doc: &Doc, params: HoverParams) -> Option<Hover> {
                     });
                 }
             }
+            Term::PlusOp(_) => return None
         }
         break;
     }

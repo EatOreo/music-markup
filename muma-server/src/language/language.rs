@@ -11,6 +11,7 @@ pub enum Term<'a> {
     FilePath(NodeWrap<'a, FilePath>),
     ExtApp(NodeWrap<'a, ExtApplication>),
     FunctionApp(NodeWrap<'a, FunctionApplication>),
+    PlusOp(NodeWrap<'a, PlusOp>)
 }
 
 impl<'a> TryFrom<Node<'a>> for Term<'a> {
@@ -28,10 +29,24 @@ impl<'a> TryFrom<Node<'a>> for Term<'a> {
             "file_path" => Ok(Term::FilePath(NodeWrap::<FilePath>::new(node))),
             "ext_application" => Ok(Term::ExtApp(NodeWrap::<ExtApplication>::new(node))),
             "function_application" => Ok(Term::FunctionApp(NodeWrap::<FunctionApplication>::new(node))),
+            "plus_op" => Ok(Term::PlusOp(NodeWrap::<PlusOp>::new(node))),
             unimplemented => Err(node_err!(
                 node,
                 "Parse Error: {unimplemented} node is unimplemented!"
             )),
+        }
+    }
+}
+
+pub struct NodeWrap<'a, T> {
+    pub node: Node<'a>,
+    pub term_type: PhantomData<T>,
+}
+impl<'a, T> NodeWrap<'a, T> {
+    pub fn new(node: Node<'a>) -> NodeWrap<'a, T> {
+        NodeWrap {
+            node,
+            term_type: PhantomData,
         }
     }
 }
@@ -217,15 +232,22 @@ impl<'a> NodeWrap<'a, FunctionApplication> {
     }
 }
 
-pub struct NodeWrap<'a, T> {
-    pub node: Node<'a>,
-    pub term_type: PhantomData<T>,
-}
-impl<'a, T> NodeWrap<'a, T> {
-    pub fn new(node: Node<'a>) -> NodeWrap<'a, T> {
-        NodeWrap {
-            node,
-            term_type: PhantomData,
-        }
+pub struct PlusOp {}
+impl<'a> NodeWrap<'a, PlusOp> {
+    pub fn left(&self) -> Result<Node<'a>, NodeError<'a>> {
+        self.node.named_child(0).ok_or_else(|| {
+            node_err!(
+                self.node,
+                "Parse Error: plus operator has no left term! (left side)"
+            )
+        })
+    }
+    pub fn right(&self) -> Result<Node<'a>, NodeError<'a>> {
+        self.node.named_child(1).ok_or_else(|| {
+            node_err!(
+                self.node,
+                "Parse Error: plus operator has no right term! (right side)"
+            )
+        })
     }
 }

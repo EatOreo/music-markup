@@ -140,10 +140,11 @@ fn play_loop(
     };
     let mut g_beat = 0;
     let mut diagnostics = SeDiagnostics::new();
+    let mut player_pos_offset = Duration::ZERO;
     loop {
         let millis_per_beat = Duration::from_micros((60 * 1_000_002) / *bpm);
         let wait_threshold = millis_per_beat - Duration::from_millis(20);
-        let beat_starts = millis_per_beat * g_beat;
+        let beat_starts = player_pos_offset + millis_per_beat * g_beat;
         if player.get_pos() + wait_threshold > beat_starts {
             // check if sounds to play
             let state = match state.read() {
@@ -191,6 +192,12 @@ fn play_loop(
                                 .push((g_beat + p.duration.get() - 1, p.document_range));
                         }
                         diagnostics.errors.clear();
+                    }
+                    Ok(Value::EmptyPlay) => {
+                        diagnostics.rm_expired_highlights(g_beat);
+                        g_beat = 0;
+                        player_pos_offset = beat_starts;
+                        continue;
                     }
                     Err(err) => {
                         diagnostics.errors =

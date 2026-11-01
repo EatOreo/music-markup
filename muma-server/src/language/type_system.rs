@@ -306,5 +306,28 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
             }
             Ok(sig.returns.clone())
         },
+        Term::PlusOp(plus) => {
+            let left = plus.left()?;
+            let Type::Sequence(left_sig, left_keys) = types(left, doc_body, ctx)? else {
+                return Err(node_err!(
+                    left,
+                    "left side of \"+\" operator must be of type Sequence"
+                ));
+            };
+            let right = plus.right()?;
+            let Type::Sequence(right_sig, right_keys) = types(right, doc_body, ctx)? else {
+                return Err(node_err!(
+                    right,
+                    "right side of \"+\" operator must be of type Sequence"
+                ));
+            };
+            if left_sig != right_sig {
+                return Err(NodeError::new(
+                    right,
+                    format!("trying to combine a sequence of signature {}/4 to left side with {}/4", right_sig, left_sig)
+                ));
+            }
+            Ok(Type::Sequence(left_sig, right_keys.iter().fold(left_keys, |keys, k| keys.insert(*k))))
+        },
     }
 }

@@ -5,4 +5,6 @@
 (float) @number
 (file_path_str) @parameter
 "|" @punctuation.delimiter
+">|" @punctuation.delimiter
+">" @punctuation.delimiter
 "@" @keyword
