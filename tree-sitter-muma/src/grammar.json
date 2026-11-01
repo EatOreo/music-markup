@@ -76,7 +76,7 @@
       "members": [
         {
           "type": "STRING",
-          "value": "|"
+          "value": "["
         },
         {
           "type": "REPEAT",
@@ -120,6 +120,14 @@
               }
             ]
           }
+        },
+        {
+          "type": "SYMBOL",
+          "name": "bar"
+        },
+        {
+          "type": "STRING",
+          "value": "]"
         }
       ]
     },
@@ -189,8 +197,16 @@
                 "name": "_term"
               },
               {
-                "type": "STRING",
-                "value": ","
+                "type": "CHOICE",
+                "members": [
+                  {
+                    "type": "STRING",
+                    "value": ","
+                  },
+                  {
+                    "type": "BLANK"
+                  }
+                ]
               }
             ]
           }

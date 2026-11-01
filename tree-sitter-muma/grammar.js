@@ -36,13 +36,14 @@ export default grammar({
       $.plus_op,
     ),
 
-    sequence: $ => seq('|', repeat(seq($.bar, token.immediate('|'), optional(seq(token.immediate('>'), '>|'))))),
+    sequence: $ => seq('[', repeat(seq($.bar, token.immediate('|'))), $.bar, ']'),
+    // sequence: $ => seq('[', repeat(seq($.bar, token.immediate('|'), optional(seq(token.immediate('>'), '>|')))), $.bar, ']'),
     bar: $ => repeat1($._beat),
     _beat: $ => choice($.hit, $.pause, $.sustain),
     hit: _ => token.immediate(/[a-z0-9]/),
     pause: _ => token.immediate(' '),
     sustain: _ => token.immediate('_'),
-    seq_mix: $ => seq('Seq', '{', repeat(seq($._term, ',')), '}'),
+    seq_mix: $ => seq('Seq', '{', repeat(seq($._term, optional(','))), '}'),
 
     instrument: $ => seq('Inst', '{', repeat(seq($.instrument_key, optional(','))), '}'),
     instrument_key: $ => seq($.key, '=>', $._term),

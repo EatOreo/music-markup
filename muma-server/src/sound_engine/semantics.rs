@@ -283,8 +283,15 @@ pub fn eval<'a>(
         }
         Term::PlusOp(plus) => {
             let left = plus.left()?;
+            let right = plus.right()?;
             match eval(left, doc_body, g_beat, value_store, warnings, source_file_uri)? {
-                Value::SeqOvershoot(beat) => eval(plus.right()?, doc_body, &(g_beat - beat), value_store, warnings, source_file_uri),
+                Value::SeqOvershoot(beat) => eval(right, doc_body, &(g_beat - beat), value_store, warnings, source_file_uri),
+                Value::Float(left_float) => {
+                    match eval(right, doc_body, g_beat, value_store, warnings, source_file_uri)? {
+                        Value::Float(right_float) => Ok(Value::Float(left_float + right_float)),
+                        _ => Err(node_err!(right, "trying to add something that is not a Float value to a Float value"))
+                    }
+                }
                 non_empty_value => Ok(non_empty_value)
             }
         }

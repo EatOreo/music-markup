@@ -73,7 +73,7 @@ pub fn compute_hover(doc: &Doc, params: HoverParams) -> Option<Hover> {
                 if hover_node.kind() == "hit" {
                     let mut node = seq.node;
                     while let Some(parent) = node.parent()
-                        && matches!(Term::try_from(parent), Ok(Term::SeqMix(_)))
+                        && matches!(Term::try_from(parent), Ok(Term::SeqMix(_)) | Ok(Term::PlusOp(_)))
                     {
                         node = parent;
                     }
@@ -165,7 +165,18 @@ pub fn compute_hover(doc: &Doc, params: HoverParams) -> Option<Hover> {
                     });
                 }
             }
-            Term::PlusOp(_) => return None
+            Term::PlusOp(plus) => {
+                if doc.body[hover_node.byte_range()] == *"+" {
+                    let typ = types(plus.node, &doc.body, &type_context).ok()?;
+                    return Some(Hover {
+                        contents: lsp_types::Contents::MarkupContent(lsp_types::MarkupContent {
+                            kind: lsp_types::MarkupKind::Markdown,
+                            value: format!("`{}`", typ),
+                        }),
+                        range: Some(range_convert(plus.node.range()).ok()?),
+                    });
+                }
+            }
         }
         break;
     }

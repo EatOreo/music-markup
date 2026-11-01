@@ -261,12 +261,9 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
         Term::FunctionApp(fun_app) => {
             let name_node = fun_app.name()?;
             let name = name_node.value(doc_body);
-            let sig = ctx.function_get(name).ok_or_else(|| {
-                node_err!(
-                    name_node.node,
-                    "function not defined: \"{name}\""
-                )
-            })?;
+            let sig = ctx
+                .function_get(name)
+                .ok_or_else(|| node_err!(name_node.node, "function not defined: \"{name}\""))?;
             if !sig.args.is_empty() {
                 let args = fun_app
                     .args()
@@ -305,29 +302,46 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
                 }
             }
             Ok(sig.returns.clone())
-        },
+        }
         Term::PlusOp(plus) => {
             let left = plus.left()?;
-            let Type::Sequence(left_sig, left_keys) = types(left, doc_body, ctx)? else {
-                return Err(node_err!(
-                    left,
-                    "left side of \"+\" operator must be of type Sequence"
-                ));
-            };
             let right = plus.right()?;
-            let Type::Sequence(right_sig, right_keys) = types(right, doc_body, ctx)? else {
-                return Err(node_err!(
-                    right,
-                    "right side of \"+\" operator must be of type Sequence"
-                ));
-            };
-            if left_sig != right_sig {
-                return Err(NodeError::new(
-                    right,
-                    format!("trying to combine a sequence of signature {}/4 to left side with {}/4", right_sig, left_sig)
-                ));
+            match types(left, doc_body, ctx)? {
+                Type::Sequence(left_sig, left_keys) => {
+                    let Type::Sequence(right_sig, right_keys) = types(right, doc_body, ctx)? else {
+                        return Err(node_err!(
+                            right,
+                            "right side of \"+\" operator must be of type Sequence"
+                        ));
+                    };
+                    if left_sig != right_sig {
+                        return Err(NodeError::new(
+                            right,
+                            format!(
+                                "trying to combine a sequence of signature {}/4 to left side with {}/4",
+                                right_sig, left_sig
+                            ),
+                        ));
+                    }
+                    Ok(Type::Sequence(
+                        left_sig,
+                        right_keys.iter().fold(left_keys, |keys, k| keys.insert(*k)),
+                    ))
+                }
+                Type::Float => {
+                    let Type::Float = types(right, doc_body, ctx)? else {
+                        return Err(node_err!(
+                            right,
+                            "right side of \"+\" operator must be of type Float"
+                        ));
+                    };
+                    Ok(Type::Float)
+                }
+                _ => Err(node_err!(
+                    left,
+                    "left side of \"+\" operator must be of type Sequence or Float"
+                )),
             }
-            Ok(Type::Sequence(left_sig, right_keys.iter().fold(left_keys, |keys, k| keys.insert(*k))))
-        },
+        }
     }
 }
