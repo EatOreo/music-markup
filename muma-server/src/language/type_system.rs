@@ -1,10 +1,9 @@
-use std::fmt::{Display};
-
 use crate::common::node_error::NodeError;
 use crate::language::language::{self, Beat, NodeWrap, Term};
 use crate::language::type_context::TypeContext;
 use crate::node_err;
 use rpds::HashTrieSet;
+use std::fmt::Display;
 use tree_sitter::Node;
 
 #[derive(PartialEq, Debug, Clone)]
@@ -16,7 +15,23 @@ pub enum Type {
     Playable(Sig, u32),
     Source,
     Float,
+    /// if value can be determined statically the type carries it
+    ConstFloat(f32),
     FilePath,
+}
+
+impl Type {
+    /// if a functions accepts the super_type does it then accept self?
+    fn subtypes(&self, super_type: &Self) -> bool {
+        if self == super_type {
+            return true;
+        }
+        match (self, super_type) {
+            (Type::ConstFloat(_), Type::Float) => true,
+            // TODO: subtype for sequences and instruments
+            _ => false,
+        }
+    }
 }
 
 /// time signature in fourths, Sig(x) -> x/4
@@ -47,6 +62,7 @@ impl Display for Type {
             Type::Playable(sig, len) => write!(f, "Playable<{len} bars of {sig}>"),
             Type::Source => write!(f, "Source"),
             Type::Float => write!(f, "Float"),
+            Type::ConstFloat(float) => write!(f, "Constant Float {float}"),
             Type::FilePath => write!(f, "FilePath"),
         }
     }
@@ -107,7 +123,8 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
             let first_seq = *seqs
                 .get(0)
                 .ok_or_else(|| node_err!(seq_mix.node, "sequence mix is empty"))?;
-            if let Type::Sequence(first_sig, first_len, mut keys) = types(first_seq, doc_body, ctx)? {
+            if let Type::Sequence(first_sig, first_len, mut keys) = types(first_seq, doc_body, ctx)?
+            {
                 for s in seqs.iter().skip(1) {
                     if let Type::Sequence(sig, len, _keys) = types(*s, doc_body, ctx)? {
                         if sig != first_sig {
@@ -214,7 +231,7 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
                 ));
             }
         }
-        Term::Float(_) => Ok(Type::Float),
+        Term::Float(float) => Ok(Type::ConstFloat(float.value(doc_body)?)),
         Term::FilePath(_) => Ok(Type::FilePath),
         Term::ExtApp(ext_app) => {
             let name_node = ext_app.name()?;
@@ -227,7 +244,7 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
             })?;
             let caller_node = ext_app.caller()?;
             let caller_type = types(caller_node, doc_body, ctx)?;
-            if caller_type != sig.caller {
+            if !caller_type.subtypes(&sig.caller) {
                 return Err(node_err!(
                     caller_node,
                     "extension \".{}\" is not defined for type {}, but for {}",
@@ -249,7 +266,7 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
                         .map(|(_, t)| t)
                         .ok_or_else(|| node_err!(*arg, "too many arguments"))?;
                     let arg_type = types(*arg, doc_body, ctx)?;
-                    if arg_type != *expected_type {
+                    if !arg_type.subtypes(*&expected_type) {
                         return Err(node_err!(
                             *arg,
                             "requires argument of type {}",
@@ -294,7 +311,7 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
                         .map(|(_, t)| t)
                         .ok_or_else(|| node_err!(*arg, "too many arguments"))?;
                     let arg_type = types(*arg, doc_body, ctx)?;
-                    if arg_type != *expected_type {
+                    if !arg_type.subtypes(*&expected_type) {
                         return Err(node_err!(
                             *arg,
                             "requires argument of type {}",
@@ -325,7 +342,9 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
             let right = plus.right()?;
             match types(left, doc_body, ctx)? {
                 Type::Sequence(left_sig, left_len, left_keys) => {
-                    let Type::Sequence(right_sig, right_len, right_keys) = types(right, doc_body, ctx)? else {
+                    let Type::Sequence(right_sig, right_len, right_keys) =
+                        types(right, doc_body, ctx)?
+                    else {
                         return Err(node_err!(
                             right,
                             "right side of \"+\" operator must be of type Sequence"
@@ -347,20 +366,54 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
                     ))
                 }
                 Type::Float => {
-                    let Type::Float = types(right, doc_body, ctx)? else {
-                        return Err(node_err!(
+                    if types(right, doc_body, ctx)?.subtypes(&Type::Float) {
+                        Ok(Type::Float)
+                    } else {
+                        Err(node_err!(
                             right,
                             "right side of \"+\" operator must be of type Float"
-                        ));
-                    };
-                    Ok(Type::Float)
+                        ))
+                    }
                 }
+                Type::ConstFloat(left_val) => match types(right, doc_body, ctx)? {
+                    Type::ConstFloat(right_val) => Ok(Type::ConstFloat(left_val + right_val)),
+                    r if r.subtypes(&Type::Float) => Ok(Type::Float),
+                    _ => Err(node_err!(
+                        right,
+                        "right side of \"+\" operator must be of type Float"
+                    )),
+                },
                 _ => Err(node_err!(
                     left,
                     "left side of \"+\" operator must be of type Sequence or Float"
                 )),
             }
         }
-        
+        Term::MultOp(mult) => {
+            let left = mult.left()?;
+            let right = mult.right()?;
+            match (types(left, doc_body, ctx)?, types(right, doc_body, ctx)?) {
+                (Type::Sequence(sig, len, keys), Type::ConstFloat(val))
+                | (Type::ConstFloat(val), Type::Sequence(sig, len, keys)) => {
+                    Ok(Type::Sequence(sig, len * (val as u32), keys))
+                }
+                (Type::Sequence(_, _, _), Type::Float) => Err(node_err!(
+                    right,
+                    "must be able to determine factor statically to multiply sequence"
+                )),
+                (Type::Float, Type::Sequence(_, _, _)) => Err(node_err!(
+                    left,
+                    "must be able to determine factor statically to multiply sequence"
+                )),
+                (Type::ConstFloat(left_val), Type::ConstFloat(right_val)) => {
+                    Ok(Type::ConstFloat(left_val * right_val))
+                }
+                (l, r) if l.subtypes(&Type::Float) && r.subtypes(&Type::Float) => Ok(Type::Float),
+                _ => Err(node_err!(
+                    mult.node,
+                    "\"*\" must applied to Sequence and Float or two Floats"
+                )),
+            }
+        }
     }
 }

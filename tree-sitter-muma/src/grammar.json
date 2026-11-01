@@ -68,6 +68,10 @@
         {
           "type": "SYMBOL",
           "name": "plus_op"
+        },
+        {
+          "type": "SYMBOL",
+          "name": "mult_op"
         }
       ]
     },
@@ -93,30 +97,6 @@
                   "type": "STRING",
                   "value": "|"
                 }
-              },
-              {
-                "type": "CHOICE",
-                "members": [
-                  {
-                    "type": "SEQ",
-                    "members": [
-                      {
-                        "type": "IMMEDIATE_TOKEN",
-                        "content": {
-                          "type": "STRING",
-                          "value": ">"
-                        }
-                      },
-                      {
-                        "type": "STRING",
-                        "value": ">|"
-                      }
-                    ]
-                  },
-                  {
-                    "type": "BLANK"
-                  }
-                ]
               }
             ]
           }
@@ -445,6 +425,27 @@
           {
             "type": "STRING",
             "value": "+"
+          },
+          {
+            "type": "SYMBOL",
+            "name": "_term"
+          }
+        ]
+      }
+    },
+    "mult_op": {
+      "type": "PREC_LEFT",
+      "value": 5,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "SYMBOL",
+            "name": "_term"
+          },
+          {
+            "type": "STRING",
+            "value": "*"
           },
           {
             "type": "SYMBOL",

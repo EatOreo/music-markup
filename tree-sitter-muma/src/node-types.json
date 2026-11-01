@@ -59,6 +59,10 @@
           "named": true
         },
         {
+          "type": "mult_op",
+          "named": true
+        },
+        {
           "type": "plus_op",
           "named": true
         },
@@ -140,6 +144,10 @@
           "named": true
         },
         {
+          "type": "mult_op",
+          "named": true
+        },
+        {
           "type": "plus_op",
           "named": true
         },
@@ -206,6 +214,61 @@
           "named": true
         },
         {
+          "type": "mult_op",
+          "named": true
+        },
+        {
+          "type": "plus_op",
+          "named": true
+        },
+        {
+          "type": "seq_mix",
+          "named": true
+        },
+        {
+          "type": "sequence",
+          "named": true
+        },
+        {
+          "type": "sequence_application",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
+    "type": "mult_op",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "ext_application",
+          "named": true
+        },
+        {
+          "type": "file_path",
+          "named": true
+        },
+        {
+          "type": "float",
+          "named": true
+        },
+        {
+          "type": "function_application",
+          "named": true
+        },
+        {
+          "type": "instrument",
+          "named": true
+        },
+        {
+          "type": "mult_op",
+          "named": true
+        },
+        {
           "type": "plus_op",
           "named": true
         },
@@ -253,6 +316,10 @@
           "named": true
         },
         {
+          "type": "mult_op",
+          "named": true
+        },
+        {
           "type": "plus_op",
           "named": true
         },
@@ -297,6 +364,10 @@
         },
         {
           "type": "instrument",
+          "named": true
+        },
+        {
+          "type": "mult_op",
           "named": true
         },
         {
@@ -362,6 +433,10 @@
           "named": true
         },
         {
+          "type": "mult_op",
+          "named": true
+        },
+        {
           "type": "plus_op",
           "named": true
         },
@@ -410,6 +485,10 @@
           "named": true
         },
         {
+          "type": "mult_op",
+          "named": true
+        },
+        {
           "type": "plus_op",
           "named": true
         },
@@ -441,6 +520,10 @@
     "named": false
   },
   {
+    "type": "*",
+    "named": false
+  },
+  {
     "type": "+",
     "named": false
   },
@@ -454,14 +537,6 @@
   },
   {
     "type": "=>",
-    "named": false
-  },
-  {
-    "type": ">",
-    "named": false
-  },
-  {
-    "type": ">|",
     "named": false
   },
   {

@@ -11,7 +11,8 @@ pub enum Term<'a> {
     FilePath(NodeWrap<'a, FilePath>),
     ExtApp(NodeWrap<'a, ExtApplication>),
     FunctionApp(NodeWrap<'a, FunctionApplication>),
-    PlusOp(NodeWrap<'a, PlusOp>)
+    PlusOp(NodeWrap<'a, BinOp>),
+    MultOp(NodeWrap<'a, BinOp>),
 }
 
 impl<'a> TryFrom<Node<'a>> for Term<'a> {
@@ -29,7 +30,8 @@ impl<'a> TryFrom<Node<'a>> for Term<'a> {
             "file_path" => Ok(Term::FilePath(NodeWrap::<FilePath>::new(node))),
             "ext_application" => Ok(Term::ExtApp(NodeWrap::<ExtApplication>::new(node))),
             "function_application" => Ok(Term::FunctionApp(NodeWrap::<FunctionApplication>::new(node))),
-            "plus_op" => Ok(Term::PlusOp(NodeWrap::<PlusOp>::new(node))),
+            "plus_op" => Ok(Term::PlusOp(NodeWrap::<BinOp>::new(node))),
+            "mult_op" => Ok(Term::MultOp(NodeWrap::<BinOp>::new(node))),
             unimplemented => Err(node_err!(
                 node,
                 "Parse Error: {unimplemented} node is unimplemented!"
@@ -232,13 +234,13 @@ impl<'a> NodeWrap<'a, FunctionApplication> {
     }
 }
 
-pub struct PlusOp {}
-impl<'a> NodeWrap<'a, PlusOp> {
+pub struct BinOp {}
+impl<'a> NodeWrap<'a, BinOp> {
     pub fn left(&self) -> Result<Node<'a>, NodeError<'a>> {
         self.node.named_child(0).ok_or_else(|| {
             node_err!(
                 self.node,
-                "Parse Error: plus operator has no left term! (left side)"
+                "Parse Error: binary operator has no left term! (left side)"
             )
         })
     }
@@ -246,7 +248,7 @@ impl<'a> NodeWrap<'a, PlusOp> {
         self.node.named_child(1).ok_or_else(|| {
             node_err!(
                 self.node,
-                "Parse Error: plus operator has no right term! (right side)"
+                "Parse Error: binary operator has no right term! (right side)"
             )
         })
     }

@@ -177,6 +177,18 @@ pub fn compute_hover(doc: &Doc, params: HoverParams) -> Option<Hover> {
                     });
                 }
             }
+            Term::MultOp(mult) => {
+                if doc.body[hover_node.byte_range()] == *"*" {
+                    let typ = types(mult.node, &doc.body, &type_context).ok()?;
+                    return Some(Hover {
+                        contents: lsp_types::Contents::MarkupContent(lsp_types::MarkupContent {
+                            kind: lsp_types::MarkupKind::Markdown,
+                            value: format!("`{}`", typ),
+                        }),
+                        range: Some(range_convert(mult.node.range()).ok()?),
+                    });
+                }
+            }
         }
         break;
     }

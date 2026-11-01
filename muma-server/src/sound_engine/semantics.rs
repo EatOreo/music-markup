@@ -65,7 +65,11 @@ pub fn eval<'a>(
             let bar_index = g_beat / sig;
             let beat_index = g_beat % sig;
             let Some(bar) = seq.bar(bar_index) else {
-                return Ok(Value::SeqOvershoot(u32::try_from(seq.bars().len()).map_err(|e| NodeError::new(node, e.to_string()))? * sig));
+                return Ok(Value::SeqOvershoot(
+                    u32::try_from(seq.bars().len())
+                        .map_err(|e| NodeError::new(node, e.to_string()))?
+                        * sig,
+                ));
             };
             let beat = bar.beat(beat_index).ok_or_else(|| {
                 node_err!(
@@ -111,13 +115,16 @@ pub fn eval<'a>(
             let mut empties = 0;
             let mut longest_empty = 0;
             for s in seq_mix.seqs() {
-                seq_count += 1; 
+                seq_count += 1;
                 // FALLBACK! if a sequence of a sequence mix fails to evaluate,
                 // we just skip it and add the error as a warning, returning a sequence mix missing that sequence
                 if let Err(err) = (|| {
                     match eval(s, doc_body, g_beat, value_store, warnings, source_file_uri)? {
                         Value::SeqSlice(mut slice_hits) => key_hits.append(&mut slice_hits),
-                        Value::SeqOvershoot(beat) => {empties += 1; longest_empty = longest_empty.max(beat)},
+                        Value::SeqOvershoot(beat) => {
+                            empties += 1;
+                            longest_empty = longest_empty.max(beat)
+                        }
                         _ => {
                             return Err(node_err!(
                                 s,
@@ -284,15 +291,82 @@ pub fn eval<'a>(
         Term::PlusOp(plus) => {
             let left = plus.left()?;
             let right = plus.right()?;
-            match eval(left, doc_body, g_beat, value_store, warnings, source_file_uri)? {
-                Value::SeqOvershoot(beat) => eval(right, doc_body, &(g_beat - beat), value_store, warnings, source_file_uri),
+            match eval(
+                left,
+                doc_body,
+                g_beat,
+                value_store,
+                warnings,
+                source_file_uri,
+            )? {
+                Value::SeqOvershoot(beat) => eval(
+                    right,
+                    doc_body,
+                    &(g_beat - beat),
+                    value_store,
+                    warnings,
+                    source_file_uri,
+                ),
                 Value::Float(left_float) => {
-                    match eval(right, doc_body, g_beat, value_store, warnings, source_file_uri)? {
+                    match eval(
+                        right,
+                        doc_body,
+                        g_beat,
+                        value_store,
+                        warnings,
+                        source_file_uri,
+                    )? {
                         Value::Float(right_float) => Ok(Value::Float(left_float + right_float)),
-                        _ => Err(node_err!(right, "trying to add something that is not a Float value to a Float value"))
+                        _ => Err(node_err!(
+                            right,
+                            "trying to add something that is not a Float value to a Float value"
+                        )),
                     }
                 }
-                non_empty_value => Ok(non_empty_value)
+                non_empty_value => Ok(non_empty_value),
+            }
+        }
+        Term::MultOp(mult) => {
+            let left = mult.left()?;
+            let right = mult.right()?;
+            match (
+                eval(
+                    left,
+                    doc_body,
+                    g_beat,
+                    value_store,
+                    warnings,
+                    source_file_uri,
+                )?,
+                eval(
+                    right,
+                    doc_body,
+                    g_beat,
+                    value_store,
+                    warnings,
+                    source_file_uri,
+                )?,
+            ) {
+                (Value::SeqSlice(hits), Value::Float(_))
+                | (Value::Float(_), Value::SeqSlice(hits)) => Ok(Value::SeqSlice(hits)),
+                (l @ Value::SeqOvershoot(seq_len), Value::Float(factor))
+                | (l @ Value::Float(factor), Value::SeqOvershoot(seq_len)) => {
+                    let multi_len = seq_len * (factor as u32);
+                    if multi_len <= *g_beat { 
+                        Ok(Value::SeqOvershoot(multi_len))
+                    } else {
+                        // eval the sequence with g_beat adjusted
+                        if matches!(l, Value::SeqOvershoot(_)) {
+                            eval(left, doc_body, &(g_beat % seq_len), value_store, warnings, source_file_uri)
+                        }
+                        else {
+                            eval(right, doc_body, &(g_beat % seq_len), value_store, warnings, source_file_uri)
+                        }
+                    }
+                }
+                // TODO: float multiplication
+                // this is a FALLBACK, if the * operation is not well formed just eval to the left side
+                (non_empty_value, _) => Ok(non_empty_value),
             }
         }
     }

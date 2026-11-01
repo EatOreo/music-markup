@@ -34,6 +34,7 @@ export default grammar({
       $.ext_application,
       $.function_application,
       $.plus_op,
+      $.mult_op,
     ),
 
     sequence: $ => seq('[', repeat(seq($.bar, token.immediate('|'))), $.bar, ']'),
@@ -64,5 +65,6 @@ export default grammar({
     function_name: _ => /[a-z_][a-z0-9_]*/,
 
     plus_op: $ => prec.right(4, seq($._term, '+', $._term)),
+    mult_op: $ => prec.left(5, seq($._term, '*', $._term)),
   }
 });

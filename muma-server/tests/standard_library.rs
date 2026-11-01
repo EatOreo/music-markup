@@ -39,6 +39,7 @@ fn some_value(of_type: &Type) -> Value {
             test_source_muma_uri,
             "../muma-examples/assets/kick.m4a".to_owned(),
         ), // depends on file existing!
+        Type::ConstFloat(val) => Value::Float(*val),
     }
 }
 
