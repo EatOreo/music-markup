@@ -9,7 +9,7 @@ Inst {} ! Seq {}
 ==================
 Seq App 2
 ==================
-Inst {} ! |x|
+Inst {} ! [x]
 ---
 (source_file
   (sequence_application (instrument) (sequence (bar (hit))))
@@ -30,8 +30,8 @@ Inst {
   c => file(@../samples/clap.mp3),
   s => sine(123.45),
 } ! Seq {
-  |k k |kkkk|,
-  |    |,
+  [k k |kkkk]
+  [    ]
 }
 ---
 (source_file
@@ -58,7 +58,7 @@ Seq App missing right
 Inst {} ! 
 ---
 (source_file
-  (sequence_application (instrument) (sequence (MISSING "|")))
+  (sequence_application (instrument) (MISSING float))
 )
 ==================
 Seq App missing left

@@ -1,7 +1,7 @@
 ==================
 Seq Mix 1
 ==================
-Seq {|k k |,}
+Seq {[k k ],}
 ---
 (source_file
   (seq_mix
@@ -14,9 +14,9 @@ Seq {|k k |,}
 Seq Mix 2
 ==================
 Seq {
-  |k k |kkkk|,
-  // |  s |
-  |    |,
+  [k k |kkkk]
+  // [  s ]
+  [    ]
 }
 ---
 (source_file
@@ -31,11 +31,11 @@ Seq {
   )
 )
 ==================
-Seq Mix missing "," 1
+Seq Mix no "," 1
 ==================
 Seq {
-  |k k |kkkk|
-  |    |,
+  [k k |kkkk]
+  [    ],
 }
 ---
 (source_file
@@ -44,22 +44,21 @@ Seq {
       (bar (hit) (pause) (hit) (pause))
       (bar (hit) (hit) (hit) (hit))
     )
-    (MISSING ",")
     (sequence 
       (bar (pause) (pause) (pause) (pause))
     )
   )
 )
 ==================
-Seq Mix missing "," 2
+Seq Mix no "," 2
 ==================
 Seq {
-  |x|
+  [x]
 }
 ---
 (source_file
   (seq_mix
-    (ERROR (sequence (bar (hit))))
+    (sequence (bar (hit)))
   )
 )
 ==================
@@ -74,8 +73,8 @@ Seq {}
 Seq Mix nested
 ==================
 Seq {
-  |x|,
-  Seq {| |, |y|,},
+  [x],
+  Seq {[ ], [y],},
 }
 ---
 (source_file
@@ -100,19 +99,20 @@ Seq {
 ==================
 Seq Mix error 1 
 ==================
-Seq {|k k |,
+Seq {[k k ],
 ---
 (source_file
-  (ERROR
+  (seq_mix
     (sequence 
       (bar (hit) (pause) (hit) (pause))
     )
+    (MISSING "}")
   )
 )
 ==================
 Seq Mix error 2 
 ==================
-Seq |k k |
+Seq [k k ]
 ---
 (source_file
   (ERROR)

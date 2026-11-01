@@ -4,7 +4,7 @@ use muma_server::language::language::{Beat, Term};
 
 #[test]
 fn lang_sequence() {
-    let doc_body = "|ks k| h__|";
+    let doc_body = "[ks k| h__]";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let term: Term = node.try_into().unwrap();
@@ -37,9 +37,9 @@ fn lang_sequence() {
 #[test]
 fn lang_seq_mix() {
     let doc_body = "Seq { 
-                // |ssss|,
-                |ks k| hs |  __|,
-                |hhhh|,
+                // [ssss],
+                [ks k| hs |  __],
+                [hhhh],
             }";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
@@ -149,7 +149,7 @@ fn lang_inst() {
 }
 #[test]
 fn lang_seq_app_1() {
-    let doc_body = "Inst { k => file(@kick.mp3), } ! |k   |";
+    let doc_body = "Inst { k => file(@kick.mp3), } ! [k   ]";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let term: Term = node.try_into().unwrap();
@@ -176,8 +176,8 @@ fn lang_seq_app_2() {
             }
             // apply sequence below
             ! Seq {
-                |k   |,
-                |hhhh|hhh |,
+                [k   ],
+                [hhhh|hhh ],
             }";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();

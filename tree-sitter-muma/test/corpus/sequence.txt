@@ -1,7 +1,7 @@
 ==================
 Seq 1
 ==================
-|    |k k |
+[    |k k ]
 ---
 (source_file
   (sequence 
@@ -13,7 +13,7 @@ Seq 1
 ==================
 Seq 2
 ==================
-|ksks|
+[ksks]
 ---
 (source_file
   (sequence 
@@ -23,7 +23,7 @@ Seq 2
 ==================
 Seq 3
 ==================
-  |k   | k  |  k |   k|
+  [k   | k  |  k |   k]
 
 ---
 (source_file
@@ -37,18 +37,18 @@ Seq 3
 ==================
 Seq error 1
 ==================
-|kkkk
+[kkkk
 ---
 (source_file
   (sequence
     (bar (hit) (hit) (hit) (hit))
-      (MISSING "|")
+      (MISSING "]")
   )
 )
 ==================
 Seq with sustain
 ==================
-  |k__ | k  |_ k_|
+  [k__ | k  |_ k_]
 
 ---
 (source_file

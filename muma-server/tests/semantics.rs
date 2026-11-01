@@ -21,7 +21,7 @@ fn gentle_sine(freq: f32) -> SourceBox {
 
 #[test]
 fn eval_sequence() {
-    let doc_body = "|ks k| hs |";
+    let doc_body = "[ks k| hs ]";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let mut file_manager = Arc::new(Mutex::new(FileManagerCore::new()));
@@ -153,7 +153,7 @@ fn eval_float_decimal() {
 
 #[test]
 fn eval_seq_application() {
-    let doc_body = "Inst { k => sine(100) s => sine(200) } ! |ks k|  s |";
+    let doc_body = "Inst { k => sine(100) s => sine(200) } ! [ks k|  s ]";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let mut file_manager = Arc::new(Mutex::new(FileManagerCore::new()));
@@ -221,7 +221,7 @@ fn eval_seq_application() {
 #[test]
 fn eval_seq_mix_application() {
     let doc_body =
-        "Inst { k => sine(100), s => sine(200), x => sine(10) } ! Seq { |ks k|  s |, |x_ x|, }";
+        "Inst { k => sine(100), s => sine(200), x => sine(10) } ! Seq { [ks k|  s ]  [x_ x], }";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let mut file_manager = Arc::new(Mutex::new(FileManagerCore::new()));
@@ -303,7 +303,7 @@ fn eval_seq_mix_application() {
 
 #[test]
 fn eval_seq_application_with_playtime_error() {
-    let doc_body = "Inst { x => sine(10) } ! |x  x|xxx|";
+    let doc_body = "Inst { x => sine(10) } ! [x  x|xxx]";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let mut file_manager = Arc::new(Mutex::new(FileManagerCore::new()));
@@ -362,7 +362,7 @@ fn eval_seq_application_with_playtime_error() {
 
 #[test]
 fn eval_seq_application_sustain() {
-    let doc_body = "Inst { x => sine(100), } ! |x x_|x__ |x___|";
+    let doc_body = "Inst { x => sine(100), } ! [x x_|x__ |x___]";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     let mut file_manager = Arc::new(Mutex::new(FileManagerCore::new()));

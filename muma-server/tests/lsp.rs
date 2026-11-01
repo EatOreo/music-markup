@@ -46,9 +46,9 @@ Inst {
 }
 // tests
 ! Seq {
-  |6 6 |55 4| 432|45 6|  6 |55 4| 432|,
-  |4   |1___|4___|5__ |3___|   2|    |,
-  // |6___|    |2_1_|8 6_|6___|    |2_1_|
+  [6 6 |55 4| 432|45 6|  6 |55 4| 432]
+  [4   |1___|4___|5__ |3___|   2|    ]
+  // [6___|    |2_1_|8 6_|6___|    |2_1_]
 }";
     let tree = parse_tree(doc_body);
     let doc = Doc {
@@ -72,7 +72,7 @@ Inst {
         )
         .map(|h| h.contents)
     };
-    assert!(format!("{:?}", _compute_hover(1, 0)).contains("Instrument<(1 2 3 4 5 6 7)>"));
+    assert!(format!("{:?}", _compute_hover(1, 0)).contains("Instrument<keys{1 2 3 4 5 6 7}>"));
     assert!(format!("{:?}", _compute_hover(2, 12)).contains("fun triangle(freq: Float) -> Source"));
     assert!(format!("{:?}", _compute_hover(2, 18)).contains("Float"));
     assert!(
@@ -80,8 +80,8 @@ Inst {
             .contains("ext amplify(self: Source, val: Float) -> Source")
     );
     assert!(format!("{:?}", _compute_hover(11, 0)).contains("Playable"));
-    assert!(format!("{:?}", _compute_hover(11, 2)).contains("Sequence<4/4, (1 2 3 4 5 6)>"));
-    assert!(format!("{:?}", _compute_hover(13, 2)).contains("Sequence<4/4, (1 2 3 4 5)>"));
+    assert!(format!("{:?}", _compute_hover(11, 2)).contains("Sequence<7 bars of 4/4, keys{1 2 3 4 5 6}>"));
+    assert!(format!("{:?}", _compute_hover(13, 2)).contains("Sequence<7 bars of 4/4, keys{1 2 3 4 5}>"));
 }
 
 #[test]
@@ -151,8 +151,8 @@ Inst {
 }
 ! Seq {
   Inst {},
-  |4   |1___|4___|5__ |3___|   2|    |,
-  // |6___|    |2_1_|8 6_|6___|    |2_1_|
+  [4   |1___|4___|5__ |3___|   2|    ]
+  // [6___|    |2_1_|8 6_|6___|    |2_1_]
 }";
     let tree = parse_tree(doc_body);
     let doc = Doc {
@@ -295,7 +295,7 @@ fn lsp_integration() {
                         "file:///tmp/a.muma".parse::<Uri>().unwrap(),
                         LanguageKind::new("muma"),
                         1,
-                        "|x|xx|".to_owned(),
+                        "[x|xx]".to_owned(),
                     )),
                 ),
             ))
@@ -381,7 +381,7 @@ fn lsp_integration() {
 
         // change document to well typed
         let edit = TextDocumentContentChangeEvent::TextDocumentContentChangeWholeDocument(
-            TextDocumentContentChangeWholeDocument::new("|x_|xx|".to_owned()),
+            TextDocumentContentChangeWholeDocument::new("[x_|xx]".to_owned()),
         );
         client_conn
             .sender
@@ -450,7 +450,7 @@ fn lsp_integration() {
             );
             let h: Hover = serde_json::from_value(hover_type.result.unwrap()).unwrap();
             assert!(
-                format!("{:?}", h.contents).contains("Sequence<2/4"),
+                format!("{:?}", h.contents).contains("Sequence<2 bars of 2/4, keys{x}>"),
                 "expect hover response to contain the type of the term (Sequence<2/4, (...)>): \n {:?}",
                 h.contents
             );

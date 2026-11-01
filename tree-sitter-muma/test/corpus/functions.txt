@@ -115,7 +115,7 @@ file(@file.mp3).amplify()
 ==================
 Extension multiple arguments
 ==================
-file(@.).amplify(10.3, |x |, -3.10)
+file(@.).amplify(10.3, [x ], -3.10)
 ---
 (source_file
   (ext_application 

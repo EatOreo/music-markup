@@ -46,12 +46,12 @@ fn some_value(of_type: &Type) -> Value {
 fn display_value(val: &Value) -> String {
     match val {
         Value::PlaySources(_) => "(...) ! (...)".to_owned(),
-        Value::SeqSlice(_) => "|...|".to_owned(),
+        Value::SeqSlice(_) => "[...|...]".to_owned(),
         Value::Instrument(_) => "Inst {...}".to_owned(),
         Value::Source(_) => "some_source".to_owned(),
         Value::Float(f) => f.to_string(),
         Value::FilePath(src, fp) => format!("{}/../{}", src, fp),
-        Value::SeqOvershoot(_) => "|...|<x>".to_owned(),
+        Value::SeqOvershoot(_) => "[...|...]<x>".to_owned(),
         Value::EmptyPlay => "empty play".to_owned(),
     }
 }

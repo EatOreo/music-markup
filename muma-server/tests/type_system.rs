@@ -5,12 +5,13 @@ use std::matches;
 
 #[test]
 fn type_sequence() {
-    let doc_body = "|ks k| hs_|";
+    let doc_body = "[ks k| hs_|    ]";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
 
     if let Ok(Type::Sequence(sig, len, keys)) = types(node, doc_body, &TypeContext::default()) {
         assert_eq!(sig, Sig(4));
+        assert_eq!(len, 3);
         assert_eq!(keys.iter().len(), 3);
         assert!(keys.contains(&'k'));
         assert!(keys.contains(&'s'));
@@ -22,7 +23,7 @@ fn type_sequence() {
 
 #[test]
 fn type_sequence_time_signature_error() {
-    let doc_body = "|ks k| hs|";
+    let doc_body = "[ks k| hs]";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     if let Err(err) = types(node, doc_body, &TypeContext::default()) {
@@ -34,7 +35,7 @@ fn type_sequence_time_signature_error() {
 
 #[test]
 fn type_sequence_floating_sustain_error() {
-    let doc_body = "|x___| __ |";
+    let doc_body = "[x___| __ ]";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     if let Err(err) = types(node, doc_body, &TypeContext::default()) {
@@ -46,12 +47,13 @@ fn type_sequence_floating_sustain_error() {
 
 #[test]
 fn type_seq_mix() {
-    let doc_body = "Seq {|ks kx| hs x|, |xxxxx|,}";
+    let doc_body = "Seq {[ks kx| hs x] [xxxxx|xxxxx]}";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
 
     if let Ok(Type::Sequence(sig, len, keys)) = types(node, doc_body, &TypeContext::default()) {
         assert_eq!(sig, Sig(5));
+        assert_eq!(len, 2);
         assert_eq!(keys.iter().len(), 4);
         assert!(keys.contains(&'k'));
         assert!(keys.contains(&'s'));
@@ -64,7 +66,7 @@ fn type_seq_mix() {
 
 #[test]
 fn type_seq_mix_error_time_signature_error() {
-    let doc_body = "Seq {|ks kx|sx___|, |xxxx|,}";
+    let doc_body = "Seq {[ks kx|sx___]  [xxxx]}";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     if let Err(err) = types(node, doc_body, &TypeContext::default()) {
@@ -103,7 +105,7 @@ fn type_instrument_error() {
 
 #[test]
 fn type_playable() {
-    let doc_body = "Inst { x => sine(100), y => sine(200) } ! |xxxx|";
+    let doc_body = "Inst { x => sine(100), y => sine(200) } ! [xxxx]";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
@@ -114,7 +116,7 @@ fn type_playable() {
 
 #[test]
 fn type_playable_error() {
-    let doc_body = "|xxxx| ! |yyyy|";
+    let doc_body = "[xxxx] ! [yyyy]";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     if let Err(err) = types(node, doc_body, &TypeContext::default()) {
@@ -126,7 +128,7 @@ fn type_playable_error() {
 
 #[test]
 fn type_playable_hit_key_not_in_inst_error() {
-    let doc_body = "Inst { x => sine(100) } ! |x y |";
+    let doc_body = "Inst { x => sine(100) } ! [x y ]";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     if let Err(err) = types(node, doc_body, &TypeContext::default()) {
@@ -165,7 +167,7 @@ fn type_float() {
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
         types(node, doc_body, &TypeContext::default()),
-        Ok(Type::Float)
+        Ok(Type::ConstFloat(67.0))
     ));
 }
 
@@ -236,16 +238,16 @@ fn type_big() {
             // y => sine(300)
         } 
         ! Seq {
-            |x__| y |,
-            |   |x_x|,
-            |  y| y_|,
+            [x__| y ]
+            [   |x_x]
+            [  y| y_]
         }
     ";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
         types(node, doc_body, &TypeContext::default()),
-        Ok(Type::Playable(Sig(4), 2))
+        Ok(Type::Playable(Sig(3), 2))
     ));
 }
 
