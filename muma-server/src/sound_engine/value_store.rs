@@ -93,6 +93,15 @@ impl ValueStore {
                     };
                     Ok(Value::Source(Box::new(src.low_pass(*freq as u32))))
                 }),
+                StdLibExtensions::SourceFadeOut => Box::new(|caller, args| {
+                    let (Value::Source(src), Some(Value::Float(secs))) = (caller, args.get(0))
+                    else {
+                        return Err(FunError::ArgErr);
+                    };
+                    Ok(Value::Source(Box::new(
+                        src.fade_out(Duration::from_secs_f32(*secs)),
+                    )))
+                }),
             };
             extensions.insert_mut(ext.name().to_owned(), ext_value);
         }

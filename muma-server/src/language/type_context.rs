@@ -75,6 +75,11 @@ impl TypeContext {
                     args: vec![("freq".to_owned(), Type::Float)],
                     returns: Type::Source,
                 },
+                StdLibExtensions::SourceFadeOut => ExtensionTypeSignature {
+                    caller: Type::Source,
+                    args: vec![("secs".to_owned(), Type::Float)],
+                    returns: Type::Source,
+                },
             };
             extensions.insert_mut(ext.name().to_owned(), type_signature);
         }

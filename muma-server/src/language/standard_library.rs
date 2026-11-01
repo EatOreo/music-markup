@@ -7,6 +7,7 @@ pub enum StdLibExtensions {
     SourceReverb,
     SourceMix,
     SourceLowPass,
+    SourceFadeOut,
 }
 
 impl StdLibExtensions {
@@ -17,6 +18,7 @@ impl StdLibExtensions {
             StdLibExtensions::SourceReverb => "reverb",
             StdLibExtensions::SourceMix => "mix",
             StdLibExtensions::SourceLowPass => "low_pass",
+            StdLibExtensions::SourceFadeOut => "fade_out",
         }
     }
 }
