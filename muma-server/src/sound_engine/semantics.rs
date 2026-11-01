@@ -299,14 +299,17 @@ pub fn eval<'a>(
                 warnings,
                 source_file_uri,
             )? {
-                Value::SeqOvershoot(beat) => eval(
+                Value::SeqOvershoot(left_len) => match eval(
                     right,
                     doc_body,
-                    &(g_beat - beat),
+                    &(g_beat - left_len),
                     value_store,
                     warnings,
                     source_file_uri,
-                ),
+                ) {
+                    Ok(Value::SeqOvershoot(right_len)) => Ok(Value::SeqOvershoot(left_len + right_len)),
+                    right => right
+                },
                 Value::Float(left_float) => {
                     match eval(
                         right,
@@ -364,7 +367,7 @@ pub fn eval<'a>(
                         }
                     }
                 }
-                // TODO: float multiplication
+                (Value::Float(left_val), Value::Float(right_val)) => Ok(Value::Float(left_val * right_val)),
                 // this is a FALLBACK, if the * operation is not well formed just eval to the left side
                 (non_empty_value, _) => Ok(non_empty_value),
             }

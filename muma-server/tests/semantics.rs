@@ -270,17 +270,17 @@ fn eval_seq_mix_application() {
         g_beat += 1;
     }
     let Ok(Value::EmptyPlay) = eval(
-            node,
-            doc_body,
-            &9,
-            &ValueStore::default(&mut file_manager),
-            &mut vec![],
-            &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
-        ) else {
-            panic! {"should evaluate to Play value"}
-        };
-        const EMPTY_PLAY: Option<(f32, u32, usize)> = Some((0.0, 0, 0)); // special value signaling EmptyPlay value
-        actual.push((EMPTY_PLAY, EMPTY_PLAY));
+        node,
+        doc_body,
+        &9,
+        &ValueStore::default(&mut file_manager),
+        &mut vec![],
+        &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
+    ) else {
+        panic! {"should evaluate to Play value"}
+    };
+    const EMPTY_PLAY: Option<(f32, u32, usize)> = Some((0.0, 0, 0)); // special value signaling EmptyPlay value
+    actual.push((EMPTY_PLAY, EMPTY_PLAY));
     assert!(
         matches!(
             actual[..],
@@ -693,4 +693,160 @@ fn eval_file_path() {
         source_file_uri.to_file_path().unwrap().file_name().unwrap(),
         "a.muma"
     );
+}
+
+#[test]
+fn eval_plus_numbers() {
+    let doc_body = "20 + 43.5";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let mut file_manager = Arc::new(Mutex::new(FileManagerCore::new()));
+    let Ok(Value::Float(value)) = eval(
+        node,
+        doc_body,
+        &0,
+        &ValueStore::default(&mut file_manager),
+        &mut vec![],
+        &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
+    ) else {
+        panic!("is not FilePath value")
+    };
+    assert_eq!(value, 63.5);
+}
+
+#[test]
+fn eval_mult_numbers() {
+    let doc_body = "20.5 * 4 * 0.5";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let mut file_manager = Arc::new(Mutex::new(FileManagerCore::new()));
+    let Ok(Value::Float(value)) = eval(
+        node,
+        doc_body,
+        &0,
+        &ValueStore::default(&mut file_manager),
+        &mut vec![],
+        &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
+    ) else {
+        panic!("is not FilePath value")
+    };
+    assert_eq!(value, 41.);
+}
+
+#[test]
+fn eval_plus_mult_numbers() {
+    let doc_body = "0.5 * 4 + 8";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let mut file_manager = Arc::new(Mutex::new(FileManagerCore::new()));
+    let Ok(Value::Float(value)) = eval(
+        node,
+        doc_body,
+        &0,
+        &ValueStore::default(&mut file_manager),
+        &mut vec![],
+        &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
+    ) else {
+        panic!("is not FilePath value")
+    };
+    assert_eq!(value, 10.);
+}
+
+#[test]
+fn eval_plus_sequence() {
+    let doc_body = "[ab] + [cd] + [l_|f_]";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let mut file_manager = Arc::new(Mutex::new(FileManagerCore::new()));
+    let mut actual = vec![];
+    for i in 0..8 {
+        if let Ok(Value::SeqSlice(mut hits)) = eval(
+            node,
+            doc_body,
+            &i,
+            &ValueStore::default(&mut file_manager),
+            &mut vec![],
+            &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
+        ) {
+            if let Some(hit) = hits.pop_back() {
+                actual.push((
+                    hit.key,
+                    hit.document_range.start_point.column,
+                    hit.duration.get(),
+                ));
+            }
+        }
+    }
+    assert!(
+        matches!(
+            actual[..],
+            [
+                ('a', 1, 1),
+                ('b', 2, 1),
+                ('c', 8, 1),
+                ('d', 9, 1),
+                ('l', 15, 2),
+                ('f', 18, 2),
+            ]
+        ),
+        "{:?}",
+        actual
+    );
+    assert!(matches!(
+        eval(
+            node,
+            doc_body,
+            &8,
+            &ValueStore::default(&mut file_manager),
+            &mut vec![],
+            &"file:///tmp/a.muma".parse::<Uri>().unwrap()
+        ),
+        Ok(Value::SeqOvershoot(8))
+    ))
+}
+
+#[test]
+fn eval_mult_sequence() {
+    let doc_body = "[ab] * 2";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let mut file_manager = Arc::new(Mutex::new(FileManagerCore::new()));
+    let mut actual = vec![];
+    for i in 0..4 {
+        if let Ok(Value::SeqSlice(mut hits)) = eval(
+            node,
+            doc_body,
+            &i,
+            &ValueStore::default(&mut file_manager),
+            &mut vec![],
+            &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
+        ) {
+            if let Some(hit) = hits.pop_back() {
+                actual.push((
+                    hit.key,
+                    hit.document_range.start_point.column,
+                    hit.duration.get(),
+                ));
+            }
+        }
+    }
+    assert!(
+        matches!(
+            actual[..],
+            [('a', 1, 1), ('b', 2, 1), ('a', 1, 1), ('b', 2, 1),]
+        ),
+        "{:?}",
+        actual
+    );
+    assert!(matches!(
+        eval(
+            node,
+            doc_body,
+            &4,
+            &ValueStore::default(&mut file_manager),
+            &mut vec![],
+            &"file:///tmp/a.muma".parse::<Uri>().unwrap()
+        ),
+        Ok(Value::SeqOvershoot(4))
+    ))
 }

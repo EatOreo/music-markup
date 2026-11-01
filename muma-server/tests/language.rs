@@ -451,3 +451,91 @@ fn lang_file_path() {
         _ => assert!(false),
     }
 }
+
+#[test]
+fn lang_plus_op_1() {
+    let doc_body = "1.0 + 2";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let term: Term = node.try_into().unwrap();
+
+    match term {
+        Term::PlusOp(plus) => {
+            assert!(matches!(
+                plus.left().unwrap().try_into().unwrap(),
+                Term::Float(_)
+            ));
+            assert!(matches!(
+                plus.right().unwrap().try_into().unwrap(),
+                Term::Float(_)
+            ));
+        }
+        _ => assert!(matches!(term, Term::SeqApp(_))),
+    }
+}
+
+#[test]
+fn lang_plus_op_2() {
+    let doc_body = "[000|111] + [a__]";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let term: Term = node.try_into().unwrap();
+
+    match term {
+        Term::PlusOp(plus) => {
+            assert!(matches!(
+                plus.left().unwrap().try_into().unwrap(),
+                Term::Sequence(_)
+            ));
+            assert!(matches!(
+                plus.right().unwrap().try_into().unwrap(),
+                Term::Sequence(_)
+            ));
+        }
+        _ => assert!(matches!(term, Term::SeqApp(_))),
+    }
+}
+
+#[test]
+fn lang_mult_op_1() {
+    let doc_body = "1.0 * 2";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let term: Term = node.try_into().unwrap();
+
+    match term {
+        Term::MultOp(mult) => {
+            assert!(matches!(
+                mult.left().unwrap().try_into().unwrap(),
+                Term::Float(_)
+            ));
+            assert!(matches!(
+                mult.right().unwrap().try_into().unwrap(),
+                Term::Float(_)
+            ));
+        }
+        _ => assert!(matches!(term, Term::SeqApp(_))),
+    }
+}
+
+#[test]
+fn lang_mult_op_2() {
+    let doc_body = "[bob] * 2";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    let term: Term = node.try_into().unwrap();
+
+    match term {
+        Term::MultOp(mult) => {
+            assert!(matches!(
+                mult.left().unwrap().try_into().unwrap(),
+                Term::Sequence(_)
+            ));
+            assert!(matches!(
+                mult.right().unwrap().try_into().unwrap(),
+                Term::Float(_)
+            ));
+        }
+        _ => assert!(matches!(term, Term::SeqApp(_))),
+    }
+}

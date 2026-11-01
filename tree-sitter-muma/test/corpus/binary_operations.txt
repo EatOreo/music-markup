@@ -1,0 +1,154 @@
+==================
+"+" numbers 1
+==================
+1 + 2
+---
+(source_file
+  (plus_op (float) (float))
+)
+==================
+"+" numbers 2
+==================
+1 + 2.24234 + 3
+---
+(source_file
+  (plus_op (float) (plus_op (float) (float)))
+)
+==================
+"+" seqs 1
+==================
+[12] + [34|56]
+---
+(source_file
+  (plus_op 
+    (sequence (bar (hit) (hit))) 
+    (sequence (bar (hit) (hit)) (bar (hit) (hit)))
+  )
+)
+==================
+"+" seqs 2
+==================
+  [12] 
+  + [34|56]
+  + [78]
+  + [90]
+---
+(source_file
+  (plus_op 
+    (sequence (bar (hit) (hit))) 
+    (plus_op 
+      (sequence (bar (hit) (hit)) (bar (hit) (hit)))
+      (plus_op 
+        (sequence (bar (hit) (hit))) 
+        (sequence (bar (hit) (hit))) 
+      )
+    )
+  )
+)
+==================
+"+" seqs 3
+==================
+[12] 
++ 
+Seq {
+  [34|56]
+  [78]
+  [90]
+}
+---
+(source_file
+  (plus_op 
+    (sequence (bar (hit) (hit))) 
+    (seq_mix 
+      (sequence (bar (hit) (hit)) (bar (hit) (hit)))
+      (sequence (bar (hit) (hit))) 
+      (sequence (bar (hit) (hit))) 
+    )
+  )
+)
+==================
+"+" random terms
+==================
+  Inst {} + bob()
+---
+(source_file
+  (plus_op 
+    (instrument) 
+    (function_application (function_name))
+  )
+)
+==================
+"*" numbers
+==================
+0.11 * 2.0
+---
+(source_file
+  (mult_op (float) (float))
+)
+==================
+"*" seq and number
+==================
+[12] * 2
+---
+(source_file
+  (mult_op 
+    (sequence (bar (hit) (hit))) 
+    (float)
+  )
+)
+==================
+"+" and "*" 1
+==================
+0.11 * 2.0 + 12 * 2
+---
+(source_file
+  (plus_op
+    (mult_op (float) (float))
+    (mult_op (float) (float))
+  )
+)
+==================
+"+" and "*" 2
+==================
+0.11 + 2.0 * 12 + 2
+---
+(source_file
+  (plus_op
+    (float)
+    (plus_op 
+      (mult_op
+        (float)
+        (float)
+      )
+      (float) 
+    )
+  )
+)
+==================
+"+" and "*" 3
+==================
+2.0 * 12 * [ x]
+---
+(source_file
+  (mult_op
+    (mult_op (float) (float))
+    (sequence (bar (pause) (hit)))
+  )
+)
+==================
+"+" and "*" 3
+==================
+Seq {
+  [ x]
+  [x_]
+} * 2
+---
+(source_file
+  (mult_op
+    (seq_mix
+      (sequence (bar (pause) (hit)))
+      (sequence (bar (hit) (sustain)))
+    )
+    (float)
+  )
+)

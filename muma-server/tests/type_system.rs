@@ -47,7 +47,7 @@ fn type_sequence_floating_sustain_error() {
 
 #[test]
 fn type_seq_mix() {
-    let doc_body = "Seq {[ks kx| hs x] [xxxxx|xxxxx]}";
+    let doc_body = "Seq {[ks kx| hs x] [xxxxx] * 2}";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
 
@@ -280,5 +280,93 @@ fn type_file_path() {
     assert!(matches!(
         types(node, doc_body, &TypeContext::default()),
         Ok(Type::FilePath)
+    ));
+}
+
+#[test]
+fn type_number_plus() {
+    let doc_body = "1 + 2 + 3.0";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    assert!(matches!(
+        types(node, doc_body, &TypeContext::default()),
+        Ok(Type::ConstFloat(6.))
+    ));
+}
+
+#[test]
+fn type_number_mult() {
+    let doc_body = "1 * 1";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    assert!(matches!(
+        types(node, doc_body, &TypeContext::default()),
+        Ok(Type::ConstFloat(1.))
+    ));
+}
+
+#[test]
+fn type_number_plus_mult() {
+    let doc_body = "2 * 2 + 5";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    assert!(matches!(
+        types(node, doc_body, &TypeContext::default()),
+        Ok(Type::ConstFloat(9.))
+    ));
+}
+
+#[test]
+fn type_seq_plus() {
+    let doc_body = "[2 ] + [3 |2_]";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    assert!(matches!(
+        types(node, doc_body, &TypeContext::default()),
+        Ok(Type::Sequence(Sig(2), 3, _))
+    ));
+}
+
+#[test]
+fn type_seq_mix_plus() {
+    let doc_body = "[2 ] + Seq{ [3 ] [2_] } ";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    assert!(matches!(
+        types(node, doc_body, &TypeContext::default()),
+        Ok(Type::Sequence(Sig(2), 2, _))
+    ));
+}
+
+#[test]
+fn type_seq_plus_sig_error() {
+    let doc_body = "[1 ] + [2]";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    assert!(matches!(
+        types(node, doc_body, &TypeContext::default()),
+        Err(_)
+    ));
+}
+
+#[test]
+fn type_seq_mult() {
+    let doc_body = "[2  |a_ ] * 9";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    assert!(matches!(
+        types(node, doc_body, &TypeContext::default()),
+        Ok(Type::Sequence(Sig(3), 18, _))
+    ));
+}
+
+#[test]
+fn type_seq_mult_2() {
+    let doc_body = "2 * [2| | ]";
+    let tree = parse_tree(doc_body);
+    let node = tree.root_node().named_child(0).unwrap();
+    assert!(matches!(
+        types(node, doc_body, &TypeContext::default()),
+        Ok(Type::Sequence(Sig(1), 6, _))
     ));
 }
