@@ -4,10 +4,12 @@ use std::{
     sync::{Arc, RwLock},
 };
 use tree_sitter::Tree;
+use crate::language::type_system::Type;
 
 pub struct Doc {
     pub body: String,
     pub tree: Tree,
+    pub type_cache: Option<Type>
 }
 pub struct ServerState {
     pub docs: HashMap<Uri, Doc>,

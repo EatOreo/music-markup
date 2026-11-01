@@ -20,7 +20,8 @@ pub enum NotifyTUI {
     OpenedDoc(Uri),
     ClosedDoc(Uri),
     StoppedPlaying,
-    PlayInstrument(Instrument)
+    PlayInstrument(Instrument),
+    GBeat(u32),
 }
 
 #[derive(Debug)]

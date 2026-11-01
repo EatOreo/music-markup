@@ -1,9 +1,6 @@
 use crate::{
     Module, NotifyTUI,
-    common::{
-        file_manager::FileManager,
-        state::SyncState,
-    },
+    common::{file_manager::FileManager, state::SyncState},
     lsp::lsp::NotifyLSP,
     sound_engine::{
         se_diagnostics::SeDiagnostics,
@@ -139,6 +136,7 @@ fn play_loop(
         }
     };
     let mut g_beat = 0;
+    let _ = tui_sender.send(NotifyTUI::GBeat(g_beat));
     let mut diagnostics = SeDiagnostics::new();
     let mut player_pos_offset = Duration::ZERO;
     loop {
@@ -168,7 +166,14 @@ fn play_loop(
                     return false;
                 }
                 let mut warnings = vec![];
-                match eval(root, &doc.body, &g_beat, &value_store, &mut warnings, &active_doc_uri) {
+                match eval(
+                    root,
+                    &doc.body,
+                    &g_beat,
+                    &value_store,
+                    &mut warnings,
+                    &active_doc_uri,
+                ) {
                     Ok(Value::PlaySources(plays)) => {
                         for p in plays {
                             // schedule sound
@@ -181,6 +186,7 @@ fn play_loop(
                                 );
                             } else if (player_pos - beat_starts) > millis_per_beat {
                                 g_beat += 1;
+                                let _ = tui_sender.send(NotifyTUI::GBeat(g_beat));
                                 continue;
                             } else {
                                 controller.add(p.source.take_duration(
@@ -196,6 +202,7 @@ fn play_loop(
                     Ok(Value::EmptyPlay) => {
                         diagnostics.rm_expired_highlights(g_beat);
                         g_beat = 0;
+                        let _ = tui_sender.send(NotifyTUI::GBeat(g_beat));
                         player_pos_offset = beat_starts;
                         continue;
                     }
@@ -222,6 +229,7 @@ fn play_loop(
             diagnostics.send(active_doc_uri.clone(), lsp_sender);
 
             g_beat += 1;
+            let _ = tui_sender.send(NotifyTUI::GBeat(g_beat));
         }
 
         // only one message per loop? else we can do while

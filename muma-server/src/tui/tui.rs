@@ -70,6 +70,7 @@ pub fn render(
     playing: bool,
     logs: &Vec<String>,
     _settings: &Settings,
+    g_beat: &u32,
 ) {
     let [center, footer] =
         Layout::vertical([Constraint::Percentage(100), Constraint::Min(1)]).areas(frame.area());
@@ -96,7 +97,7 @@ pub fn render(
                 // render contents
                 match Pane::from(pane) {
                     Pane::Logs => render_logs(frame, area, logs),
-                    Pane::ActiveDoc => render_active_doc(frame, area, server_state),
+                    Pane::ActiveDoc => render_active_doc(frame, area, server_state, &g_beat),
                     Pane::Bpm => frame.render_widget(format!("{}", _settings.bpm), area),
                 }
             }

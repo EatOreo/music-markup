@@ -2,6 +2,7 @@ use crate::common::node_error::NodeError;
 use crate::language::language::{self, Beat, NodeWrap, Term};
 use crate::language::type_context::TypeContext;
 use crate::node_err;
+use archery::ArcK;
 use rpds::HashTrieSet;
 use std::fmt::Display;
 use tree_sitter::Node;
@@ -9,10 +10,10 @@ use tree_sitter::Node;
 #[derive(PartialEq, Debug, Clone)]
 pub enum Type {
     /// time signature x/4, len (x bars), used keys
-    Sequence(Sig, u32, HashTrieSet<char>),
-    Instrument(HashTrieSet<char>),
+    Sequence(Sig, u32, HashTrieSet<char, ArcK>),
+    Instrument(HashTrieSet<char, ArcK>),
     /// time signature x/4, len (x bars)
-    Playable(Sig, u32),
+    Playable(Sig, u32), // TODO: remove Sig type and use NonZero?
     Source,
     Float,
     /// if value can be determined statically the type carries it
@@ -35,7 +36,7 @@ impl Type {
 }
 
 /// time signature in fourths, Sig(x) -> x/4
-#[derive(PartialEq, Debug, Clone)]
+#[derive(PartialEq, Debug, Clone, Copy)]
 pub struct Sig(pub u32);
 
 impl Display for Sig {
@@ -76,7 +77,8 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
                 .ok_or_else(|| node_err!(node, "sequence has no bars"))?;
             let sig = u32::try_from(bar.beats().len())
                 .map_err(|e| NodeError::new(node, e.to_string()))?;
-            let mut keys = HashTrieSet::new();
+            let mut keys =
+                HashTrieSet::new_with_hasher_with_ptr_kind(Default::default());
             let mut len = 0;
             for bar in seq.bars() {
                 len += 1;
@@ -143,7 +145,8 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
             Err(node_err!(first_seq, "should by type Sequence"))
         }
         Term::Instrument(inst) => {
-            let mut keys = HashTrieSet::new();
+            let mut keys =
+                HashTrieSet::new_with_hasher_with_ptr_kind(Default::default());
             for k in inst.keys() {
                 let key = k.key(doc_body)?;
                 if keys.contains(&key) {

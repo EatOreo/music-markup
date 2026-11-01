@@ -1324,6 +1324,7 @@ dependencies = [
 name = "muma-server"
 version = "0.1.0"
 dependencies = [
+ "archery",
  "clap",
  "color-eyre",
  "crossbeam-channel",

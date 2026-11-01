@@ -45,6 +45,7 @@ pub fn handle_notification(
             let mut doc = Doc {
                 body: p.text_document.text,
                 tree,
+                type_cache: None,
             };
             let doc_dias = compute_diagnostics(&mut doc);
             publish_diagnostics(&uri, doc_dias.clone(), &conn.sender)?;
@@ -88,7 +89,8 @@ pub fn handle_notification(
                             tree: muma_parser
                                 .parser
                                 .parse(whole.text, None)
-                                .ok_or_else(|| eyre!("muma parser failed to parse! at TextDocumentContentChangeWholeDocument"))?
+                                .ok_or_else(|| eyre!("muma parser failed to parse! at TextDocumentContentChangeWholeDocument"))?,
+                            type_cache: None 
                         }
                     },
                 };

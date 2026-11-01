@@ -60,6 +60,7 @@ fn app(terminal: &mut DefaultTerminal, settings: &mut Settings) -> color_eyre::R
     let mut tui_state = TUIState::Normal(Pane::TOP_LEFT);
     let mut playing = false;
     let mut logs = vec!["TUI: tui started".to_owned()];
+    let mut g_beat = 0; // mirror the g_beat of the sound_engine if it chooses to notify the tui about it
 
     let (key_sender, key_events) = crossbeam_channel::unbounded();
     thread::spawn(move || {
@@ -82,6 +83,7 @@ fn app(terminal: &mut DefaultTerminal, settings: &mut Settings) -> color_eyre::R
             &se_sender,
             &tui_receiver,
             &sink_handle,
+            &mut g_beat,
         )?;
     }
     // _io_thread.join().unwrap();
@@ -98,13 +100,14 @@ fn main_loop_body(
     se_sender: &Sender<NotifyEngine>,
     tui_receiver: &Receiver<NotifyTUI>,
     sink_handle: &Arc<MixerDeviceSink>,
+    g_beat: &mut u32,
 ) -> color_eyre::Result<()> {
     {
         let state = state
             .read()
             .map_err(|e| eyre!("failed to read state 1, shutting down: {}", e))?;
         terminal
-            .draw(|frame| tui::render(frame, &tui_state, &state, *playing, &logs, &settings))?;
+            .draw(|frame| tui::render(frame, &tui_state, &state, *playing, &logs, &settings, g_beat))?;
     }
     select! {
         recv(key_events) -> key_result => {
@@ -237,6 +240,7 @@ fn main_loop_body(
                     logs.push("TUI: loaded playing instrument".to_owned());
                     *tui_state = TUIState::Entered(EnteredPane::PlayingInstrument(inst, HashMap::new()));
                 }
+                NotifyTUI::GBeat(beat) => *g_beat = beat,
             }
         }
         default(Duration::from_millis(100)) => {/* every 100ms render the tui even if no msg received */}

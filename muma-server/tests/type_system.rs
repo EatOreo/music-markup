@@ -1,6 +1,9 @@
 mod common;
 use crate::common::parse_tree;
-use muma_server::language::{type_context::TypeContext, type_system::{Sig, Type, types}};
+use muma_server::language::{
+    type_context::TypeContext,
+    type_system::{Sig, Type, types},
+};
 use std::matches;
 
 #[test]
@@ -240,7 +243,7 @@ fn type_big() {
         ! Seq {
             [x__| y ]
             [   |x_x]
-            [  y| y_]
+            [  y] * 2
         }
     ";
     let tree = parse_tree(doc_body);

@@ -54,6 +54,7 @@ Inst {
     let doc = Doc {
         body: doc_body.to_owned(),
         tree,
+        type_cache: None
     };
     let text_document = TextDocumentIdentifier {
         uri: "file:///tmp/a.muma".parse::<Uri>().unwrap(),
@@ -97,6 +98,7 @@ Inst {
     let doc = Doc {
         body: doc_body.to_owned(),
         tree,
+        type_cache: None
     };
     let text_document = TextDocumentIdentifier {
         uri: "file:///tmp/a.muma".parse::<Uri>().unwrap(),
@@ -158,6 +160,7 @@ Inst {
     let doc = Doc {
         body: doc_body.to_owned(),
         tree,
+        type_cache: None
     };
     let text_document = TextDocumentIdentifier {
         uri: "file:///tmp/a.muma".parse::<Uri>().unwrap(),

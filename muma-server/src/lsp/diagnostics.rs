@@ -8,18 +8,24 @@ use lsp_types::{
     Diagnostic, Notification, PublishDiagnosticsNotification, PublishDiagnosticsParams, Uri,
 };
 
+/// also sets the type which the whole doc evaluates to
 pub fn compute_diagnostics(doc: &mut Doc) -> Vec<Diagnostic> {
     let root = doc.tree.root_node();
     let mut errors = vec![];
     parses(root, &mut errors);
-    let typ = root
+    doc.type_cache = match root
         .named_child(0)
-        .map(|n| types(n, &doc.body, &TypeContext::default()));
-    if let Some(Err(node_err)) = typ {
-        for (node, msg) in node_err {
-            errors.push((node, format!("Type Error: {}", msg)));
+        .map(|n| types(n, &doc.body, &TypeContext::default()))
+    {
+        Some(Err(node_err)) => {
+            for (node, msg) in node_err {
+                errors.push((node, format!("Type Error: {}", msg)));
+            }
+            None
         }
-    }
+        Some(Ok(typ)) => Some(typ),
+        None => None,
+    };
     errors
         .into_iter()
         .filter_map(|(node, msg)| {
