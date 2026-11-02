@@ -133,7 +133,7 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
                             return Err(node_err!(*s, "time signature should be {first_sig}/4"));
                         }
                         if len != first_len {
-                            return Err(node_err!(*s, "should have {first_len} bars"));
+                            return Err(node_err!(*s, "should have {first_len} bars, has {len}"));
                         }
                         keys = _keys.iter().fold(keys, |keys, k| keys.insert(*k));
                     } else {

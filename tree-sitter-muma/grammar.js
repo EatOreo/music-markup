@@ -51,7 +51,7 @@ export default grammar({
     key: _ => /[a-z0-9]/,
 
     float: _ => /-?[0-9]+(\.[0-9]+)?/,
-    file_path: $ => seq('@', $.file_path_str),
+    file_path: $ => seq('@', $.file_path_str), // TODO: this doesnt accepts paths with spaces, maybe change syntax to: file"..."
     file_path_str: _ => token.immediate(/[a-zA-Z0-9_./-]+/),
 
     sequence_application: $ => prec.left(1, seq($._term, '!', $._term)),
