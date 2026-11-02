@@ -16,23 +16,23 @@ pub fn render_active_doc(frame: &mut Frame, area: Rect, server_state: &ServerSta
                 );
             }
             if let Some(Type::Playable(sig, len)) = doc.type_cache
-                && len > 0
             {
                 lines.push(Line::from(format!("{}", sig)).style(Style::new().bold()));
-                let bar_at = g_beat / sig.0;
+                let bar_at = *g_beat / sig.0;
                 let mut spans = vec![Span::raw("[")];
-                for i in 0..len {
+                for i in 0..len.get() {
                     if i == bar_at {
                         spans.push(Span::raw(" ").bg(Color::Blue));
                     } else {
                         spans.push(Span::raw(" "));
                     }
-                    if i == len - 1 {
+                    if i == len.get() - 1 {
                         spans.push(Span::raw("]"));
                     } else {
                         spans.push(Span::raw("|"));
                     }
                 }
+                // spans.push(Span::raw(format!(" {}/{}", g_beat, sig.0 * len)));
                 lines.push(Line::from(spans));
             }
             lines.push(Line::default());

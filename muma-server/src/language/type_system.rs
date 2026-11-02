@@ -5,15 +5,16 @@ use crate::node_err;
 use archery::ArcK;
 use rpds::HashTrieSet;
 use std::fmt::Display;
+use std::num::NonZero;
 use tree_sitter::Node;
 
 #[derive(PartialEq, Debug, Clone)]
 pub enum Type {
     /// time signature x/4, len (x bars), used keys
-    Sequence(Sig, u32, HashTrieSet<char, ArcK>),
+    Sequence(Sig, NonZero<u32>, HashTrieSet<char, ArcK>),
     Instrument(HashTrieSet<char, ArcK>),
     /// time signature x/4, len (x bars)
-    Playable(Sig, u32), // TODO: remove Sig type and use NonZero?
+    Playable(Sig, NonZero<u32>),
     Source,
     Float,
     /// if value can be determined statically the type carries it
@@ -37,7 +38,7 @@ impl Type {
 
 /// time signature in fourths, Sig(x) -> x/4
 #[derive(PartialEq, Debug, Clone, Copy)]
-pub struct Sig(pub u32);
+pub struct Sig(pub NonZero<u32>);
 
 impl Display for Sig {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
@@ -74,17 +75,22 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
         Term::Sequence(seq) => {
             let bar = seq
                 .bar(0)
-                .ok_or_else(|| node_err!(node, "sequence has no bars"))?;
-            let sig = u32::try_from(bar.beats().len())
-                .map_err(|e| NodeError::new(node, e.to_string()))?;
-            let mut keys =
-                HashTrieSet::new_with_hasher_with_ptr_kind(Default::default());
+                .ok_or_else(|| node_err!(seq.node, "sequence has no bars"))?;
+            let sig = NonZero::new(
+                u32::try_from(bar.beats().len())
+                    .map_err(|e| NodeError::new(seq.node, e.to_string()))?,
+            )
+            .ok_or_else(|| node_err!(seq.node, "time signature must be > 0"))?;
+            let mut keys = HashTrieSet::new_with_hasher_with_ptr_kind(Default::default());
             let mut len = 0;
             for bar in seq.bars() {
                 len += 1;
                 let beats = bar.beats();
-                let _sig =
-                    u32::try_from(beats.len()).map_err(|e| NodeError::new(node, e.to_string()))?;
+                let _sig = NonZero::new(
+                    u32::try_from(beats.len())
+                        .map_err(|e| NodeError::new(seq.node, e.to_string()))?,
+                )
+                .ok_or_else(|| node_err!(seq.node, "time signature must be > 0"))?;
                 if _sig == sig {
                     for beat in beats {
                         match beat.hit(&doc_body)? {
@@ -118,7 +124,12 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
                     ));
                 }
             }
-            Ok(Type::Sequence(Sig(sig), len, keys))
+            Ok(Type::Sequence(
+                Sig(sig),
+                len.try_into()
+                    .map_err(|e| node_err!(seq.node, "invalid amount of bars: {}, {}", len, e))?,
+                keys,
+            ))
         }
         Term::SeqMix(seq_mix) => {
             let seqs = seq_mix.seqs();
@@ -145,8 +156,7 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
             Err(node_err!(first_seq, "should by type Sequence"))
         }
         Term::Instrument(inst) => {
-            let mut keys =
-                HashTrieSet::new_with_hasher_with_ptr_kind(Default::default());
+            let mut keys = HashTrieSet::new_with_hasher_with_ptr_kind(Default::default());
             for k in inst.keys() {
                 let key = k.key(doc_body)?;
                 if keys.contains(&key) {
@@ -350,21 +360,26 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
                     else {
                         return Err(node_err!(
                             right,
-                            "right side of \"+\" operator must be of type Sequence"
+                            "can only append term of type Sequence to Sequence"
                         ));
                     };
                     if left_sig != right_sig {
                         return Err(NodeError::new(
                             right,
                             format!(
-                                "trying to combine a sequence of signature {}/4 to left side with {}/4",
+                                "trying to combine a sequence of signature {} to left side with {}",
                                 right_sig, left_sig
                             ),
                         ));
                     }
+                    let len = left_len.checked_add(right_len.get()).ok_or_else(|| {
+                        node_err!(plus.node, "sequence length overflow! sequences too long")
+                    })?;
                     Ok(Type::Sequence(
                         left_sig,
-                        left_len + right_len,
+                        len.try_into().map_err(|e| {
+                            node_err!(plus.node, "invalid amount of bars: {}, {}", len, e)
+                        })?,
                         right_keys.iter().fold(left_keys, |keys, k| keys.insert(*k)),
                     ))
                 }
@@ -372,19 +387,13 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
                     if types(right, doc_body, ctx)?.subtypes(&Type::Float) {
                         Ok(Type::Float)
                     } else {
-                        Err(node_err!(
-                            right,
-                            "right side of \"+\" operator must be of type Float"
-                        ))
+                        Err(node_err!(right, "can only add term of type Float to Float"))
                     }
                 }
                 Type::ConstFloat(left_val) => match types(right, doc_body, ctx)? {
                     Type::ConstFloat(right_val) => Ok(Type::ConstFloat(left_val + right_val)),
                     r if r.subtypes(&Type::Float) => Ok(Type::Float),
-                    _ => Err(node_err!(
-                        right,
-                        "right side of \"+\" operator must be of type Float"
-                    )),
+                    _ => Err(node_err!(right, "can only add term of type Float to Float")),
                 },
                 _ => Err(node_err!(
                     left,
@@ -397,9 +406,20 @@ pub fn types<'a>(node: Node<'a>, doc_body: &str, ctx: &TypeContext) -> Result<Ty
             let right = mult.right()?;
             match (types(left, doc_body, ctx)?, types(right, doc_body, ctx)?) {
                 (Type::Sequence(sig, len, keys), Type::ConstFloat(val))
-                | (Type::ConstFloat(val), Type::Sequence(sig, len, keys)) => {
-                    Ok(Type::Sequence(sig, len * (val as u32), keys))
-                }
+                | (Type::ConstFloat(val), Type::Sequence(sig, len, keys)) => Ok(Type::Sequence(
+                    sig,
+                    len.checked_mul(NonZero::new(val as u32).ok_or_else(|| {
+                        node_err!(
+                            mult.node,
+                            "({} >= 1) == false, sequence length cannot be 0",
+                            val
+                        )
+                    })?)
+                    .ok_or_else(|| {
+                        node_err!(mult.node, "sequence length overflow! factor too large")
+                    })?,
+                    keys,
+                )),
                 (Type::Sequence(_, _, _), Type::Float) => Err(node_err!(
                     right,
                     "must be able to determine factor statically to multiply sequence"
