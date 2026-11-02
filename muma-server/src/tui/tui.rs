@@ -141,13 +141,21 @@ pub fn render(
     match tui_state {
         TUIState::Normal(pane) => {
             footer_contents.insert(0, Span::raw("Quit: q | "));
-            footer_contents.push(Span::raw(" | move Pane: hjkl"));
+            footer_contents.push(Span::raw(" | move pane: hjkl"));
             if pane.enter_into().is_some() {
-                footer_contents.push(Span::raw(" | into Pane: <enter>"));
+                footer_contents.push(Span::raw(" | into pane: <enter>"));
+            }
+            // extra shortcut keys
+            match pane {
+                Pane::ActiveDoc => {
+                    footer_contents.push(Span::raw(" | show doc: s"));
+                },
+                Pane::Logs => (),
+                Pane::Bpm => (),
             }
         }
         TUIState::Entered(entered) => {
-            footer_contents.insert(0, Span::raw("Exit Pane: <esc> | "));
+            footer_contents.insert(0, Span::raw("Exit pane: <esc> | "));
             match entered {
                 EnteredPane::PlayingInstrument(_, _) => {
                     footer_contents.push(Span::raw(" | Play Instrument: [0-9a-z]"))

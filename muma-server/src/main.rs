@@ -8,7 +8,7 @@ use lsp_server::Connection;
 use muma_server::common::file_manager::FileManagerCore;
 use muma_server::common::state::SyncState;
 use muma_server::common::util::bpm_in_uri;
-use muma_server::lsp::lsp::spawn_lsp;
+use muma_server::lsp::lsp::{NotifyLSP, spawn_lsp};
 use muma_server::sound_engine::sound_engine::{NotifyEngine, spawn_sound_engine};
 use muma_server::tui::tui::{self, EnteredPane, Pane, TUIState};
 use muma_server::{NotifyTUI, Settings};
@@ -53,7 +53,7 @@ fn app(terminal: &mut DefaultTerminal, settings: &mut Settings) -> color_eyre::R
         Arc::clone(&state),
         file_manager,
         settings.bpm,
-        lsp_sender,
+        lsp_sender.clone(),
         tui_sender,
     )?;
 
@@ -81,6 +81,7 @@ fn app(terminal: &mut DefaultTerminal, settings: &mut Settings) -> color_eyre::R
             &mut logs,
             &key_events,
             &se_sender,
+            &lsp_sender,
             &tui_receiver,
             &sink_handle,
             &mut g_beat,
@@ -98,6 +99,7 @@ fn main_loop_body(
     logs: &mut Vec<String>,
     key_events: &Receiver<KeyEvent>,
     se_sender: &Sender<NotifyEngine>,
+    lsp_sender: &Sender<NotifyLSP>,
     tui_receiver: &Receiver<NotifyTUI>,
     sink_handle: &Arc<MixerDeviceSink>,
     g_beat: &mut u32,
@@ -106,8 +108,11 @@ fn main_loop_body(
         let state = state
             .read()
             .map_err(|e| eyre!("failed to read state 1, shutting down: {}", e))?;
-        terminal
-            .draw(|frame| tui::render(frame, &tui_state, &state, *playing, &logs, &settings, g_beat))?;
+        terminal.draw(|frame| {
+            tui::render(
+                frame, &tui_state, &state, *playing, &logs, &settings, g_beat,
+            )
+        })?;
     }
     select! {
         recv(key_events) -> key_result => {
@@ -121,6 +126,10 @@ fn main_loop_body(
                             (Pane::TOP_LEFT, KeyCode::Char('j')) => *pane = Pane::BOTTOM_LEFT,
                             (Pane::BOTTOM_LEFT, KeyCode::Char('l')) => *pane = Pane::RIGHT,
                             (Pane::BOTTOM_LEFT, KeyCode::Char('k')) => *pane = Pane::TOP_LEFT,
+                            (Pane::ActiveDoc, KeyCode::Char('s')) => 
+                                if let Ok(state) = state.read() && let Some((uri, _)) = state.active_doc() {
+                                    let _ = lsp_sender.send(NotifyLSP::OpenDocument(uri.clone()));
+                                }
                             _ => ()
                         }
                         if key.code.is_enter() && let Some(entered) = pane.enter_into() {

@@ -73,7 +73,7 @@ pub fn compute_hover(doc: &Doc, params: HoverParams) -> Option<Hover> {
                 if hover_node.kind() == "hit" {
                     let mut node = seq.node;
                     while let Some(parent) = node.parent()
-                        && matches!(Term::try_from(parent), Ok(Term::SeqMix(_)) | Ok(Term::PlusOp(_)))
+                        && matches!(Term::try_from(parent), Ok(Term::SeqMix(_)) | Ok(Term::PlusOp(_)) | Ok(Term::MultOp(_)))
                     {
                         node = parent;
                     }

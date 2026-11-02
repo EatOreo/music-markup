@@ -12,7 +12,7 @@ use crate::{
 use color_eyre::eyre::eyre;
 use crossbeam_channel::{Receiver, Sender, select};
 use lsp_server::{Connection, Message};
-use lsp_types::{Diagnostic, ServerCapabilities, TextDocumentSync, Uri, WorkDoneProgressOptions};
+use lsp_types::{ClientCapabilities, Diagnostic, InitializeParams, ServerCapabilities, ShowDocumentParams, ShowDocumentRequest, TextDocumentSync, Uri, WorkDoneProgressOptions};
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 use std::thread::{self, JoinHandle};
@@ -20,6 +20,7 @@ use strum::IntoEnumIterator;
 
 pub enum NotifyLSP {
     Diagnostics(Uri, Vec<Diagnostic>),
+    OpenDocument(Uri),
 }
 
 pub fn spawn_lsp(
@@ -73,7 +74,7 @@ pub fn spawn_lsp(
 
     let lsp_main_loop_handler = thread::spawn(move || {
         let _ = tui_sender.send(NotifyTUI::Log(Module::LSP, "lsp spawned".to_owned()));
-        let _init_params = match lsp_connection.initialize(serde_json::json!(caps)) {
+        let init_params_json = match lsp_connection.initialize(serde_json::json!(caps)) {
             Ok(init_params) => init_params,
             Err(err) => {
                 let _ = tui_sender.send(NotifyTUI::Log(
@@ -83,16 +84,33 @@ pub fn spawn_lsp(
                 return;
             }
         };
-        // let _init: InitializeParams = serde_json::from_value(init_params).unwrap();
+        let init_params: InitializeParams = match serde_json::from_value(init_params_json) {
+            Ok(init_params) => init_params,
+             Err(err) => {
+                let _ = tui_sender.send(NotifyTUI::Log(
+                    Module::LSP,
+                    format!("ERROR deserializing init params: {}", err),
+                ));
+                return;
+            }
+        };
+        
+        let mut req_id_at = 0;
+        let mut next_req_id = || {
+            req_id_at += 1;
+            lsp_server::RequestId::from(req_id_at)
+        };
         loop {
             match lsp_loop(
                 &lsp_receiver,
                 &lsp_connection,
+                &init_params.capabilities,
                 &mut muma_parser,
                 &lsp_sync_state,
                 &file_manager,
                 &tui_sender,
                 &mut diagnostics,
+                &mut next_req_id
             ) {
                 Ok(false) => continue,
                 Ok(true) => {
@@ -118,11 +136,13 @@ pub fn spawn_lsp(
 fn lsp_loop(
     msg_receiver: &Receiver<NotifyLSP>,
     lsp_connection: &Connection,
+    client_capabilities: &ClientCapabilities,
     muma_parser: &mut MumaParser,
     sync_state: &SyncState,
     file_manager: &FileManager,
     tui_sender: &Sender<NotifyTUI>,
     diagnostics: &mut HashMap<Uri, Vec<Diagnostic>>,
+    next_req_id: &mut impl FnMut() -> lsp_server::RequestId,
 ) -> color_eyre::Result<bool> {
     select! {
         recv(msg_receiver) -> msg => match msg? {
@@ -130,6 +150,24 @@ fn lsp_loop(
                 if let Some(doc_dias) = diagnostics.get(&uri) {
                     msg_dias.append(&mut doc_dias.clone());
                     let _ = publish_diagnostics(&uri, msg_dias, &lsp_connection.sender);
+                }
+            },
+            NotifyLSP::OpenDocument(uri) => {
+                if client_capabilities.window.and_then(|c| c.show_document).map(|s| s.support).unwrap_or(false) {
+                    let req_id = next_req_id();
+                    let _ = lsp_connection.sender.send(
+                        Message::Request(
+                            lsp_server::Request::new(
+                                req_id.clone(),
+                                <ShowDocumentRequest as lsp_types::Request>::METHOD.into(),
+                                ShowDocumentParams::new(uri.clone(), None, None, None),
+                            )
+                        )
+                    );
+                    let _ = tui_sender.send(NotifyTUI::Log(Module::LSP, format!("request id {}, requested showDocument {}", req_id, uri)));
+                }
+                else {
+                    let _ = tui_sender.send(NotifyTUI::Log(Module::LSP, format!("cannot show doc! lsp client does not support showDocument request")));
                 }
             },
         },
@@ -147,7 +185,14 @@ fn lsp_loop(
                     let response = handle_request(req, &state, &file_manager, muma_parser, &tui_sender)?;
                     lsp_connection.sender.send(Message::Response(response))?
                 }
-                Message::Response(_) => (),
+                Message::Response(res) => {
+                    let _ = tui_sender.send(
+                        NotifyTUI::Log(
+                            Module::LSP, 
+                            format!("request id {}, received response {:?}, error {:?}", res.id, res.result, res.error)
+                        )
+                    );
+                },
             }
         }
     }
