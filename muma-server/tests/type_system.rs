@@ -4,7 +4,7 @@ use muma_server::language::{
     type_context::TypeContext,
     type_system::{Sig, Type, types},
 };
-use std::matches;
+use std::{matches, num::NonZero};
 
 #[test]
 fn type_sequence() {
@@ -13,8 +13,8 @@ fn type_sequence() {
     let node = tree.root_node().named_child(0).unwrap();
 
     if let Ok(Type::Sequence(sig, len, keys)) = types(node, doc_body, &TypeContext::new()) {
-        assert_eq!(sig, Sig(4));
-        assert_eq!(len, 3);
+        assert_eq!(sig, Sig(NonZero::new(4).unwrap()));
+        assert_eq!(len.get(), 3);
         assert_eq!(keys.iter().len(), 3);
         assert!(keys.contains(&'k'));
         assert!(keys.contains(&'s'));
@@ -55,8 +55,8 @@ fn type_seq_mix() {
     let node = tree.root_node().named_child(0).unwrap();
 
     if let Ok(Type::Sequence(sig, len, keys)) = types(node, doc_body, &TypeContext::new()) {
-        assert_eq!(sig, Sig(5));
-        assert_eq!(len, 2);
+        assert_eq!(sig, Sig(NonZero::new(5).unwrap()));
+        assert_eq!(len.get(), 2);
         assert_eq!(keys.iter().len(), 4);
         assert!(keys.contains(&'k'));
         assert!(keys.contains(&'s'));
@@ -113,7 +113,7 @@ fn type_playable() {
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
         types(node, doc_body, &TypeContext::new()),
-        Ok(Type::Playable(Sig(4), 1))
+        Ok(Type::Playable(Sig(sig), len)) if sig.get() == 4 && len.get() == 1
     ));
 }
 
@@ -250,7 +250,7 @@ fn type_big() {
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
         types(node, doc_body, &TypeContext::new()),
-        Ok(Type::Playable(Sig(3), 2))
+        Ok(Type::Playable(Sig(sig), len)) if sig.get() == 3 && len.get() == 2 
     ));
 }
 
@@ -326,7 +326,7 @@ fn type_seq_plus() {
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
         types(node, doc_body, &TypeContext::new()),
-        Ok(Type::Sequence(Sig(2), 3, _))
+        Ok(Type::Sequence(Sig(sig), len, _)) if sig.get() == 2 && len.get() == 3
     ));
 }
 
@@ -337,7 +337,7 @@ fn type_seq_mix_plus() {
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
         types(node, doc_body, &TypeContext::new()),
-        Ok(Type::Sequence(Sig(2), 2, _))
+        Ok(Type::Sequence(Sig(sig), len, _)) if sig.get() == 2 && len.get() == 2 
     ));
 }
 
@@ -359,7 +359,7 @@ fn type_seq_mult() {
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
         types(node, doc_body, &TypeContext::new()),
-        Ok(Type::Sequence(Sig(3), 18, _))
+        Ok(Type::Sequence(Sig(sig), len, _)) if sig.get() == 3 && len.get() == 18
     ));
 }
 
@@ -370,6 +370,6 @@ fn type_seq_mult_2() {
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
         types(node, doc_body, &TypeContext::new()),
-        Ok(Type::Sequence(Sig(1), 6, _))
+        Ok(Type::Sequence(Sig(sig), len, _)) if sig.get() == 1 && len.get() == 6 
     ));
 }
