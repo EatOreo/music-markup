@@ -46,7 +46,8 @@ impl TypeContext {
             .iter()
             .collect()
     }
-    pub fn default() -> Self {
+    /// contains builtin types (standard_library.rs)
+    pub fn new() -> Self {
         let mut extensions = HashTrieMap::new();
         for ext in StdLibExtensions::iter() {
             let type_signature = match ext {

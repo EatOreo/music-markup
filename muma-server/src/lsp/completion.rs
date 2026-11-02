@@ -16,7 +16,7 @@ use tree_sitter::Point;
 pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionList {
     let mut items = vec![];
     let root_node = doc.tree.root_node();
-    let type_context = TypeContext::default(); // TODO: this needs to be updated when i add variables
+    let type_context = TypeContext::new(); // TODO: this needs to be updated when i add variables
     let trigger_character = params.context.and_then(|c| c.trigger_character);
 
     let mut suggest_general_completions = true;

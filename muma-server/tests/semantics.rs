@@ -30,7 +30,7 @@ fn eval_sequence() {
             node,
             doc_body,
             &0,
-            &ValueStore::default(&mut file_manager),
+            &ValueStore::new(&mut file_manager),
             &mut vec![],
             &"file:///tmp/a.muma".parse::<Uri>().unwrap()
         ),
@@ -49,7 +49,7 @@ fn eval_inst() {
             node,
             doc_body,
             &0,
-            &ValueStore::default(&mut file_manager),
+            &ValueStore::new(&mut file_manager),
             &mut vec![],
             &"file:///tmp/a.muma".parse::<Uri>().unwrap()
         ),
@@ -67,7 +67,7 @@ fn eval_sine() {
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut file_manager),
+        &ValueStore::new(&mut file_manager),
         &mut vec![],
         &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
     ) else {
@@ -85,7 +85,7 @@ fn eval_sine_zero_arg_error() {
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut file_manager),
+        &ValueStore::new(&mut file_manager),
         &mut vec![],
         &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
     ) else {
@@ -104,7 +104,7 @@ fn eval_sine_neg_arg_error() {
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut file_manager),
+        &ValueStore::new(&mut file_manager),
         &mut vec![],
         &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
     ) else {
@@ -123,7 +123,7 @@ fn eval_float() {
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut file_manager),
+        &ValueStore::new(&mut file_manager),
         &mut vec![],
         &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
     ) else {
@@ -142,7 +142,7 @@ fn eval_float_decimal() {
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut file_manager),
+        &ValueStore::new(&mut file_manager),
         &mut vec![],
         &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
     ) else {
@@ -170,7 +170,7 @@ fn eval_seq_application() {
             node,
             doc_body,
             &g_beat,
-            &ValueStore::default(&mut file_manager),
+            &ValueStore::new(&mut file_manager),
             &mut vec![],
             &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
         ) else {
@@ -190,7 +190,7 @@ fn eval_seq_application() {
         node,
         doc_body,
         &9,
-        &ValueStore::default(&mut file_manager),
+        &ValueStore::new(&mut file_manager),
         &mut vec![],
         &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
     ) else {
@@ -240,7 +240,7 @@ fn eval_seq_mix_application() {
             node,
             doc_body,
             &g_beat,
-            &ValueStore::default(&mut file_manager),
+            &ValueStore::new(&mut file_manager),
             &mut vec![],
             &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
         ) else {
@@ -273,7 +273,7 @@ fn eval_seq_mix_application() {
         node,
         doc_body,
         &9,
-        &ValueStore::default(&mut file_manager),
+        &ValueStore::new(&mut file_manager),
         &mut vec![],
         &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
     ) else {
@@ -318,7 +318,7 @@ fn eval_seq_application_with_playtime_error() {
             node,
             doc_body,
             &g_beat,
-            &ValueStore::default(&mut file_manager),
+            &ValueStore::new(&mut file_manager),
             &mut vec![],
             &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
         ) {
@@ -371,7 +371,7 @@ fn eval_seq_application_sustain() {
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut file_manager),
+        &ValueStore::new(&mut file_manager),
         &mut vec![],
         &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
     )
@@ -388,7 +388,7 @@ fn eval_seq_application_sustain() {
         node,
         doc_body,
         &2,
-        &ValueStore::default(&mut file_manager),
+        &ValueStore::new(&mut file_manager),
         &mut vec![],
         &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
     )
@@ -405,7 +405,7 @@ fn eval_seq_application_sustain() {
         node,
         doc_body,
         &4,
-        &ValueStore::default(&mut file_manager),
+        &ValueStore::new(&mut file_manager),
         &mut vec![],
         &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
     )
@@ -422,7 +422,7 @@ fn eval_seq_application_sustain() {
         node,
         doc_body,
         &8,
-        &ValueStore::default(&mut file_manager),
+        &ValueStore::new(&mut file_manager),
         &mut vec![],
         &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
     )
@@ -448,7 +448,7 @@ fn eval_sine_playtime_err() {
             node,
             doc_body,
             &0,
-            &ValueStore::default(&mut file_manager),
+            &ValueStore::new(&mut file_manager),
             &mut vec![],
             &"file:///tmp/a.muma".parse::<Uri>().unwrap()
         ),
@@ -467,7 +467,7 @@ fn eval_sine_playtime_err_() {
             node,
             doc_body,
             &0,
-            &ValueStore::default(&mut file_manager),
+            &ValueStore::new(&mut file_manager),
             &mut vec![],
             &"file:///tmp/a.muma".parse::<Uri>().unwrap()
         ),
@@ -486,7 +486,7 @@ fn eval_sine_with_ext() {
             node,
             doc_body,
             &0,
-            &ValueStore::default(&mut file_manager),
+            &ValueStore::new(&mut file_manager),
             &mut vec![],
             &"file:///tmp/a.muma".parse::<Uri>().unwrap()
         ),
@@ -505,7 +505,7 @@ fn eval_sine_with_multi_ext() {
             node,
             doc_body,
             &0,
-            &ValueStore::default(&mut file_manager),
+            &ValueStore::new(&mut file_manager),
             &mut vec![],
             &"file:///tmp/a.muma".parse::<Uri>().unwrap()
         ),
@@ -523,7 +523,7 @@ fn eval_sine_source() {
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut file_manager),
+        &ValueStore::new(&mut file_manager),
         &mut vec![],
         &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
     ) {
@@ -550,7 +550,7 @@ fn eval_amplify_source() {
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut file_manager),
+        &ValueStore::new(&mut file_manager),
         &mut vec![],
         &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
     ) {
@@ -576,7 +576,7 @@ fn eval_skip_secs_source() {
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut file_manager),
+        &ValueStore::new(&mut file_manager),
         &mut vec![],
         &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
     ) {
@@ -602,7 +602,7 @@ fn eval_reverb_source() {
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut file_manager),
+        &ValueStore::new(&mut file_manager),
         &mut vec![],
         &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
     ) {
@@ -628,7 +628,7 @@ fn eval_mix_source() {
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut file_manager),
+        &ValueStore::new(&mut file_manager),
         &mut vec![],
         &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
     ) {
@@ -654,7 +654,7 @@ fn eval_mix_source_chained() {
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut file_manager),
+        &ValueStore::new(&mut file_manager),
         &mut vec![],
         &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
     ) {
@@ -682,7 +682,7 @@ fn eval_file_path() {
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut file_manager),
+        &ValueStore::new(&mut file_manager),
         &mut vec![],
         &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
     ) else {
@@ -705,7 +705,7 @@ fn eval_plus_numbers() {
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut file_manager),
+        &ValueStore::new(&mut file_manager),
         &mut vec![],
         &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
     ) else {
@@ -724,7 +724,7 @@ fn eval_mult_numbers() {
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut file_manager),
+        &ValueStore::new(&mut file_manager),
         &mut vec![],
         &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
     ) else {
@@ -743,7 +743,7 @@ fn eval_plus_mult_numbers() {
         node,
         doc_body,
         &0,
-        &ValueStore::default(&mut file_manager),
+        &ValueStore::new(&mut file_manager),
         &mut vec![],
         &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
     ) else {
@@ -764,7 +764,7 @@ fn eval_plus_sequence() {
             node,
             doc_body,
             &i,
-            &ValueStore::default(&mut file_manager),
+            &ValueStore::new(&mut file_manager),
             &mut vec![],
             &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
         ) {
@@ -797,7 +797,7 @@ fn eval_plus_sequence() {
             node,
             doc_body,
             &8,
-            &ValueStore::default(&mut file_manager),
+            &ValueStore::new(&mut file_manager),
             &mut vec![],
             &"file:///tmp/a.muma".parse::<Uri>().unwrap()
         ),
@@ -817,7 +817,7 @@ fn eval_mult_sequence() {
             node,
             doc_body,
             &i,
-            &ValueStore::default(&mut file_manager),
+            &ValueStore::new(&mut file_manager),
             &mut vec![],
             &"file:///tmp/a.muma".parse::<Uri>().unwrap(),
         ) {
@@ -843,7 +843,7 @@ fn eval_mult_sequence() {
             node,
             doc_body,
             &4,
-            &ValueStore::default(&mut file_manager),
+            &ValueStore::new(&mut file_manager),
             &mut vec![],
             &"file:///tmp/a.muma".parse::<Uri>().unwrap()
         ),

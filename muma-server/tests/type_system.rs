@@ -12,7 +12,7 @@ fn type_sequence() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
 
-    if let Ok(Type::Sequence(sig, len, keys)) = types(node, doc_body, &TypeContext::default()) {
+    if let Ok(Type::Sequence(sig, len, keys)) = types(node, doc_body, &TypeContext::new()) {
         assert_eq!(sig, Sig(4));
         assert_eq!(len, 3);
         assert_eq!(keys.iter().len(), 3);
@@ -29,7 +29,7 @@ fn type_sequence_time_signature_error() {
     let doc_body = "[ks k| hs]";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    if let Err(err) = types(node, doc_body, &TypeContext::default()) {
+    if let Err(err) = types(node, doc_body, &TypeContext::new()) {
         assert!(err.iter().any(|(n, _)| n.start_position().column == 6));
     } else {
         assert!(false);
@@ -41,7 +41,7 @@ fn type_sequence_floating_sustain_error() {
     let doc_body = "[x___| __ ]";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    if let Err(err) = types(node, doc_body, &TypeContext::default()) {
+    if let Err(err) = types(node, doc_body, &TypeContext::new()) {
         assert!(err.iter().any(|(n, _)| n.start_position().column == 7));
     } else {
         assert!(false);
@@ -54,7 +54,7 @@ fn type_seq_mix() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
 
-    if let Ok(Type::Sequence(sig, len, keys)) = types(node, doc_body, &TypeContext::default()) {
+    if let Ok(Type::Sequence(sig, len, keys)) = types(node, doc_body, &TypeContext::new()) {
         assert_eq!(sig, Sig(5));
         assert_eq!(len, 2);
         assert_eq!(keys.iter().len(), 4);
@@ -72,7 +72,7 @@ fn type_seq_mix_error_time_signature_error() {
     let doc_body = "Seq {[ks kx|sx___]  [xxxx]}";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    if let Err(err) = types(node, doc_body, &TypeContext::default()) {
+    if let Err(err) = types(node, doc_body, &TypeContext::new()) {
         assert!(err.iter().any(|(n, _)| n.start_position().column == 20));
     } else {
         assert!(false);
@@ -85,7 +85,7 @@ fn type_instrument() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
 
-    if let Ok(Type::Instrument(keys)) = types(node, doc_body, &TypeContext::default()) {
+    if let Ok(Type::Instrument(keys)) = types(node, doc_body, &TypeContext::new()) {
         assert_eq!(keys.iter().len(), 2);
         assert!(keys.contains(&'x'));
         assert!(keys.contains(&'y'));
@@ -99,7 +99,7 @@ fn type_instrument_error() {
     let doc_body = "Inst { x => sine(100) x => sine(200) }";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    if let Err(err) = types(node, doc_body, &TypeContext::default()) {
+    if let Err(err) = types(node, doc_body, &TypeContext::new()) {
         assert!(err.iter().any(|(n, _)| n.start_position().column == 22));
     } else {
         assert!(false);
@@ -112,7 +112,7 @@ fn type_playable() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
-        types(node, doc_body, &TypeContext::default()),
+        types(node, doc_body, &TypeContext::new()),
         Ok(Type::Playable(Sig(4), 1))
     ));
 }
@@ -122,7 +122,7 @@ fn type_playable_error() {
     let doc_body = "[xxxx] ! [yyyy]";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    if let Err(err) = types(node, doc_body, &TypeContext::default()) {
+    if let Err(err) = types(node, doc_body, &TypeContext::new()) {
         assert!(err.iter().any(|(n, _)| n.start_position().column == 0));
     } else {
         assert!(false);
@@ -134,7 +134,7 @@ fn type_playable_hit_key_not_in_inst_error() {
     let doc_body = "Inst { x => sine(100) } ! [x y ]";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    if let Err(err) = types(node, doc_body, &TypeContext::default()) {
+    if let Err(err) = types(node, doc_body, &TypeContext::new()) {
         assert!(err.iter().any(|(n, _)| n.start_position().column == 29));
     } else {
         assert!(false);
@@ -147,7 +147,7 @@ fn type_file() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
-        types(node, doc_body, &TypeContext::default()),
+        types(node, doc_body, &TypeContext::new()),
         Ok(Type::Source)
     ));
 }
@@ -158,7 +158,7 @@ fn type_sine() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
-        types(node, doc_body, &TypeContext::default()),
+        types(node, doc_body, &TypeContext::new()),
         Ok(Type::Source)
     ));
 }
@@ -169,7 +169,7 @@ fn type_float() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
-        types(node, doc_body, &TypeContext::default()),
+        types(node, doc_body, &TypeContext::new()),
         Ok(Type::ConstFloat(67.0))
     ));
 }
@@ -180,7 +180,7 @@ fn type_ext() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
-        types(node, doc_body, &TypeContext::default()),
+        types(node, doc_body, &TypeContext::new()),
         Ok(Type::Source)
     ));
 }
@@ -191,7 +191,7 @@ fn type_ext_err_missing_args() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
-        types(node, doc_body, &TypeContext::default()),
+        types(node, doc_body, &TypeContext::new()),
         Err(_)
     ));
 }
@@ -201,7 +201,7 @@ fn type_ext_err_too_many_args() {
     let doc_body = "sine(100).amplify(1, 2)";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    if let Err(err) = types(node, doc_body, &TypeContext::default()) {
+    if let Err(err) = types(node, doc_body, &TypeContext::new()) {
         assert!(err.iter().any(|(n, _)| n.start_position().column == 21));
     } else {
         assert!(false);
@@ -214,7 +214,7 @@ fn type_ext_err_non_existing() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
-        types(node, doc_body, &TypeContext::default()),
+        types(node, doc_body, &TypeContext::new()),
         Err(_)
     ));
 }
@@ -225,7 +225,7 @@ fn type_ext_chained() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
-        types(node, doc_body, &TypeContext::default()),
+        types(node, doc_body, &TypeContext::new()),
         Ok(Type::Source)
     ));
 }
@@ -249,7 +249,7 @@ fn type_big() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
-        types(node, doc_body, &TypeContext::default()),
+        types(node, doc_body, &TypeContext::new()),
         Ok(Type::Playable(Sig(3), 2))
     ));
 }
@@ -265,7 +265,7 @@ fn type_inst_with_exts() {
     ";
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
-    if let Ok(Type::Instrument(keys)) = types(node, doc_body, &TypeContext::default()) {
+    if let Ok(Type::Instrument(keys)) = types(node, doc_body, &TypeContext::new()) {
         assert_eq!(keys.iter().len(), 3);
         assert!(keys.contains(&'x'));
         assert!(keys.contains(&'y'));
@@ -281,7 +281,7 @@ fn type_file_path() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
-        types(node, doc_body, &TypeContext::default()),
+        types(node, doc_body, &TypeContext::new()),
         Ok(Type::FilePath)
     ));
 }
@@ -292,7 +292,7 @@ fn type_number_plus() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
-        types(node, doc_body, &TypeContext::default()),
+        types(node, doc_body, &TypeContext::new()),
         Ok(Type::ConstFloat(6.))
     ));
 }
@@ -303,7 +303,7 @@ fn type_number_mult() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
-        types(node, doc_body, &TypeContext::default()),
+        types(node, doc_body, &TypeContext::new()),
         Ok(Type::ConstFloat(1.))
     ));
 }
@@ -314,7 +314,7 @@ fn type_number_plus_mult() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
-        types(node, doc_body, &TypeContext::default()),
+        types(node, doc_body, &TypeContext::new()),
         Ok(Type::ConstFloat(9.))
     ));
 }
@@ -325,7 +325,7 @@ fn type_seq_plus() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
-        types(node, doc_body, &TypeContext::default()),
+        types(node, doc_body, &TypeContext::new()),
         Ok(Type::Sequence(Sig(2), 3, _))
     ));
 }
@@ -336,7 +336,7 @@ fn type_seq_mix_plus() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
-        types(node, doc_body, &TypeContext::default()),
+        types(node, doc_body, &TypeContext::new()),
         Ok(Type::Sequence(Sig(2), 2, _))
     ));
 }
@@ -347,7 +347,7 @@ fn type_seq_plus_sig_error() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
-        types(node, doc_body, &TypeContext::default()),
+        types(node, doc_body, &TypeContext::new()),
         Err(_)
     ));
 }
@@ -358,7 +358,7 @@ fn type_seq_mult() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
-        types(node, doc_body, &TypeContext::default()),
+        types(node, doc_body, &TypeContext::new()),
         Ok(Type::Sequence(Sig(3), 18, _))
     ));
 }
@@ -369,7 +369,7 @@ fn type_seq_mult_2() {
     let tree = parse_tree(doc_body);
     let node = tree.root_node().named_child(0).unwrap();
     assert!(matches!(
-        types(node, doc_body, &TypeContext::default()),
+        types(node, doc_body, &TypeContext::new()),
         Ok(Type::Sequence(Sig(1), 6, _))
     ));
 }

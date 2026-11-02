@@ -49,7 +49,8 @@ impl ValueStore {
     pub fn function_get(&self, name: &str) -> Option<&FunctionValue> {
         self.functions.get(name)
     }
-    pub fn default(file_manager: &FileManager) -> Self {
+    /// contains builtin types (standard_library.rs)
+    pub fn new(file_manager: &FileManager) -> Self {
         let mut extensions = HashTrieMap::new();
         for ext in StdLibExtensions::iter() {
             let ext_value: ExtValue = match ext {

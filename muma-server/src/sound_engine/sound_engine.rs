@@ -56,7 +56,7 @@ pub fn spawn_sound_engine(
             "sound engine spawned".to_owned(),
         ));
         let mut bpm = bpm;
-        let value_store = ValueStore::default(&file_manager);
+        let value_store = ValueStore::new(&file_manager);
 
         loop {
             match se_receiver.recv() {

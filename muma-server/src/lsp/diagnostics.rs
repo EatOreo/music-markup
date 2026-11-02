@@ -15,7 +15,7 @@ pub fn compute_diagnostics(doc: &mut Doc) -> Vec<Diagnostic> {
     parses(root, &mut errors);
     doc.type_cache = match root
         .named_child(0)
-        .map(|n| types(n, &doc.body, &TypeContext::default()))
+        .map(|n| types(n, &doc.body, &TypeContext::new()))
     {
         Some(Err(node_err)) => {
             for (node, msg) in node_err {

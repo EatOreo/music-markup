@@ -49,7 +49,7 @@ pub fn execute_command(
                 play_node,
                 &doc.body,
                 &0,
-                &ValueStore::default(&Arc::clone(file_manager)),
+                &ValueStore::new(&Arc::clone(file_manager)),
                 &mut vec![],
                 &uri
             ) {

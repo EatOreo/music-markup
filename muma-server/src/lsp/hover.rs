@@ -18,7 +18,7 @@ pub fn compute_hover(doc: &Doc, params: HoverParams) -> Option<Hover> {
         .root_node()
         .descendant_for_point_range(point, point)?;
     let mut node = hover_node;
-    let type_context = TypeContext::default();
+    let type_context = TypeContext::new();
     loop {
         let Ok(term) = Term::try_from(node) else {
             if let Some(p) = node.parent()

@@ -67,8 +67,8 @@ fn display_args(args: Vec<Value>) -> String {
 // given well typed arguments a function should always evaluate to a well typed value or runtime error
 #[test]
 fn default_value_store_matches_type_context_extensions() {
-    let type_context = TypeContext::default();
-    let value_store = ValueStore::default(&Arc::new(Mutex::new(FileManagerCore::new())));
+    let type_context = TypeContext::new();
+    let value_store = ValueStore::new(&Arc::new(Mutex::new(FileManagerCore::new())));
 
     for ext in StdLibExtensions::iter() {
         let type_signature = type_context.extension_get(ext.name()).unwrap();
@@ -98,10 +98,10 @@ fn default_value_store_matches_type_context_extensions() {
 
 #[test]
 fn default_value_store_matches_type_context_functions() {
-    let type_context = TypeContext::default();
+    let type_context = TypeContext::new();
     let file_manager_core = FileManagerCore::new();
     // TODO: file manager core could be turned into a trait that could be mocked? or could just add test asset folder
-    let value_store = ValueStore::default(&Arc::new(Mutex::new(file_manager_core)));
+    let value_store = ValueStore::new(&Arc::new(Mutex::new(file_manager_core)));
 
     for fun in StdLibFunctions::iter() {
         let type_signature = type_context.function_get(fun.name()).unwrap();
