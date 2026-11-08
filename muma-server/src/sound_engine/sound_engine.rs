@@ -199,7 +199,7 @@ fn play_loop(
                         }
                         diagnostics.errors.clear();
                     }
-                    Ok(Value::EmptyPlay) => {
+                    Ok(Value::PlayOvershoot) => {
                         diagnostics.rm_expired_highlights(g_beat);
                         g_beat = 0;
                         let _ = tui_sender.send(NotifyTUI::GBeat(g_beat));

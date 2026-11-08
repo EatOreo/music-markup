@@ -23,8 +23,10 @@ export default grammar({
       token(
         seq("//", /.*/),
       ),
+    
+    _term: $ => choice($._term_body, seq("(", $._term_body, ")")),
 
-    _term: $ => choice(
+    _term_body: $ => choice(
       $.sequence,
       $.seq_mix,
       $.instrument,
@@ -64,7 +66,7 @@ export default grammar({
     function_application: $ => seq($.function_name, token.immediate('('), optional($.function_args), ')'),
     function_name: _ => /[a-z_][a-z0-9_]*/,
 
-    plus_op: $ => prec.right(4, seq($._term, '+', $._term)),
+    plus_op: $ => prec.left(4, seq($._term, '+', $._term)),
     mult_op: $ => prec.left(5, seq($._term, '*', $._term)),
   }
 });

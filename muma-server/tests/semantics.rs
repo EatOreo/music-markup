@@ -1,23 +1,19 @@
 mod common;
-use crate::common::parse_tree;
+use crate::common::{gentle_sine, parse_tree};
 use lsp_types::Uri;
 use muma_server::{
     common::file_manager::FileManagerCore,
     sound_engine::{
-        instrument::SourceBox,
         semantics::{Value, eval},
         value_store::ValueStore,
     },
 };
-use rodio::{Source, source::SineWave};
+use rodio::{Source};
 use std::{
     sync::{Arc, Mutex},
     time::Duration,
 };
 
-fn gentle_sine(freq: f32) -> SourceBox {
-    Box::new(SineWave::new(freq).amplify(0.08))
-}
 
 #[test]
 fn eval_sequence() {
@@ -186,7 +182,7 @@ fn eval_seq_application() {
         actual.push(hit);
         g_beat += 1;
     }
-    let Ok(Value::EmptyPlay) = eval(
+    let Ok(Value::PlayOvershoot) = eval(
         node,
         doc_body,
         &9,
@@ -269,7 +265,7 @@ fn eval_seq_mix_application() {
         }
         g_beat += 1;
     }
-    let Ok(Value::EmptyPlay) = eval(
+    let Ok(Value::PlayOvershoot) = eval(
         node,
         doc_body,
         &9,

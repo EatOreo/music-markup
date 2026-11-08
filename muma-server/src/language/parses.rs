@@ -2,6 +2,7 @@ use tree_sitter::Node;
 
 pub fn parses<'a>(root: Node<'a>, errors: &mut Vec<(Node<'a>, String)>) -> bool {
     if root.is_error() || root.is_missing() {
+        // TODO: nicer messages
         errors.push((root, root.to_string()));
         return false;
     }

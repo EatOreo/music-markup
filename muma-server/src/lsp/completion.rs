@@ -77,6 +77,7 @@ pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionLis
             }
             // TODO: check cache of file_manager? in reality lsp should not access disk directly?
             for file in ["*.m4a", "*.mp3", "*.wav", "*.muma"] {
+                // TODO: use https://docs.rs/globset/latest/globset/ instead (match multiple globs at once)?
                 if let Ok(paths) = glob::glob(&format!("{}{}", base_pattern, file)) {
                     for path in paths {
                         if let Ok(path) = path

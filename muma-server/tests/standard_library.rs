@@ -52,7 +52,7 @@ fn display_value(val: &Value) -> String {
         Value::Float(f) => f.to_string(),
         Value::FilePath(src, fp) => format!("{}/../{}", src, fp),
         Value::SeqOvershoot(_) => "[...|...]<x>".to_owned(),
-        Value::EmptyPlay => "empty play".to_owned(),
+        Value::PlayOvershoot => "empty play".to_owned(),
     }
 }
 

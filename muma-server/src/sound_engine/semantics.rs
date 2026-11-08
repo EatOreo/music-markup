@@ -17,9 +17,11 @@ pub enum Value {
     Source(SourceBox),
     Float(f32),
     FilePath(Uri, String),
-    /// the amount of beats of the overshot sequence as argument
+    /// carries the amount of beats of the overshot sequence as argument,
+    /// so if you overshoot `[x_ | x |x x]` the arg is 9
     SeqOvershoot(u32),
-    EmptyPlay,
+    /// the evaled term is a Playable but g_beat has passed all sounds
+    PlayOvershoot,
 }
 
 #[derive(Clone)]
@@ -212,7 +214,7 @@ pub fn eval<'a>(
                         })
                         .collect(),
                 )),
-                (Value::Instrument(_), Value::SeqOvershoot(_)) => Ok(Value::EmptyPlay),
+                (Value::Instrument(_), Value::SeqOvershoot(_)) => Ok(Value::PlayOvershoot),
                 _ => Err(node_err!(node, "not a valid sequence application")),
             }
         }

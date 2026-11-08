@@ -35,6 +35,32 @@
       "members": [
         {
           "type": "SYMBOL",
+          "name": "_term_body"
+        },
+        {
+          "type": "SEQ",
+          "members": [
+            {
+              "type": "STRING",
+              "value": "("
+            },
+            {
+              "type": "SYMBOL",
+              "name": "_term_body"
+            },
+            {
+              "type": "STRING",
+              "value": ")"
+            }
+          ]
+        }
+      ]
+    },
+    "_term_body": {
+      "type": "CHOICE",
+      "members": [
+        {
+          "type": "SYMBOL",
           "name": "sequence"
         },
         {
@@ -413,7 +439,7 @@
       "value": "[a-z_][a-z0-9_]*"
     },
     "plus_op": {
-      "type": "PREC_RIGHT",
+      "type": "PREC_LEFT",
       "value": 4,
       "content": {
         "type": "SEQ",

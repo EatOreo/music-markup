@@ -12,7 +12,10 @@
 1 + 2.24234 + 3
 ---
 (source_file
-  (plus_op (float) (plus_op (float) (float)))
+  (plus_op 
+    (plus_op (float) (float))
+    (float) 
+  )
 )
 ==================
 "+" seqs 1
@@ -35,14 +38,14 @@
 ---
 (source_file
   (plus_op 
-    (sequence (bar (hit) (hit))) 
     (plus_op 
-      (sequence (bar (hit) (hit)) (bar (hit) (hit)))
       (plus_op 
         (sequence (bar (hit) (hit))) 
-        (sequence (bar (hit) (hit))) 
+        (sequence (bar (hit) (hit)) (bar (hit) (hit)))
       )
+      (sequence (bar (hit) (hit))) 
     )
+    (sequence (bar (hit) (hit))) 
   )
 )
 ==================
@@ -114,14 +117,14 @@ Seq {
 ---
 (source_file
   (plus_op
-    (float)
     (plus_op 
+      (float)
       (mult_op
         (float)
         (float)
       )
-      (float) 
     )
+    (float) 
   )
 )
 ==================

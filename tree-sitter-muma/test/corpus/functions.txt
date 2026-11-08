@@ -54,12 +54,10 @@ file (@..)
 (source_file
   (ERROR
     (function_name)
-    (UNEXPECTED '(')
   )
   (file_path
     (file_path_str)
   )
-  (ERROR)
 )
 ==================
 Sine space error
@@ -69,11 +67,8 @@ sine  (999)
 (source_file
   (ERROR
     (function_name)
-    (UNEXPECTED '(')
-    (hit)
-    (hit)
-    (hit)
   )
+  (float)
 )
 ==================
 Extension 1

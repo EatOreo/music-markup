@@ -20,7 +20,7 @@ pub fn render_active_doc(frame: &mut Frame, area: Rect, server_state: &ServerSta
                 lines.push(Line::from(format!("{}", sig)).style(Style::new().bold()));
                 let bar_at = *g_beat / sig.0;
                 let mut spans = vec![Span::raw("[")];
-                for i in 0..len.get() {
+                for i in 0..len.get().min(1000) {
                     if i == bar_at {
                         spans.push(Span::raw(" ").bg(Color::Blue));
                     } else {
