@@ -37,7 +37,7 @@ fn some_value(of_type: &Type) -> Value {
         Type::Float => Value::Float(1.0),
         Type::FilePath => Value::FilePath(
             test_source_muma_uri,
-            "../muma-examples/assets/kick.m4a".to_owned(),
+            "../muma-examples/assets/thud.m4a".to_owned(),
         ), // depends on file existing!
         Type::ConstFloat(val) => Value::Float(*val),
     }

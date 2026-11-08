@@ -71,6 +71,7 @@ pub fn compute_completions(doc: &Doc, params: CompletionParams) -> CompletionLis
                 .and_then(|u| u.to_file_path().ok())
                 .and_then(|p| p.parent().map(|p| p.to_path_buf()))
         {
+            // TODO: check out how others for instance Typst does this filepath completions
             let mut base_pattern = format!("{}/", base_path.to_string_lossy());
             if in_file_path_str {
                 base_pattern.push_str(&doc.body[new_node.byte_range()]);

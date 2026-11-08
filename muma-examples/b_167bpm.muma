@@ -8,12 +8,14 @@ Inst {
   7 => triangle(464)
   8 => triangle(520)
 
-  k => file(@assets/kick.m4a).skip_secs(0.08).low_pass(300).amplify(12)
+  k => file(@assets/thud.m4a).skip_secs(0.08).low_pass(250).amplify(12)
+  s => file(@assets/thud.m4a).skip_secs(0.28).amplify(25)
 }
 ! Seq {
-  [2_ 2|2_  |1_ 1|1_  ],
-  [4_ 3|4_  |3_ 2|3_  ],
-  [6_ 6|7_  |5_ 5|6_  ],
+  [2_ 2|2_  |1_ 1|1_  ]
+  [4_ 3|4_  |3_ 2|3_  ]
+  [6_ 6|7_  |5_ 5|6_  ]
+  [ 654]*4
 
-  [k   ] * 4,
+  [k s |kksk]*2
 }

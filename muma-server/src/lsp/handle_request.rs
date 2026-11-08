@@ -43,7 +43,6 @@ pub fn handle_request(
             Ok(lsp_server::Response::new_ok(req.id, response))
         }
         CompletionRequest::METHOD => {
-            // TODO: pass file_manager
             let params: CompletionParams = serde_json::from_value(req.params)?;
             let doc = &state.docs[&params.text_document_position_params.text_document.uri];
             let response = compute_completions(doc, params);

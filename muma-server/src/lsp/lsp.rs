@@ -160,7 +160,7 @@ fn lsp_loop(
                             lsp_server::Request::new(
                                 req_id.clone(),
                                 <ShowDocumentRequest as lsp_types::Request>::METHOD.into(),
-                                ShowDocumentParams::new(uri.clone(), None, None, None),
+                                ShowDocumentParams::new(uri.clone(), None, Some(true), None),
                             )
                         )
                     );
